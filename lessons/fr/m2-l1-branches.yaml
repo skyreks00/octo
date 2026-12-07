@@ -25,11 +25,12 @@ objectives:
     text: "La branche `feature/menu` existe"
     check: { type: branch_exists, branch: feature/menu }
   - id: commit
-    text: "`menu.html` est commité sur `feature/menu`"
-    check: { type: file_tracked, path: menu.html, ref: feature/menu }
-  - id: main
-    text: "`main` n'a pas bougé"
-    check: { type: commit_count, branch: main, n: 1 }
+    text: "`menu.html` est commité sur `feature/menu`, pas sur `main`"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: menu.html, ref: feature/menu }
+        - { type: commit_count, branch: main, n: 1 }
 hints:
   - "`git switch -c feature/menu`, puis `git add` et `git commit` comme d'habitude."
 solution:

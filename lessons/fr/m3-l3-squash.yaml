@@ -3,18 +3,19 @@ module: 3
 title: "Nettoyer ses commits (rebase -i)"
 xp: 25
 explanation: |
-  `git rebase -i HEAD~N` ouvre la liste des N derniers commits dans ton éditeur. Change `pick` en :
+  Les 3 derniers commits (« wip », « fix typo », « encore un fix ») sont des brouillons : on veut les fondre dans « Ajoute le formulaire de contact ».
+
+  1. `git rebase -i HEAD~4` ouvre ton éditeur avec les 4 derniers commits, **le plus ancien en haut**.
+  2. Remplace `pick` par `fixup` (ou `f`) sur les 3 brouillons :
 
   ```
-  squash / s   fusionne, messages combinés
-  fixup  / f   fusionne, jette le message
-  reword / r   change le message
-  drop   / d   supprime le commit
+  pick  1a2b3c4 Ajoute le formulaire de contact
+  fixup 5d6e7f8 wip
+  fixup 9a0b1c2 fix typo
+  fixup 3d4e5f6 encore un fix
   ```
 
-  Raccourci si tout doit tenir en un commit : `git reset --soft HEAD~N` puis un commit.
-
-  **À toi :** fusionne « wip », « fix typo » et « encore un fix » dans « Ajoute le formulaire de contact ».
+  3. Enregistre et quitte (`:wq` dans vim/nvim) : git réécrit l'historique.
 setup:
   - |
     set -e
@@ -33,21 +34,24 @@ setup:
     git commit -q -am "encore un fix"
 objectives:
   - id: one
-    text: "Un seul commit après « Crée le projet »"
-    check: { type: commit_count, branch: main, n: 2 }
+    text: "Il ne reste qu'un commit après « Crée le projet », avec le formulaire final"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 2 }
+        - { type: command_output, args: [show, "HEAD:contact.html"], pattern: '(?s)name="email".*Envoyer.*</form>' }
   - id: message
-    text: "Son message : « Ajoute le formulaire de contact »"
+    text: "Il s'appelle « Ajoute le formulaire de contact »"
     check: { type: head_message_matches, pattern: '^Ajoute le formulaire de contact$' }
-  - id: content
-    text: "Le contenu final est conservé"
-    check: { type: command_output, args: [show, "HEAD:contact.html"], pattern: '(?s)name="email".*Envoyer.*</form>' }
 hints:
-  - "`git rebase -i HEAD~4`, puis `fixup` sur les trois derniers."
-  - "Ou : `git reset --soft HEAD~3 && git commit --amend --no-edit`."
+  - "`git log --oneline` : après « Crée le projet », le 1er commit est le bon, les 3 suivants sont les brouillons à fondre dedans."
+  - "`git rebase -i HEAD~4`, puis remplace `pick` par `f` sur les lignes wip, fix typo et encore un fix. Dans nvim : `i` pour éditer, `Échap` puis `:wq` pour valider."
+  - "Sans éditeur : `git reset --soft HEAD~3` (défait les 3 brouillons en gardant leurs changements) puis `git commit --amend --no-edit`."
 solution:
   - git reset -q --soft HEAD~3
   - git commit -q --amend --no-edit
 recap: |
-  - `git rebase -i` : squash, fixup, reword, drop, réordonner.
-  - `git commit --fixup <commit>` + `git rebase -i --autosquash` : le combo pro.
+  - `git rebase -i HEAD~N` : réécrire les N derniers commits, le plus ancien en haut.
+  - `pick` garde, `fixup` fond (message jeté), `squash` fond (messages combinés), `reword` renomme, `drop` supprime ; on peut aussi réordonner les lignes.
+  - Ça a mal tourné ? `git rebase --abort` pendant, `git reflog` après.
   - On nettoie **avant** de partager.

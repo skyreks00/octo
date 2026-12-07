@@ -48,9 +48,12 @@ func TestLessonSolutions(t *testing.T) {
 				if err := sb.Reset(l.Setup); err != nil {
 					t.Fatal(err)
 				}
-				before := engine.Evaluate(sb, l.Checks())
-				if allOK(before) {
-					t.Fatal("tous les objectifs sont validés dès le setup")
+				// Une case cochée avant d'avoir rien fait embrouille : un
+				// garde-fou se combine (type all) avec l'objectif qu'il protège.
+				for i, r := range engine.Evaluate(sb, l.Checks()) {
+					if r.OK {
+						t.Errorf("objectif %q validé dès le setup", l.Objectives[i].ID)
+					}
 				}
 				for _, cmd := range l.Solution {
 					if out, err := sb.Run(cmd); err != nil {
@@ -75,15 +78,6 @@ func TestLessonSolutions(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, ".config", "git")); err == nil {
 		t.Fatal("~/.config/git a été créé")
 	}
-}
-
-func allOK(rs []engine.Result) bool {
-	for _, r := range rs {
-		if !r.OK {
-			return false
-		}
-	}
-	return true
 }
 
 // Le cours se charge dans chaque langue, avec les mêmes leçons dans le même
@@ -147,7 +141,7 @@ func TestAlternativeSolutions(t *testing.T) {
 		{"défi : dépendances commitées", "m1-l8-defi", []string{"git init -q", "git add .", "git commit -qm 'Tout'", "printf 'node_modules/\\n*.log\\n' > .gitignore", "sed 's/colour/color/' style.css > s && mv s style.css", "git add .", "git commit -qm 'Corrige le CSS'"}, "ignore"},
 		{"défi : correction dans le 1er commit", "m1-l8-defi", []string{"git init -q", "printf 'node_modules/\\n*.log\\n' > .gitignore", "sed 's/colour/color/' style.css > s && mv s style.css", "git add .", "git commit -qm 'Corrige et crée le site'"}, "fix"},
 		{"checkout -b", "m2-l1-branches", []string{"git checkout -qb feature/menu", "git add menu.html", "git commit -qm 'Ajoute le menu'", "git checkout -q main"}, ""},
-		{"commit sur main", "m2-l1-branches", []string{"git add menu.html", "git commit -qm 'Ajoute le menu'", "git branch feature/menu"}, "main"},
+		{"commit sur main", "m2-l1-branches", []string{"git add menu.html", "git commit -qm 'Ajoute le menu'", "git branch feature/menu"}, "commit"},
 		{"merge --no-ff", "m2-l2-merge", []string{"git merge -q --no-ff --no-edit correctif", "git branch -d correctif"}, ""},
 		{"branche gardée", "m2-l2-merge", []string{"git merge -q correctif"}, "deleted"},
 		{"theirs", "m2-l3-conflit", []string{"git merge couleur || true", "git checkout --theirs style.css", "git add style.css", "git commit -q --no-edit"}, ""},
@@ -155,7 +149,7 @@ func TestAlternativeSolutions(t *testing.T) {
 		{"marqueurs commités", "m2-l3-conflit", []string{"git merge couleur || true", "git add style.css", "git commit -q --no-edit"}, "green"},
 		{"merge au lieu de rebase", "m2-l4-rebase", []string{"git merge -q --no-edit main"}, "linear"},
 		{"rebase --onto", "m2-l4-rebase", []string{"git rebase -q --onto main main~1 feature"}, ""},
-		{"commit en plus", "m3-l1-amend", []string{"git add style.css", "git commit -qm \"Ajoute la page d'accueil\""}, "count"},
+		{"commit en plus", "m3-l1-amend", []string{"git add style.css", "git commit -qm \"Ajoute la page d'accueil\""}, "file"},
 		{"apostrophe typographique", "m3-l1-amend", []string{"git add style.css", "git commit -q --amend -m 'Ajoute la page d’accueil'"}, ""},
 		{"faute gardée", "m3-l1-amend", []string{"git add style.css", "git commit -q --amend --no-edit"}, "message"},
 		{"amend en deux temps", "m3-l1-amend", []string{"git commit -q --amend -m \"Ajoute la page d'accueil\"", "git add style.css", "git commit -q --amend --no-edit"}, ""},

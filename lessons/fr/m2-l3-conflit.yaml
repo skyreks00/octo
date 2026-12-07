@@ -31,8 +31,12 @@ setup:
     git commit -q -am "Passe les titres en bleu"
 objectives:
   - id: merged
-    text: "`couleur` est fusionnée dans `main`"
-    check: { type: branch_merged_into, branch: couleur, into: main }
+    text: "`couleur` est fusionnée dans `main`, fusion terminée"
+    check:
+      type: all
+      checks:
+        - { type: branch_merged_into, branch: couleur, into: main }
+        - { type: worktree_clean }
   - id: green
     text: "`style.css` garde `darkgreen`, sans marqueurs de conflit"
     check:
@@ -40,9 +44,6 @@ objectives:
       checks:
         - { type: command_output, args: [show, "main:style.css"], pattern: 'darkgreen' }
         - { type: command_output, args: [show, "main:style.css"], pattern: '<<<<<<<|>>>>>>>|=======', negate: true }
-  - id: clean
-    text: "La fusion est terminée (`git status` propre)"
-    check: { type: worktree_clean }
 hints:
   - "`git merge couleur`, puis ouvre `style.css`."
   - "Garde la ligne `darkgreen`, supprime les lignes `<<<<<<<`, `=======` et `>>>>>>>`, puis `git add style.css && git commit`."

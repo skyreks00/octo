@@ -30,15 +30,13 @@ objectives:
         - { type: command_output, args: [show, "HEAD:README.md"], pattern: '## Installation' }
         - { type: command_output, args: [show, "HEAD:README.md"], pattern: 'WIP', negate: true }
   - id: wip
-    text: "Le travail en cours est de retour dans `README.md`"
+    text: "Ton travail en cours est revenu dans `README.md` (stash vidé)"
     check:
       type: all
       checks:
         - { type: file_content_matches, path: README.md, pattern: 'WIP' }
         - { type: file_content_matches, path: README.md, pattern: '## Installation' }
-  - id: empty
-    text: "Plus rien dans le stash"
-    check: { type: command_output, args: [for-each-ref, refs/stash], equals: "" }
+        - { type: command_output, args: [for-each-ref, refs/stash], equals: "" }
 hints:
   - "`git stash`, corrige la faute, commite, puis `git stash pop`."
   - "`git stash`, corrige la faute dans ton éditeur, `git commit -am \"Corrige une faute\"`, puis `git stash pop`."

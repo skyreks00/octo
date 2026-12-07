@@ -30,9 +30,6 @@ objectives:
   - id: deleted
     text: "La branche `correctif` est supprimée"
     check: { type: branch_exists, branch: correctif, negate: true }
-  - id: on-main
-    text: "Tu es sur `main`"
-    check: { type: current_branch, branch: main }
 hints:
   - "Depuis `main` : `git merge correctif`."
   - "`git merge correctif && git branch -d correctif`"

@@ -32,10 +32,11 @@ objectives:
     text: "Tag `coupable` sur le commit qui a cassé le test"
     check: { type: tag_exists, tag: coupable, message: '^Optimise le calcul' }
   - id: reset
-    text: "Bisect terminé, retour sur `main`"
+    text: "Bisect terminé (`git bisect reset`), retour sur `main`"
     check:
       type: all
       checks:
+        - { type: tag_exists, tag: coupable }
         - { type: command_output, args: [for-each-ref, refs/bisect], equals: "" }
         - { type: current_branch, branch: main }
 hints:

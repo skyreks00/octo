@@ -29,11 +29,12 @@ objectives:
     text: "Corrige la faute du message : acceuil → accueil"
     check: { type: head_message_matches, pattern: "^Ajoute la page d['’]accueil\\s*$" }
   - id: file
-    text: "Le commit contient `style.css`"
-    check: { type: file_tracked, path: style.css, ref: HEAD }
-  - id: count
-    text: "Toujours 2 commits"
-    check: { type: commit_count, branch: main, n: 2 }
+    text: "Ajoute `style.css` au même commit (pas de commit en plus)"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: style.css, ref: HEAD }
+        - { type: commit_count, branch: main, n: 2 }
 hints:
   - "`git add style.css`, puis `git commit --amend`."
   - "`git add style.css && git commit --amend -m \"Ajoute la page d'accueil\"`"
