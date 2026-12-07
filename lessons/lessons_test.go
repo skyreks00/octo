@@ -156,6 +156,8 @@ func TestAlternativeSolutions(t *testing.T) {
 		{"merge au lieu de rebase", "m2-l4-rebase", []string{"git merge -q --no-edit main"}, "linear"},
 		{"rebase --onto", "m2-l4-rebase", []string{"git rebase -q --onto main main~1 feature"}, ""},
 		{"commit en plus", "m3-l1-amend", []string{"git add style.css", "git commit -qm \"Ajoute la page d'accueil\""}, "count"},
+		{"apostrophe typographique", "m3-l1-amend", []string{"git add style.css", "git commit -q --amend -m 'Ajoute la page d’accueil'"}, ""},
+		{"faute gardée", "m3-l1-amend", []string{"git add style.css", "git commit -q --amend --no-edit"}, "message"},
 		{"amend en deux temps", "m3-l1-amend", []string{"git commit -q --amend -m \"Ajoute la page d'accueil\"", "git add style.css", "git commit -q --amend --no-edit"}, ""},
 		{"add -p sans stash", "m3-l2-stash", []string{"cp README.md wip.tmp", "printf '# Outil\\n\\n## Installation\\n\\nmake install\\n' > README.md", "git commit -qam 'Corrige une faute'", "sed 's/Instalation/Installation/' wip.tmp > README.md", "rm wip.tmp"}, ""},
 		{"WIP commité", "m3-l2-stash", []string{"sed 's/Instalation/Installation/' README.md > r && mv r README.md", "git commit -qam 'Corrige une faute'"}, "fix"},

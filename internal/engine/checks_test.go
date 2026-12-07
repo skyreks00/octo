@@ -283,3 +283,11 @@ func TestNearMiss(t *testing.T) {
 		t.Errorf("tag absent sans presque : %+v", r)
 	}
 }
+
+func TestNearMessage(t *testing.T) {
+	sb := newSandbox(t, baseRepo...)
+	r := Eval(sb, &CheckSpec{Type: "head_message_matches", Pattern: "^Ajoute c$"})
+	if r.OK || r.Near == nil || r.Near.Code != NearMessage || r.Near.Args[0] != "Ajoute b" {
+		t.Fatalf("message actuel attendu : %+v (%+v)", r, r.Near)
+	}
+}

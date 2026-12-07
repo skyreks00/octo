@@ -54,8 +54,9 @@ type NearMiss struct {
 
 // Codes de NearMiss.
 const (
-	NearCase   = "case"   // Args : nom trouvé, nom attendu
-	NearTarget = "target" // Args : tag, message du commit pointé
+	NearCase    = "case"    // Args : nom trouvé, nom attendu
+	NearTarget  = "target"  // Args : tag, message du commit pointé
+	NearMessage = "message" // Args : titre du message actuel
 )
 
 func (n *NearMiss) Error() string { return n.Code + " " + strings.Join(n.Args, " ") }
@@ -421,7 +422,13 @@ func evalHeadMessage(s *Sandbox, c *CheckSpec) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return re.MatchString(strings.TrimSpace(out)), nil
+	msg := strings.TrimSpace(out)
+	if !re.MatchString(msg) {
+		// Rappeler le message actuel aide à voir une faute ou un oubli.
+		subject, _, _ := strings.Cut(msg, "\n")
+		return false, &NearMiss{Code: NearMessage, Args: []string{subject}}
+	}
+	return true, nil
 }
 
 func evalFileExists(s *Sandbox, c *CheckSpec) (bool, error) {

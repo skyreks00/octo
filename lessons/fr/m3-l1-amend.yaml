@@ -12,7 +12,7 @@ explanation: |
 
   C'est une réécriture (nouveau hash) : à faire avant de pousser.
 
-  **À toi :** le dernier commit a une faute dans son message et a oublié `style.css`. Répare-le, sans créer de commit en plus.
+  **À toi :** le dernier commit a une faute dans son message (« acceuil ») et a oublié `style.css`. Répare-le, sans créer de commit en plus.
 setup:
   - |
     set -e
@@ -26,8 +26,8 @@ setup:
     git commit -q -m "Ajoute la page d'acceuil"
 objectives:
   - id: message
-    text: "Message : « Ajoute la page d'accueil »"
-    check: { type: head_message_matches, pattern: "^Ajoute la page d'accueil$" }
+    text: "Corrige la faute du message : acceuil → accueil"
+    check: { type: head_message_matches, pattern: "^Ajoute la page d['’]accueil\\s*$" }
   - id: file
     text: "Le commit contient `style.css`"
     check: { type: file_tracked, path: style.css, ref: HEAD }
