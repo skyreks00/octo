@@ -257,3 +257,29 @@ func TestEnsureKeepsWorkUntilSetupChanges(t *testing.T) {
 		t.Fatal("un setup modifié aurait dû recréer le bac à sable")
 	}
 }
+
+func TestNearMiss(t *testing.T) {
+	sb := newSandbox(t, append(baseRepo[:len(baseRepo):len(baseRepo)], "git tag V0 HEAD~1", "git tag v1", "git branch Feature/Menu")...)
+	cases := []struct {
+		spec CheckSpec
+		code string
+		args []string
+	}{
+		{CheckSpec{Type: "tag_exists", Tag: "v0"}, NearCase, []string{"V0", "v0"}},
+		{CheckSpec{Type: "tag_exists", Tag: "v1", Message: "^Premier"}, NearTarget, []string{"v1", "Ajoute b"}},
+		{CheckSpec{Type: "branch_exists", Branch: "feature/menu"}, NearCase, []string{"Feature/Menu", "feature/menu"}},
+		{CheckSpec{Type: "all", Checks: []CheckSpec{{Type: "repo_initialized"}, {Type: "tag_exists", Tag: "v0"}}}, NearCase, []string{"V0", "v0"}},
+	}
+	for _, tc := range cases {
+		r := Eval(sb, &tc.spec)
+		if r.OK || r.Near == nil || r.Near.Code != tc.code || strings.Join(r.Near.Args, "|") != strings.Join(tc.args, "|") {
+			t.Errorf("%+v : %+v (near %+v)", tc.spec, r, r.Near)
+		}
+	}
+	if r := Eval(sb, &CheckSpec{Type: "tag_exists", Tag: "v0", Negate: true}); !r.OK || r.Near != nil {
+		t.Errorf("negate d'un presque : %+v", r)
+	}
+	if r := Eval(sb, &CheckSpec{Type: "tag_exists", Tag: "zz"}); r.OK || r.Near != nil {
+		t.Errorf("tag absent sans presque : %+v", r)
+	}
+}

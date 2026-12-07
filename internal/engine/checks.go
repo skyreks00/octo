@@ -40,7 +40,25 @@ type CheckSpec struct {
 type Result struct {
 	OK  bool
 	Err error
+	// Near explique un « presque » : l'objectif n'est pas atteint, mais le
+	// joueur en est tout proche (mauvaise casse, mauvais commit…).
+	Near *NearMiss
 }
+
+// NearMiss décrit un objectif presque atteint. Code identifie le cas (pour
+// que l'interface le traduise), Args en donne les détails.
+type NearMiss struct {
+	Code string
+	Args []string
+}
+
+// Codes de NearMiss.
+const (
+	NearCase   = "case"   // Args : nom trouvé, nom attendu
+	NearTarget = "target" // Args : tag, message du commit pointé
+)
+
+func (n *NearMiss) Error() string { return n.Code + " " + strings.Join(n.Args, " ") }
 
 // ErrNoRepo signale que le bac à sable n'est pas (encore) un dépôt git.
 var ErrNoRepo = errors.New("pas de dépôt git ici")
@@ -106,6 +124,14 @@ func Eval(s *Sandbox, c *CheckSpec) Result {
 		return Result{Err: err}
 	}
 	ok, err := registry[c.Type].eval(s, c)
+	var near *NearMiss
+	if errors.As(err, &near) {
+		// Presque atteint = pas atteint : inversé, c'est donc atteint.
+		if c.Negate {
+			return Result{OK: true}
+		}
+		return Result{Near: near}
+	}
 	if err != nil {
 		return Result{Err: err}
 	}
@@ -327,7 +353,26 @@ func evalBranchExists(s *Sandbox, c *CheckSpec) (bool, error) {
 		return false, err
 	}
 	res, err := s.git("show-ref", "--verify", "--quiet", "refs/heads/"+c.Branch)
-	return err == nil && res.code == 0, err
+	if err != nil || res.code == 0 {
+		return err == nil, err
+	}
+	return false, caseNearMiss(s, "refs/heads/", c.Branch)
+}
+
+// caseNearMiss cherche une référence qui ne diffère de want que par la
+// casse : git distingue V0 et v0, le joueur pas toujours.
+func caseNearMiss(s *Sandbox, prefix, want string) error {
+	out, err := s.Git("for-each-ref", "--format=%(refname)", prefix)
+	if err != nil {
+		return nil
+	}
+	for _, ref := range strings.Split(strings.TrimSpace(out), "\n") {
+		name := strings.TrimPrefix(ref, prefix)
+		if name != want && strings.EqualFold(name, want) {
+			return &NearMiss{Code: NearCase, Args: []string{name, want}}
+		}
+	}
+	return nil
 }
 
 func evalCurrentBranch(s *Sandbox, c *CheckSpec) (bool, error) {
@@ -338,7 +383,11 @@ func evalCurrentBranch(s *Sandbox, c *CheckSpec) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return res.code == 0 && strings.TrimSpace(res.stdout) == c.Branch, nil
+	cur := strings.TrimSpace(res.stdout)
+	if res.code == 0 && cur != c.Branch && strings.EqualFold(cur, c.Branch) {
+		return false, &NearMiss{Code: NearCase, Args: []string{cur, c.Branch}}
+	}
+	return res.code == 0 && cur == c.Branch, nil
 }
 
 func evalCommitCount(s *Sandbox, c *CheckSpec) (bool, error) {
@@ -496,8 +545,11 @@ func evalTagExists(s *Sandbox, c *CheckSpec) (bool, error) {
 		return false, err
 	}
 	res, err := s.git("rev-parse", "-q", "--verify", "refs/tags/"+c.Tag+"^{commit}")
-	if err != nil || res.code != 0 {
+	if err != nil {
 		return false, err
+	}
+	if res.code != 0 {
+		return false, caseNearMiss(s, "refs/tags/", c.Tag)
 	}
 	if c.Message == "" {
 		return true, nil
@@ -510,7 +562,12 @@ func evalTagExists(s *Sandbox, c *CheckSpec) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return re.MatchString(strings.TrimSpace(msg)), nil
+	msg = strings.TrimSpace(msg)
+	if !re.MatchString(msg) {
+		subject, _, _ := strings.Cut(msg, "\n")
+		return false, &NearMiss{Code: NearTarget, Args: []string{c.Tag, subject}}
+	}
+	return true, nil
 }
 
 // normalizeGraph retire les espaces de fin de ligne et les lignes vides
@@ -561,6 +618,9 @@ func evalCommandOutput(s *Sandbox, c *CheckSpec) (bool, error) {
 func evalAll(s *Sandbox, c *CheckSpec) (bool, error) {
 	for i := range c.Checks {
 		r := Eval(s, &c.Checks[i])
+		if r.Near != nil {
+			return false, r.Near
+		}
 		if !r.OK {
 			return false, r.Err
 		}

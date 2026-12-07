@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/swilmus/gg/internal/engine"
 )
 
 // En dessous de cette largeur, l'interface passe sur une seule colonne.
@@ -125,8 +127,26 @@ func (m *Model) objectiveLines(width int) []string {
 				lines = append(lines, "  "+l)
 			}
 		}
+		if i < len(m.results) && m.results[i].Near != nil {
+			for j, l := range wrap(m.nearText(m.results[i].Near), width-4) {
+				prefix := "    "
+				if j == 0 {
+					prefix = sWarn.Render("  ↳ ")
+				}
+				lines = append(lines, prefix+l)
+			}
+		}
 	}
 	return lines
+}
+
+// nearText explique un objectif presque atteint.
+func (m *Model) nearText(n *engine.NearMiss) string {
+	args := make([]any, len(n.Args))
+	for i, a := range n.Args {
+		args[i] = a
+	}
+	return sWarn.Render(ansi.Strip(inline(fmt.Sprintf(tr(m.lang, "near_"+n.Code), args...))))
 }
 
 // sideLines remplit la colonne de droite : objectifs, indice, graphe.

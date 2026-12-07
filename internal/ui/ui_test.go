@@ -175,3 +175,17 @@ func TestExplanationsAreShort(t *testing.T) {
 		}
 	}
 }
+
+func TestNearMissShown(t *testing.T) {
+	m, _ := newTestModel(t, 110, 14)
+	m.Update(m.open(m.cfg.Course.Index("m1-l4-git-log"), true)())
+	m.sb.Run("git tag V0 \"$(git rev-list --max-parents=0 HEAD)\"")
+	pollNow(m)
+	v := plain(m)
+	if !strings.Contains(v, "↳ Tu as V0") || !strings.Contains(v, "il faut v0") {
+		t.Fatalf("explication du presque attendue :\n%s", v)
+	}
+	if testing.Verbose() {
+		os.Stdout.WriteString(v + "\n")
+	}
+}

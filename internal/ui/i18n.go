@@ -34,6 +34,8 @@ var texts = map[string]map[string]string{
 		"menu_title":   "Leçons · ↑↓ choisir · Entrée ouvrir · Échap fermer",
 		"error":        "Erreur : %v",
 		"more":         "↓ suite (%d %%)",
+		"near_case":    "Tu as `%s` : git distingue majuscules et minuscules, il faut `%s`.",
+		"near_target":  "`%s` existe mais pointe sur « %s ».",
 	},
 	"en": {
 		"module":       "Module %d · %s",
@@ -66,6 +68,8 @@ var texts = map[string]map[string]string{
 		"menu_title":   "Lessons · ↑↓ select · Enter open · Esc close",
 		"error":        "Error: %v",
 		"more":         "↓ more (%d %%)",
+		"near_case":    "You have `%s`: git is case-sensitive, it must be `%s`.",
+		"near_target":  "`%s` exists but points to “%s”.",
 	},
 }
 
