@@ -1,46 +1,17 @@
 id: m1-l1-modele-mental
 module: 1
-title: "Le modèle mental : trois zones"
+title: "Trois zones et un dépôt"
 xp: 10
 explanation: |
-  ## Concept
-
-  Git enregistre l'histoire d'un projet sous forme d'**instantanés**
-  (*snapshots*). Un **commit** est une photo complète de tes fichiers à un
-  moment donné, accompagnée d'un message, d'un auteur, d'une date et d'un
-  lien vers la photo précédente.
-
-  Pour préparer chaque photo, git distingue **trois zones** :
+  Un **commit** est un instantané de ton projet. Un changement passe par trois zones :
 
   ```
-   working directory      staging area        dépôt (.git)
-   (tes fichiers)    ───▶  (l'index)     ───▶  (l'historique)
-                  git add            git commit
+  fichiers ──add──▶ staging ──commit──▶ historique
   ```
 
-  - **Working directory** : les fichiers que tu édites, comme d'habitude.
-  - **Staging area** (ou *index*) : ce que tu as choisi de mettre dans le
-    prochain commit.
-  - **Dépôt** : l'historique des commits, rangé dans le dossier caché `.git`.
+  `git init` transforme le dossier courant en dépôt en créant `.git`.
 
-  Rien n'entre dans l'historique sans passer par la staging area : c'est
-  toi qui décides du contenu de chaque photo.
-
-  ## Démonstration
-
-  ```
-  $ git init
-  Initialized empty Git repository in /…/projet/.git/
-  ```
-
-  `git init` crée le dossier `.git` : le dossier courant devient un
-  **dépôt**. Tes fichiers ne bougent pas ; git peut maintenant les suivre.
-
-  ## À toi
-
-  Le shell du bas est placé dans un dossier qui contient déjà
-  `recette.txt`. Transforme ce dossier en dépôt git, puis vérifie avec
-  `ls -a` que le dossier `.git` est apparu.
+  **À toi :** transforme ce dossier en dépôt git.
 setup:
   - printf 'Tarte aux pommes\n' > recette.txt
 objectives:
@@ -48,14 +19,10 @@ objectives:
     text: "Transforme le dossier en dépôt git"
     check: { type: repo_initialized }
 hints:
-  - "La commande qui crée un dépôt commence par `git` et tient en deux mots."
-  - "Tape `git init` dans le shell du bas."
+  - "Une commande git de deux mots."
+  - "`git init`"
 solution:
   - git init
 recap: |
-  - Un **commit** est un instantané complet du projet, pas une liste de
-    différences.
-  - Trois zones : **working directory** → `git add` → **staging area** →
-    `git commit` → **dépôt**.
-  - `git init` crée le dossier `.git`, qui contient tout l'historique.
-    Supprimer `.git`, c'est supprimer l'historique (pas tes fichiers).
+  - working directory → `git add` → staging area → `git commit` → historique.
+  - Tout l'historique vit dans `.git`.

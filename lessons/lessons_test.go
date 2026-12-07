@@ -126,13 +126,16 @@ func TestAlternativeSolutions(t *testing.T) {
 		cmds   []string
 		failed string // objectif attendu en échec ; "" = tout doit passer
 	}{
+		{"git reset au lieu de restore", "m1-l2-git-status", []string{"git reset -q secret.txt", "git add recette.txt"}, ""},
+		{"git rm --cached", "m1-l2-git-status", []string{"git rm -q --cached secret.txt", "git add recette.txt"}, ""},
+		{"git add .", "m1-l2-git-status", []string{"git restore --staged secret.txt", "git add ."}, "stage"},
+		{"secret supprimé", "m1-l2-git-status", []string{"git rm -qf secret.txt", "git add recette.txt"}, "unstage"},
 		{"commit avec add .", "m1-l3-premier-commit", []string{"git add .", "git commit -qm 'Ajoute le readme'"}, ""},
 		{"add sans commit", "m1-l3-premier-commit", []string{"git add readme.txt"}, "committed"},
-		{"réponses inversées", "m1-l2-git-status", []string{"printf 'non suivi: recette.txt\\nstagé: brouillon.txt\\n' > reponse.txt"}, "untracked"},
-		{"git status -s en anglais", "m1-l2-git-status", []string{"printf 'Untracked: brouillon.txt\\nStaged:ingredients.txt\\nmodified : recette.txt\\n' > reponse.txt"}, ""},
-		{"tag sur le dernier commit", "m1-l4-git-log", []string{"printf 'commits: 5\\nauteur: Bob\\n' > reponse.txt", "git tag premier"}, "tag"},
-		{"tag annoté", "m1-l4-git-log", []string{"printf 'Commits: 5\\nAuteur: bob\\n' > reponse.txt", "git tag -a premier -m v0 HEAD~4"}, ""},
-		{"tout stagé", "m1-l5-git-diff", []string{"git add .", "printf 'supprimé: Chloé\\n' > reponse.txt"}, "stage-fix"},
+		{"tags annotés", "m1-l4-git-log", []string{"git tag -a v0 -m v0 HEAD~4", "git tag -a a-relire -m revue HEAD~1"}, ""},
+		{"tag sur le dernier commit", "m1-l4-git-log", []string{"git tag v0"}, "first"},
+		{"checkout --", "m1-l5-git-diff", []string{"git add accueil.txt", "git checkout -- contacts.txt"}, ""},
+		{"tout stagé", "m1-l5-git-diff", []string{"git add ."}, "stage-fix"},
 		{"un seul commit", "m1-l6-bons-messages", []string{"git add .", "git commit -qm 'Ajoute la page de contact'"}, "css"},
 		{"ordre inversé", "m1-l6-bons-messages", []string{"git add index.html contact.html", "git commit -qm 'Ajoute la page de contact'", "git add style.css", "git commit -qm 'Assombrit les titres'"}, ""},
 		{"message avec point", "m1-l6-bons-messages", []string{"git add style.css", "git commit -qm 'Assombrit les titres.'", "git add .", "git commit -qm 'Ajoute la page de contact'"}, "messages"},
@@ -143,6 +146,28 @@ func TestAlternativeSolutions(t *testing.T) {
 		{"défi : add explicite", "m1-l8-defi", []string{"git init -q", "printf 'node_modules\\n*.log\\n' > .gitignore", "git add index.html style.css .gitignore", "git commit -qm 'Premier commit'", "sed 's/colour/color/' style.css > s && mv s style.css", "git commit -qam 'Corrige le CSS'"}, ""},
 		{"défi : dépendances commitées", "m1-l8-defi", []string{"git init -q", "git add .", "git commit -qm 'Tout'", "printf 'node_modules/\\n*.log\\n' > .gitignore", "sed 's/colour/color/' style.css > s && mv s style.css", "git add .", "git commit -qm 'Corrige le CSS'"}, "ignore"},
 		{"défi : correction dans le 1er commit", "m1-l8-defi", []string{"git init -q", "printf 'node_modules/\\n*.log\\n' > .gitignore", "sed 's/colour/color/' style.css > s && mv s style.css", "git add .", "git commit -qm 'Corrige et crée le site'"}, "fix"},
+		{"checkout -b", "m2-l1-branches", []string{"git checkout -qb feature/menu", "git add menu.html", "git commit -qm 'Ajoute le menu'", "git checkout -q main"}, ""},
+		{"commit sur main", "m2-l1-branches", []string{"git add menu.html", "git commit -qm 'Ajoute le menu'", "git branch feature/menu"}, "main"},
+		{"merge --no-ff", "m2-l2-merge", []string{"git merge -q --no-ff --no-edit correctif", "git branch -d correctif"}, ""},
+		{"branche gardée", "m2-l2-merge", []string{"git merge -q correctif"}, "deleted"},
+		{"theirs", "m2-l3-conflit", []string{"git merge couleur || true", "git checkout --theirs style.css", "git add style.css", "git commit -q --no-edit"}, ""},
+		{"ours", "m2-l3-conflit", []string{"git merge couleur || true", "git checkout --ours style.css", "git add style.css", "git commit -q --no-edit"}, "green"},
+		{"marqueurs commités", "m2-l3-conflit", []string{"git merge couleur || true", "git add style.css", "git commit -q --no-edit"}, "green"},
+		{"merge au lieu de rebase", "m2-l4-rebase", []string{"git merge -q --no-edit main"}, "linear"},
+		{"rebase --onto", "m2-l4-rebase", []string{"git rebase -q --onto main main~1 feature"}, ""},
+		{"commit en plus", "m3-l1-amend", []string{"git add style.css", "git commit -qm \"Ajoute la page d'accueil\""}, "count"},
+		{"amend en deux temps", "m3-l1-amend", []string{"git commit -q --amend -m \"Ajoute la page d'accueil\"", "git add style.css", "git commit -q --amend --no-edit"}, ""},
+		{"add -p sans stash", "m3-l2-stash", []string{"cp README.md wip.tmp", "printf '# Outil\\n\\n## Installation\\n\\nmake install\\n' > README.md", "git commit -qam 'Corrige une faute'", "sed 's/Instalation/Installation/' wip.tmp > README.md", "rm wip.tmp"}, ""},
+		{"WIP commité", "m3-l2-stash", []string{"sed 's/Instalation/Installation/' README.md > r && mv r README.md", "git commit -qam 'Corrige une faute'"}, "fix"},
+		{"stash oublié", "m3-l2-stash", []string{"git stash -q", "sed 's/Instalation/Installation/' README.md > r && mv r README.md", "git commit -qam 'Corrige'"}, "wip"},
+		{"rebase -i fixup", "m3-l3-squash", []string{"GIT_SEQUENCE_EDITOR=\"sed '2,4s/^pick/fixup/' -i.bak\" git rebase -q -i HEAD~4"}, ""},
+		{"squash avec message combiné", "m3-l3-squash", []string{"git reset -q --soft HEAD~3", "git commit -qm 'Ajoute le formulaire de contact et corrige'"}, "message"},
+		{"branche de sauvetage", "m3-l4-reflog", []string{"git branch sauvetage 'HEAD@{1}'"}, "back"},
+		{"reset par hash", "m3-l4-reflog", []string{"git reset -q --hard \"$(git rev-parse 'HEAD@{1}')\""}, ""},
+		{"merge de experimental", "m3-l5-cherry-pick", []string{"git merge -q --no-edit experimental"}, "only"},
+		{"cherry-pick -x", "m3-l5-cherry-pick", []string{"git cherry-pick -x experimental~1"}, ""},
+		{"bisect manuel", "m3-l6-bisect", []string{"git bisect start HEAD HEAD~8", "git bisect bad", "git tag coupable \"$(git log main --grep=Optimise --format=%H -1)\"", "git bisect reset"}, ""},
+		{"bisect non terminé", "m3-l6-bisect", []string{"git bisect start HEAD HEAD~8", "git bisect run ./test.sh", "git tag coupable refs/bisect/bad"}, "reset"},
 	}
 	ws, err := engine.OpenWorkspace(t.TempDir())
 	if err != nil {
@@ -188,5 +213,29 @@ func TestAlternativeSolutions(t *testing.T) {
 				t.Fatalf("objectif %q inconnu", tc.failed)
 			}
 		})
+	}
+}
+
+// Les blocs de code ne sont pas recoupés proprement par le rendu : leurs
+// lignes doivent tenir dans la colonne du cours d'un terminal de 100 colonnes.
+func TestCodeBlocksAreNarrow(t *testing.T) {
+	const max = 54
+	for _, lang := range lesson.Langs(lessons.FS) {
+		c, err := lesson.Load(lessons.FS, lang)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, l := range c.Lessons {
+			inCode := false
+			for _, line := range strings.Split(l.Explanation, "\n") {
+				if strings.HasPrefix(strings.TrimSpace(line), "```") {
+					inCode = !inCode
+					continue
+				}
+				if n := len([]rune(line)); inCode && n > max {
+					t.Errorf("%s/%s : ligne de code de %d caractères (max %d) : %q", lang, l.ID, n, max, line)
+				}
+			}
+		}
 	}
 }

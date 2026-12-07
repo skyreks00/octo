@@ -1,0 +1,45 @@
+id: m3-l1-amend
+module: 3
+title: "Corriger le dernier commit"
+xp: 15
+explanation: |
+  `git commit --amend` remplace le dernier commit : il reprend ce qui est stagé et permet de changer le message.
+
+  ```
+  git add oubli.css
+  git commit --amend -m "Nouveau message"
+  ```
+
+  C'est une réécriture (nouveau hash) : à faire avant de pousser.
+
+  **À toi :** le dernier commit a une faute dans son message et a oublié `style.css`. Répare-le, sans créer de commit en plus.
+setup:
+  - |
+    set -e
+    git init -q
+    printf '# Site\n' > README.md
+    git add README.md
+    git commit -q -m "Crée le projet"
+    printf '<h1>Bienvenue</h1>\n' > index.html
+    printf 'h1 { color: navy; }\n' > style.css
+    git add index.html
+    git commit -q -m "Ajoute la page d'acceuil"
+objectives:
+  - id: message
+    text: "Message : « Ajoute la page d'accueil »"
+    check: { type: head_message_matches, pattern: "^Ajoute la page d'accueil$" }
+  - id: file
+    text: "Le commit contient `style.css`"
+    check: { type: file_tracked, path: style.css, ref: HEAD }
+  - id: count
+    text: "Toujours 2 commits"
+    check: { type: commit_count, branch: main, n: 2 }
+hints:
+  - "`git add style.css`, puis `git commit --amend`."
+  - "`git add style.css && git commit --amend -m \"Ajoute la page d'accueil\"`"
+solution:
+  - git add style.css
+  - git commit -q --amend -m "Ajoute la page d'accueil"
+recap: |
+  - `git commit --amend` : corrige message et contenu du dernier commit.
+  - `--no-edit` garde le message. Jamais sur un commit déjà poussé et partagé.

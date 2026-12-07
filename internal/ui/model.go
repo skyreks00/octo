@@ -374,9 +374,6 @@ func (m *Model) menuKey(k tea.KeyMsg) tea.Cmd {
 	case "end":
 		m.menuCursor = len(m.ids) - 1
 	case "enter", " ":
-		if !m.cfg.Progress.Unlocked(m.ids, m.menuCursor) {
-			return m.setFlash(tr(m.lang, "locked"))
-		}
 		m.closeMenu()
 		if m.menuCursor == m.idx {
 			return nil

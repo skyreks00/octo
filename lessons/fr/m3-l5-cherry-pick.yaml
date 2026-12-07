@@ -1,0 +1,50 @@
+id: m3-l5-cherry-pick
+module: 3
+title: "Récupérer un seul commit (cherry-pick)"
+xp: 20
+explanation: |
+  `git cherry-pick <commit>` recopie un commit d'une autre branche sur la branche courante, sans fusionner le reste.
+
+  ```
+  git log --oneline experimental
+  git switch main
+  git cherry-pick 4e5f6a7
+  ```
+
+  **À toi :** sur `experimental`, seul le commit qui corrige la TVA est prêt. Amène-le sur `main`, et rien d'autre.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'TVA = 0.02\n' > tva.py
+    git add tva.py
+    git commit -q -m "Ajoute le calcul de TVA"
+    git switch -q -c experimental
+    printf 'MODE = "turbo"\n' > turbo.py
+    git add turbo.py
+    git commit -q -m "Expérimente un mode turbo"
+    printf 'TVA = 0.20\n' > tva.py
+    git commit -q -am "Corrige le taux de TVA"
+    printf 'MODE = "ultra"\n' > turbo.py
+    git commit -q -am "Expérimente un mode ultra"
+    git switch -q main
+objectives:
+  - id: picked
+    text: "`main` contient la correction de TVA"
+    check: { type: command_output, args: [show, "main:tva.py"], pattern: '0\.20' }
+  - id: only
+    text: "…et aucun commit « Expérimente »"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 2 }
+        - { type: file_tracked, path: turbo.py, ref: main, negate: true }
+hints:
+  - "`git log --oneline experimental` pour trouver le hash du commit « Corrige le taux de TVA »."
+  - "`git cherry-pick <hash>` depuis `main`."
+solution:
+  - git cherry-pick "$(git log experimental --grep='Corrige le taux' --format=%H -1)"
+recap: |
+  - `git cherry-pick <commit>` : copie un commit (nouveau hash) sur la branche courante.
+  - Plusieurs : `git cherry-pick A B` ou une plage `A^..B`.
+  - Utile pour un correctif à porter sur une branche de release.

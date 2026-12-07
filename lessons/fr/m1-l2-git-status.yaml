@@ -1,61 +1,19 @@
 id: m1-l2-git-status
 module: 1
-title: "Lire git status"
+title: "git status : lire et agir"
 xp: 10
 explanation: |
-  ## Concept
-
-  `git status` est ta boussole : il dit dans quelle zone se trouve chaque
-  fichier modifié. Il ne change rien, tu peux le lancer aussi souvent que tu veux.
-
-  Un fichier peut être dans l'un de ces états :
-
-  - **non suivi** (*untracked*) : git ne l'a jamais vu dans un commit ni dans la staging area ;
-  - **modifié** (*modified*) : suivi par git, changé dans le working directory, mais pas encore ajouté à la staging area ;
-  - **stagé** (*staged*) : sa version actuelle est dans la staging area et partira dans le prochain commit ;
-  - **inchangé** : identique au dernier commit, `git status` n'en parle pas.
-
-  ## Démonstration
+  `git status` dit où en est chaque fichier (`git status -s` en version courte) :
 
   ```
-  $ git status
-  On branch main
-  Changes to be committed:
-          modified:   menu.txt
-  Changes not staged for commit:
-          modified:   prix.txt
-  Untracked files:
-          notes.txt
+  Changes to be committed   → stagé
+  Changes not staged        → modifié, non stagé
+  Untracked files           → non suivi
   ```
 
-  - `Changes to be committed` (« Modifications qui seront validées ») : **stagé** ;
-  - `Changes not staged for commit` (« … qui ne seront pas validées ») : **modifié** ;
-  - `Untracked files` (« Fichiers non suivis ») : **non suivi**.
+  `git add <fichier>` stage, `git restore --staged <fichier>` déstage.
 
-  La version courte `git status -s` donne une ligne par fichier : la
-  colonne de gauche décrit la staging area, celle de droite le working
-  directory, et `??` signale un fichier non suivi.
-
-  ```
-  M  menu.txt
-   M prix.txt
-  ?? notes.txt
-  ```
-
-  ## À toi
-
-  Le dépôt contient trois fichiers dans trois états différents. Lance
-  `git status`, puis écris tes réponses dans un fichier `reponse.txt`
-  (sans compter `reponse.txt` lui-même), une par ligne :
-
-  ```
-  non suivi: <fichier>
-  stagé: <fichier>
-  modifié: <fichier>
-  ```
-
-  Par exemple : `echo "non suivi: exemple.txt" >> reponse.txt`, ou ouvre
-  `reponse.txt` avec ton éditeur.
+  **À toi :** `secret.txt` a été stagé par erreur, retire-le. Stage la modification de `recette.txt`, et rien d'autre.
 setup:
   - |
     set -e
@@ -64,29 +22,27 @@ setup:
     printf 'farine\nbeurre\n' > ingredients.txt
     git add recette.txt ingredients.txt
     git commit -q -m "Ajoute la recette et les ingrédients"
-    printf 'Tarte aux pommes\nCuisson : 35 min\n' > recette.txt
-    printf 'farine\nbeurre\npommes\n' > ingredients.txt
-    git add ingredients.txt
+    printf 'Tarte aux pommes\nCuisson 35 min\n' > recette.txt
+    printf 'MOT_DE_PASSE=1234\n' > secret.txt
+    git add secret.txt
     printf 'idées en vrac\n' > brouillon.txt
 objectives:
-  - id: untracked
-    text: 'Trouve le fichier non suivi (ligne `non suivi: …`)'
-    check: { type: file_content_matches, path: reponse.txt, pattern: '(?mi)^\s*(non[ -]suivi|untracked)\s*:\s*brouillon\.txt\s*$' }
-  - id: staged
-    text: 'Trouve le fichier stagé (ligne `stagé: …`)'
-    check: { type: file_content_matches, path: reponse.txt, pattern: '(?mi)^\s*stag(é|e|ed)?\s*:\s*ingredients\.txt\s*$' }
-  - id: modified
-    text: 'Trouve le fichier modifié mais pas stagé (ligne `modifié: …`)'
-    check: { type: file_content_matches, path: reponse.txt, pattern: '(?mi)^\s*modifi(é|e|ed)?\s*:\s*recette\.txt\s*$' }
+  - id: unstage
+    text: "Retire `secret.txt` de la staging area (sans le supprimer)"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: secret.txt, negate: true }
+        - { type: file_exists, path: secret.txt }
+  - id: stage
+    text: "Stage `recette.txt`, et seulement lui"
+    check: { type: staged_files, files: [recette.txt], exact: true }
 hints:
-  - "Lance `git status` et repère les trois rubriques : à valider, non validé, non suivi."
-  - "« Untracked » = non suivi, « Changes to be committed » = stagé, « Changes not staged » = modifié."
-  - "Le fichier non suivi est `brouillon.txt` : `echo \"non suivi: brouillon.txt\" >> reponse.txt`, puis fais de même pour les deux autres."
+  - "Lance `git status` : il indique lui-même les commandes à utiliser."
+  - "`git restore --staged secret.txt` puis `git add recette.txt`."
 solution:
-  - |-
-    printf 'non suivi: brouillon.txt\nstagé: ingredients.txt\nmodifié: recette.txt\n' > reponse.txt
+  - git restore --staged secret.txt
+  - git add recette.txt
 recap: |
-  - `git status` décrit l'état de chaque fichier sans rien modifier.
-  - **Non suivi** : nouveau pour git. **Modifié** : changé mais pas stagé. **Stagé** : prêt pour le prochain commit.
-  - Un même fichier peut être à la fois stagé et modifié : la staging area garde la version du moment du `git add`.
-  - `git status -s` : version courte, colonne gauche = staging, colonne droite = working directory.
+  - `git status` (ou `-s`) avant chaque action : c'est ta boussole.
+  - `git add` stage, `git restore --staged` déstage sans toucher au fichier.

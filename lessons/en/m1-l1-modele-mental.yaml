@@ -1,44 +1,17 @@
 id: m1-l1-modele-mental
 module: 1
-title: "The mental model: three areas"
+title: "Three areas and a repository"
 xp: 10
 explanation: |
-  ## Concept
-
-  Git records a project's history as **snapshots**. A **commit** is a full
-  picture of your files at a given moment, with a message, an author, a
-  date and a link to the previous picture.
-
-  To prepare each picture, git uses **three areas**:
+  A **commit** is a snapshot of your project. A change goes through three areas:
 
   ```
-   working directory      staging area        repository (.git)
-   (your files)      ───▶  (the index)   ───▶  (the history)
-                  git add            git commit
+  files ──add──▶ staging ──commit──▶ history (.git)
   ```
 
-  - **Working directory**: the files you edit, as usual.
-  - **Staging area** (or *index*): what you chose to put in the next commit.
-  - **Repository**: the commit history, stored in the hidden `.git` folder.
+  `git init` turns the current folder into a repository by creating `.git`.
 
-  Nothing enters the history without going through the staging area: you
-  decide what each picture contains.
-
-  ## Demo
-
-  ```
-  $ git init
-  Initialized empty Git repository in /…/project/.git/
-  ```
-
-  `git init` creates the `.git` folder: the current folder becomes a
-  **repository**. Your files don't move; git can now track them.
-
-  ## Your turn
-
-  The shell below is in a folder that already contains `recette.txt`.
-  Turn this folder into a git repository, then check with `ls -a` that the
-  `.git` folder appeared.
+  **Your turn:** turn this folder into a git repository.
 setup:
   - printf 'Apple pie\n' > recette.txt
 objectives:
@@ -46,13 +19,10 @@ objectives:
     text: "Turn the folder into a git repository"
     check: { type: repo_initialized }
 hints:
-  - "The command that creates a repository starts with `git` and is two words long."
-  - "Type `git init` in the shell below."
+  - "A two-word git command."
+  - "`git init`"
 solution:
   - git init
 recap: |
-  - A **commit** is a full snapshot of the project, not a list of changes.
-  - Three areas: **working directory** → `git add` → **staging area** →
-    `git commit` → **repository**.
-  - `git init` creates the `.git` folder, which holds the whole history.
-    Deleting `.git` deletes the history (not your files).
+  - working directory → `git add` → staging area → `git commit` → history.
+  - The whole history lives in `.git`.

@@ -4,29 +4,15 @@ title: "Défi : un projet de A à Z"
 xp: 50
 no_hints: true
 explanation: |
-  ## Le défi
+  **Défi sans indice.** Un petit site attend, pas encore versionné :
 
-  Ce défi combine tout le module, **sans indice**. Le dossier contient
-  un petit site (`index.html`, `style.css`) qui n'est pas encore un dépôt,
-  ainsi qu'un dossier `node_modules/` (des dépendances téléchargées) et un
-  journal `server.log`.
+  1. fais-en un dépôt ;
+  2. ignore `node_modules/` et les `.log` ;
+  3. commite le site et le `.gitignore` ;
+  4. dans `style.css`, `colour` doit devenir `color` : corrige-le dans un **second commit** dont le message commence par « Corrige » ;
+  5. termine avec un `git status` propre.
 
-  1. Transforme le dossier en dépôt.
-  2. Fais en sorte que `node_modules/` et les fichiers `.log` soient ignorés.
-  3. Commite le site et le `.gitignore`, sans les dépendances ni les journaux.
-  4. `style.css` contient une erreur : la propriété `colour` n'existe pas
-     en CSS, c'est `color`. Corrige-la, puis enregistre la correction dans
-     un **second commit** dont le message commence par « Corrige ».
-  5. Termine avec un `git status` propre.
-
-  ## Rappel
-
-  - `git init`, `git status`, `git add`, `git commit -m "…"` ;
-  - `git diff` et `git diff --staged` pour vérifier avant de commiter ;
-  - `git log --oneline` pour relire l'historique ;
-  - `.gitignore` à créer **avant** `git add .`.
-
-  Si tu t'es trompé, **F4** remet le dossier dans son état de départ.
+  F4 remet tout à zéro si besoin.
 setup:
   - |
     set -e

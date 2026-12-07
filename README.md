@@ -12,19 +12,23 @@ coche les objectifs dès qu'ils sont atteints, quelle que soit la façon dont tu
 y es arrivé.
 
 ```
- gg Module 1 · Les bases │ Leçon 3/8 : Ton premier commit        XP 20 · 2/8 ▰▰▱▱▱▱▱▱▱▱
-## Concept                                          │ Objectifs
-                                                    │ ✔ Ajoute readme.txt à la staging area
-Un commit se fait en deux temps :                   │ ○ Fais un commit avec un message
-                                                    │ ○ Le commit contient readme.txt
- 1. git add <fichier> copie l'état actuel du        │ ○ git status n'a plus rien à signaler
-    fichier dans la staging area.                   │
- 2. git commit -m "message" enregistre tout le      │ Dépôt
-    contenu de la staging area comme un commit.     │ (aucun commit)
- F1 indice  F2 suivant  F3 leçons  F4 recommencer  ⇧↑↓ défiler  F10 quitter    ↓ suite (20 %)
-──────────────────────────────────────────────────────────────────────────────────────────────
-~/.local/share/gg/sandboxes/m1-l3-premier-commit $ git add readme.txt
-~/.local/share/gg/sandboxes/m1-l3-premier-commit $ ▌
+ gg Module 1 · Les bases │ Leçon 2/18 : git status : lire et agir            XP 0 · 0/18 ▱▱▱▱▱▱▱▱▱▱
+ git status  dit où en est chaque fichier ( git status -s    │ Objectifs
+en version courte) :                                         │ ✔ Retire secret.txt de la staging
+                                                             │   area (sans le supprimer)
+  Changes to be committed   → stagé                          │ ○ Stage recette.txt, et seulement lui
+  Changes not staged        → modifié, non stagé             │
+  Untracked files           → non suivi                      │ Dépôt
+                                                             │ * 1c628d8 (HEAD -> main) Ajoute la r…
+ git add <fichier>  stage,  git restore --staged <fichier>   │
+déstage.                                                     │
+                                                             │
+À toi :  secret.txt  a été stagé par erreur, retire-le.      │
+Stage la modification de  recette.txt , et rien d'autre.     │
+ F1 indice  F2 suivant  F3 leçons  F4 recommencer  ⇧↑↓ défiler  F10 quitter           ↓ suite (0 %)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+~/.local/share/gg/sandboxes/m1-l2-git-status main $ git restore --staged secret.txt
+~/.local/share/gg/sandboxes/m1-l2-git-status main $ ▌
 ```
 
 Pas de réseau, pas de compte, pas de thème de jeu : un vrai cours, sobre.
@@ -86,18 +90,21 @@ progression et les bacs à sable), `gg version`.
 
 ## Le cours
 
-Chaque leçon suit le même plan : **concept → démonstration → à toi → récap**.
+On apprend en faisant. Chaque leçon tient en quelques lignes (l'idée, un
+exemple, « À toi »), puis tu agis directement sur un vrai dépôt. Les
+objectifs sont de vraies actions git : jamais de fichier de réponse à remplir.
+Toutes les leçons sont accessibles via F3 : si tu connais les bases, saute
+directement aux modules 2 et 3.
 
-Module 1, « Les bases » :
+**Module 1 · Les bases** : `init`, `status`/`add`/`restore --staged`,
+premier commit, `log` et tags, `diff` et `restore`, commits atomiques et bons
+messages, `.gitignore`, puis un défi final sans indice.
 
-1. Le modèle mental : les trois zones, un commit = un instantané (`git init`)
-2. Lire `git status`
-3. Ton premier commit (`git add`, `git commit`)
-4. Lire l'historique (`git log`, `--oneline`, tags)
-5. Voir les changements (`git diff`, `git diff --staged`)
-6. Plusieurs commits, de bons messages
-7. Ignorer des fichiers (`.gitignore`)
-8. Défi : un projet de A à Z, sans indice
+**Module 2 · Branches** : `switch -c`, `merge` et `branch -d`, résolution de
+conflit, `rebase`.
+
+**Module 3 · Réparer et réécrire l'historique** : `commit --amend`, `stash`,
+squash (`rebase -i`, `reset --soft`), `reflog`, `cherry-pick`, `bisect run`.
 
 ## Isolation : ce que gg touche et ne touche pas
 
@@ -158,9 +165,8 @@ id: m1-l3-premier-commit       # m<module>-l<numéro>-<nom>, ordre par numéro
 module: 1                      # doit exister dans modules.yaml
 title: "Ton premier commit"
 xp: 15                         # 10 par défaut
-explanation: |                 # Markdown : Concept, Démonstration, À toi
-  ## Concept
-  …
+explanation: |                 # Markdown court : l'idée, un exemple, « À toi »
+  Un commit enregistre le contenu de la staging area : …
 setup:                         # commandes sh, exécutées dans le bac à sable
   - git init -q
   - printf '# Mon projet\n' > readme.txt
@@ -184,8 +190,10 @@ recap: |
 Règles :
 
 - **Valide l'état, pas les commandes.** Toute solution correcte doit passer.
-  Pour une commande de lecture (`status`, `log`, `diff`), demande une trace :
-  un fichier `reponse.txt`, un tag, un fichier stagé…
+- **Apprendre en faisant** : une explication courte (un test vérifie qu'elle
+  tient dans le panneau) et des objectifs qui sont de vraies actions git.
+  Pour une commande de lecture (`log`, `diff`), fais agir sur ce qu'on a lu :
+  taguer un commit trouvé, stager la bonne correction, annuler un changement…
 - Chaque objectif doit rester vrai une fois la leçon finie. Par exemple, on
   vérifie qu'un fichier est suivi (`file_tracked`) plutôt que « stagé »,
   puisqu'il ne l'est plus après le commit.

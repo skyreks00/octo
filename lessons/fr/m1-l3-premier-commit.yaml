@@ -1,73 +1,34 @@
 id: m1-l3-premier-commit
 module: 1
 title: "Ton premier commit"
-xp: 15
+xp: 10
 explanation: |
-  ## Concept
-
-  Un commit se fait en **deux temps** :
-
-  1. `git add <fichier>` copie l'état actuel du fichier dans la **staging
-     area**. Tu prépares la photo.
-  2. `git commit -m "message"` enregistre tout le contenu de la staging
-     area comme un nouveau commit. Tu prends la photo.
+  Un commit enregistre le contenu de la staging area :
 
   ```
-   working dir ──git add──▶ staging ──git commit──▶ dépôt
-  ```
-
-  Le message décrit **ce que fait** le commit, au présent :
-  « Ajoute le readme », « Corrige le calcul de la TVA ».
-
-  ## Démonstration
-
-  ```
-  $ git status
-  Untracked files:
-          readme.txt
   $ git add readme.txt
-  $ git status
-  Changes to be committed:
-          new file:   readme.txt
   $ git commit -m "Ajoute le readme"
-  [main (root-commit) 3f2a1b0] Ajoute le readme
-   1 file changed, 1 insertion(+)
   ```
 
-  Sans `-m`, git ouvre ton éditeur pour écrire le message.
-  (La sortie de git peut être en français selon la langue de ton système.)
+  Sans `-m`, git ouvre ton éditeur pour le message.
 
-  ## À toi
-
-  Le dépôt existe déjà et contient `readme.txt`, encore non suivi. Ajoute-le
-  à la staging area, puis fais ton premier commit. Lance `git status`
-  entre chaque étape pour voir le fichier passer d'une zone à l'autre.
+  **À toi :** commite `readme.txt`.
 setup:
   - git init -q
-  - printf '# Mon projet\n\nUn projet pour apprendre git.\n' > readme.txt
+  - printf '# Mon projet\n' > readme.txt
 objectives:
-  - id: staged
-    text: "Ajoute `readme.txt` à la staging area"
-    check: { type: file_tracked, path: readme.txt }
   - id: committed
-    text: "Fais un commit avec un message"
-    check: { type: commit_count, branch: main, min: 1 }
-  - id: in-commit
-    text: "Le commit contient `readme.txt`"
+    text: "Fais un commit qui contient `readme.txt`"
     check: { type: file_tracked, path: readme.txt, ref: HEAD }
   - id: clean
     text: "`git status` n'a plus rien à signaler"
     check: { type: worktree_clean }
 hints:
-  - "Tape `git status` pour voir où tu en es : le fichier est-il suivi ?"
-  - "Il faut d'abord `git add`, puis `git commit`."
-  - "`git add readme.txt` puis `git commit -m \"Ajoute le readme\"`"
+  - "D'abord `git add`, ensuite `git commit`."
+  - "`git add readme.txt && git commit -m \"Ajoute le readme\"`"
 solution:
   - git add readme.txt
   - git commit -m "Ajoute le readme"
 recap: |
-  - `git add <fichier>` : place l'état actuel du fichier dans la staging area.
-  - `git commit -m "message"` : enregistre la staging area comme un commit.
-  - `git status` te dit à tout moment dans quelle zone se trouvent tes
-    modifications. Lance-le sans modération.
-  - Un bon message dit **ce que fait** le commit, au présent.
+  - `git add` puis `git commit -m "message"`.
+  - `git commit -am "..."` stage et commite d'un coup les fichiers **déjà suivis**.

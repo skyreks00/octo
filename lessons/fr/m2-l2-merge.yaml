@@ -1,0 +1,45 @@
+id: m2-l2-merge
+module: 2
+title: "Fusionner et nettoyer"
+xp: 15
+explanation: |
+  Pour intégrer une branche, place-toi sur la branche **cible** et fusionne :
+
+  ```
+  git switch main
+  git merge correctif      # fast-forward si possible
+  git branch -d correctif  # supprime la branche
+  ```
+
+  **À toi :** intègre `correctif` dans `main`, puis supprime `correctif`.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'Prix : 12 euros\n' > tarifs.txt
+    git add tarifs.txt
+    git commit -q -m "Ajoute les tarifs"
+    git switch -q -c correctif
+    printf 'Prix : 15 euros\n' > tarifs.txt
+    git commit -q -am "Corrige le prix"
+    git switch -q main
+objectives:
+  - id: merged
+    text: "`main` contient « Corrige le prix »"
+    check: { type: command_output, args: [log, --format=%s, main], pattern: '(?m)^Corrige le prix$' }
+  - id: deleted
+    text: "La branche `correctif` est supprimée"
+    check: { type: branch_exists, branch: correctif, negate: true }
+  - id: on-main
+    text: "Tu es sur `main`"
+    check: { type: current_branch, branch: main }
+hints:
+  - "Depuis `main` : `git merge correctif`."
+  - "`git merge correctif && git branch -d correctif`"
+solution:
+  - git merge -q correctif
+  - git branch -d correctif
+recap: |
+  - On fusionne **dans** la branche courante : `git switch cible && git merge source`.
+  - Fast-forward : main avance simplement, sans commit de fusion (`--no-ff` pour en forcer un).
+  - `git branch -d` refuse de supprimer une branche non fusionnée (`-D` force).

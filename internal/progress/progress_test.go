@@ -34,9 +34,6 @@ func TestRoundTripAndResume(t *testing.T) {
 	if got := s2.Resume(ids); got != "b" {
 		t.Fatalf("Resume = %q, attendu b", got)
 	}
-	if !s2.Unlocked(ids, 1) || s2.Unlocked(ids, 2) {
-		t.Fatal("verrouillage incorrect")
-	}
 	s2.Current = "a" // leçon courante terminée : on passe à la première non faite
 	if got := s2.Resume(ids); got != "b" {
 		t.Fatalf("Resume = %q, attendu b", got)

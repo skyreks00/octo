@@ -3,48 +3,16 @@ module: 1
 title: "Plusieurs commits, de bons messages"
 xp: 20
 explanation: |
-  ## Concept
-
-  Un bon historique se lit comme un journal de bord. Deux règles :
-
-  1. **Un commit = un changement logique.** Si tu as corrigé une couleur
-     *et* ajouté une page, fais deux commits. On pourra ainsi comprendre,
-     relire ou annuler chaque changement séparément.
-  2. **Un message clair**, qui complète la phrase « Ce commit… » :
-     - un verbe au présent : « Ajoute », « Corrige », « Supprime » ;
-     - une majuscule au début, pas de point à la fin ;
-     - 50 caractères maximum pour la première ligne.
+  Un commit = **un** changement logique. Un message complète « Ce commit… » : verbe au présent, majuscule, sans point final, 50 caractères max.
 
   ```
   ✔ Ajoute la page de contact
-  ✔ Corrige le lien du menu
-  ✘ modifs
-  ✘ j'ai changé des trucs dans le css et ajouté une page.
+  ✘ modifs css + page contact.
   ```
 
-  ## Démonstration
+  Stage fichier par fichier (ou `git add -p` morceau par morceau) pour séparer les changements.
 
-  La staging area sert justement à choisir ce qui part dans chaque commit :
-
-  ```
-  $ git status -s
-   M menu.css
-   M index.html
-  $ git add menu.css
-  $ git commit -m "Agrandit la police du menu"
-  $ git add index.html
-  $ git commit -m "Corrige le titre de l'accueil"
-  ```
-
-  Pour un message plus long, lance `git commit` sans `-m` : ton éditeur
-  s'ouvre ; écris le titre, une ligne vide, puis les détails.
-
-  ## À toi
-
-  Deux changements indépendants attendent dans le working directory :
-  la couleur des titres dans `style.css`, et une nouvelle page de contact
-  (`contact.html`, plus un lien dans `index.html`). Fais **un commit par
-  changement**, avec des messages qui respectent les règles ci-dessus.
+  **À toi :** deux changements attendent. Fais un commit pour chacun.
 setup:
   - |
     set -e
@@ -79,6 +47,6 @@ solution:
   - git add contact.html index.html
   - git commit -q -m "Ajoute la page de contact"
 recap: |
-  - Un commit = un changement logique : la staging area permet de choisir ce qui part dans chaque commit.
-  - Un message complète « Ce commit… » : verbe au présent, majuscule, sans point, 50 caractères max.
-  - `git commit` sans `-m` ouvre l'éditeur pour un message détaillé (titre, ligne vide, corps).
+  - Un commit = un changement logique, facile à relire et à annuler.
+  - `git add -p` pour stager une partie d'un fichier.
+  - Message : verbe au présent, majuscule, pas de point, ≤ 50 caractères.

@@ -136,9 +136,3 @@ func (s *State) Resume(ids []string) string {
 	}
 	return ids[len(ids)-1]
 }
-
-// Unlocked indique si la leçon d'indice i est accessible : la première
-// l'est toujours, les suivantes dès que la précédente est terminée.
-func (s *State) Unlocked(ids []string, i int) bool {
-	return i == 0 || (i > 0 && i < len(ids) && (s.Done(ids[i]) || s.Done(ids[i-1])))
-}

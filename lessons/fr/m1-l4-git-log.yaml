@@ -1,53 +1,20 @@
 id: m1-l4-git-log
 module: 1
-title: "Lire l'historique avec git log"
+title: "Naviguer dans l'historique"
 xp: 15
 explanation: |
-  ## Concept
-
-  `git log` affiche l'historique, du commit le plus récent au plus ancien.
-  Chaque commit a un **identifiant** (*hash*), un auteur, une date et un
-  message. Le hash, par exemple `3f2a1b0c…`, désigne le commit de façon
-  unique ; ses 7 premiers caractères suffisent en général.
-
-  ## Démonstration
+  `git log` liste les commits du plus récent au plus ancien (`q` pour quitter) :
 
   ```
-  $ git log
-  commit 9c1d2e4f6a… (HEAD -> main)
-  Author: Alice <alice@example.com>
-  Date:   Mon Mar 2 10:00:00 2026 +0100
-
-      Ajoute la division
+  git log --oneline      une ligne par commit
+  git log --author=Bob   les commits de Bob
+  git log --stat         fichiers touchés
+  git log -p / git show  le diff complet
   ```
 
-  Options utiles :
+  Un commit se désigne par son hash (7 caractères suffisent) ou relativement : `HEAD~2`. `git tag <nom> <commit>` lui pose une étiquette.
 
-  - `git log --oneline` : une ligne par commit (hash court + message) ;
-  - `git log -n 3` : seulement les 3 derniers commits ;
-  - `git log --author=Alice` : les commits d'une personne ;
-  - `git log --stat` : les fichiers touchés par chaque commit.
-
-  Si l'historique dépasse l'écran, git l'affiche dans un *pager* :
-  flèches ou espace pour avancer, `q` pour quitter.
-
-  Pour marquer un commit, on peut lui poser une **étiquette** (*tag*) :
-
-  ```
-  $ git tag v1 9c1d2e4
-  ```
-
-  ## À toi
-
-  Une petite calculatrice a été développée à plusieurs. Explore son
-  historique et écris dans `reponse.txt` :
-
-  ```
-  commits: <nombre de commits>
-  auteur: <prénom de l'auteur du commit qui corrige l'arrondi>
-  ```
-
-  Enfin, pose le tag `premier` sur le tout premier commit du projet.
+  **À toi :** tag `v0` sur le tout premier commit, tag `a-relire` sur le commit de Bob.
 setup:
   - |
     set -e
@@ -59,35 +26,29 @@ setup:
     printf '\ndef soustraire(a, b):\n    return a - b\n' >> calc.py
     git add calc.py
     c Alice '2026-03-02T11:30:00' "Ajoute la soustraction"
-    printf '\ndef multiplier(a, b):\n    return round(a * b)\n' >> calc.py
+    printf '\ndef multiplier(a, b):\n    return a * b\n' >> calc.py
     git add calc.py
     c Chloe '2026-03-03T14:10:00' "Ajoute la multiplication"
-    sed 's/return round(a \* b)/return a * b/' calc.py > calc.tmp && mv calc.tmp calc.py
+    sed 's/return a \* b/return round(a * b)/' calc.py > calc.tmp && mv calc.tmp calc.py
     git add calc.py
-    c Bob '2026-03-04T08:45:00' "Corrige l'arrondi de la multiplication"
+    c Bob '2026-03-04T08:45:00' "Arrondit le résultat de la multiplication"
     printf '\ndef diviser(a, b):\n    return a / b\n' >> calc.py
     git add calc.py
     c Alice '2026-03-05T16:20:00' "Ajoute la division"
 objectives:
-  - id: count
-    text: 'Compte les commits (ligne `commits: …`)'
-    check: { type: file_content_matches, path: reponse.txt, pattern: '(?mi)^\s*commits?\s*:\s*5\s*$' }
-  - id: author
-    text: "Trouve qui a corrigé l'arrondi (ligne `auteur: …`)"
-    check: { type: file_content_matches, path: reponse.txt, pattern: '(?mi)^\s*(auteur|author)\s*:\s*bob\b' }
-  - id: tag
-    text: "Pose le tag `premier` sur le tout premier commit"
-    check: { type: tag_exists, tag: premier, message: '^Crée le projet' }
+  - id: first
+    text: "Tag `v0` sur le tout premier commit"
+    check: { type: tag_exists, tag: v0, message: '^Crée le projet' }
+  - id: bob
+    text: "Tag `a-relire` sur le commit de Bob"
+    check: { type: tag_exists, tag: a-relire, message: '^Arrondit' }
 hints:
-  - "`git log --oneline` affiche une ligne par commit : il suffit de les compter."
-  - "`git log` (sans option) montre l'auteur de chaque commit. Le premier commit est tout en bas."
-  - "Copie le hash du commit « Crée le projet calculatrice » puis `git tag premier <hash>`."
+  - "`git log --oneline` : le premier commit est tout en bas."
+  - "`git log --author=Bob --oneline` donne le hash du commit de Bob."
+  - "`git tag v0 <hash>` et `git tag a-relire <hash>`."
 solution:
-  - |-
-    printf 'commits: 5\nauteur: Bob\n' > reponse.txt
-  - git tag premier "$(git rev-list --max-parents=0 HEAD)"
+  - git tag v0 "$(git rev-list --max-parents=0 HEAD)"
+  - git tag a-relire "$(git log --author=Bob --format=%H -1)"
 recap: |
-  - `git log` liste les commits du plus récent au plus ancien ; `q` quitte le pager.
-  - `--oneline` pour un aperçu, `-n N` pour limiter, `--author` pour filtrer, `--stat` pour voir les fichiers.
-  - Le **hash** identifie un commit ; quelques caractères suffisent à le désigner.
-  - `git tag <nom> <hash>` pose une étiquette sur un commit (utile pour les versions).
+  - `git log --oneline`, `--author`, `--stat`, `-p`, `git show`.
+  - Désigner un commit : hash court, `HEAD~N`, tag.

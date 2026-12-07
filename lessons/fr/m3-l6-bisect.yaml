@@ -1,0 +1,52 @@
+id: m3-l6-bisect
+module: 3
+title: "Trouver le commit fautif (bisect)"
+xp: 30
+explanation: |
+  `git bisect` cherche par dichotomie le commit qui a introduit un bug : tu dis « bon » ou « mauvais » et git coupe l'historique en deux à chaque étape.
+
+  ```
+  git bisect start HEAD <bon-commit>
+  git bisect run ./test.sh    # 0 = bon, sinon mauvais
+  git bisect reset            # retour à la normale
+  ```
+
+  À la fin, le fautif est `refs/bisect/bad`.
+
+  **À toi :** `./test.sh` échoue sur `main` mais passait au premier commit. Trouve le commit fautif, pose-lui le tag `coupable`, et termine le bisect.
+setup:
+  - |
+    set -e
+    git init -q
+    printf '#!/bin/sh\ngrep -q "a + b" calc.py\n' > test.sh
+    chmod +x test.sh
+    printf 'def total(a, b):\n    return a + b\n' > calc.py
+    git add test.sh calc.py
+    git commit -q -m "Crée la calculatrice"
+    for i in 1 2 3; do printf 'note %s\n' "$i" >> notes.txt; git add notes.txt; git commit -q -m "Ajoute la note $i"; done
+    printf 'def total(a, b):\n    return a - b\n' > calc.py
+    git commit -q -am "Optimise le calcul du total"
+    for i in 4 5 6 7; do printf 'note %s\n' "$i" >> notes.txt; git add notes.txt; git commit -q -m "Ajoute la note $i"; done
+objectives:
+  - id: tag
+    text: "Tag `coupable` sur le commit qui a cassé le test"
+    check: { type: tag_exists, tag: coupable, message: '^Optimise le calcul' }
+  - id: reset
+    text: "Bisect terminé, retour sur `main`"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [for-each-ref, refs/bisect], equals: "" }
+        - { type: current_branch, branch: main }
+hints:
+  - "`git bisect start HEAD $(git rev-list --max-parents=0 HEAD)` puis `git bisect run ./test.sh`."
+  - "`git tag coupable refs/bisect/bad` avant `git bisect reset`."
+solution:
+  - git bisect start HEAD "$(git rev-list --max-parents=0 HEAD)"
+  - git bisect run ./test.sh
+  - git tag coupable refs/bisect/bad
+  - git bisect reset
+recap: |
+  - `git bisect` : log2(N) étapes pour trouver un commit fautif parmi N.
+  - Manuel : `git bisect good` / `git bisect bad` ; automatique : `git bisect run <cmd>`.
+  - `git bisect reset` termine et ramène là où tu étais.

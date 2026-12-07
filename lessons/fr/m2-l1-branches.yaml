@@ -1,0 +1,42 @@
+id: m2-l1-branches
+module: 2
+title: "Créer une branche et y travailler"
+xp: 15
+explanation: |
+  Une branche est un simple pointeur vers un commit ; elle avance à chaque commit fait dessus.
+
+  ```
+  git switch -c feature/menu   crée et bascule
+  git switch main              revient sur main
+  git branch                   liste les branches
+  ```
+
+  **À toi :** crée `feature/menu`, et fais-y un commit qui ajoute `menu.html`. `main` ne doit pas bouger.
+setup:
+  - |
+    set -e
+    git init -q
+    printf '<h1>Accueil</h1>\n' > index.html
+    git add index.html
+    git commit -q -m "Crée le site"
+    printf '<nav>Accueil | Contact</nav>\n' > menu.html
+objectives:
+  - id: branch
+    text: "La branche `feature/menu` existe"
+    check: { type: branch_exists, branch: feature/menu }
+  - id: commit
+    text: "`menu.html` est commité sur `feature/menu`"
+    check: { type: file_tracked, path: menu.html, ref: feature/menu }
+  - id: main
+    text: "`main` n'a pas bougé"
+    check: { type: commit_count, branch: main, n: 1 }
+hints:
+  - "`git switch -c feature/menu`, puis `git add` et `git commit` comme d'habitude."
+solution:
+  - git switch -c feature/menu
+  - git add menu.html
+  - git commit -q -m "Ajoute le menu"
+recap: |
+  - `git switch -c <nom>` crée et bascule ; `git switch <nom>` bascule.
+  - Les commits vont sur la branche courante (celle de `HEAD`).
+  - `git log --oneline --graph --all` pour voir toutes les branches.

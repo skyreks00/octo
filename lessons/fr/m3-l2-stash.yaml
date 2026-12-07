@@ -1,0 +1,53 @@
+id: m3-l2-stash
+module: 3
+title: "Mettre de côté avec git stash"
+xp: 20
+explanation: |
+  `git stash` range tes modifications en cours et nettoie le working directory ; `git stash pop` les ressort.
+
+  ```
+  git stash        # met de côté (-u : non suivis aussi)
+  ...              # corrige, commite
+  git stash pop    # reprend le travail en cours
+  git stash list   # ce qui est rangé
+  ```
+
+  **À toi :** `README.md` contient un travail en cours (ligne « WIP »). Commite d'abord la correction de la faute « Instalation » seule, puis retrouve ton travail en cours.
+setup:
+  - |
+    set -e
+    git init -q
+    printf '# Outil\n\n## Instalation\n\nmake install\n' > README.md
+    git add README.md
+    git commit -q -m "Ajoute le README"
+    printf '\n## Usage\n\nWIP : documenter les options\n' >> README.md
+objectives:
+  - id: fix
+    text: "Un commit corrige « Installation », sans le WIP"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "HEAD:README.md"], pattern: '## Installation' }
+        - { type: command_output, args: [show, "HEAD:README.md"], pattern: 'WIP', negate: true }
+  - id: wip
+    text: "Le travail en cours est de retour dans `README.md`"
+    check:
+      type: all
+      checks:
+        - { type: file_content_matches, path: README.md, pattern: 'WIP' }
+        - { type: file_content_matches, path: README.md, pattern: '## Installation' }
+  - id: empty
+    text: "Plus rien dans le stash"
+    check: { type: command_output, args: [for-each-ref, refs/stash], equals: "" }
+hints:
+  - "`git stash`, corrige la faute, commite, puis `git stash pop`."
+  - "`git stash`, corrige la faute dans ton éditeur, `git commit -am \"Corrige une faute\"`, puis `git stash pop`."
+solution:
+  - git stash -q
+  - sed 's/Instalation/Installation/' README.md > r.tmp && mv r.tmp README.md
+  - git commit -q -am "Corrige une faute dans le README"
+  - git stash pop -q
+recap: |
+  - `git stash` / `git stash pop` : changer de contexte sans commit bancal.
+  - `-u` inclut les fichiers non suivis ; `git stash list` / `git stash show -p`.
+  - Alternative fine : `git add -p` pour ne stager qu'une partie d'un fichier.

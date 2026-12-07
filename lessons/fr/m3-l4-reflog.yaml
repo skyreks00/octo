@@ -1,0 +1,44 @@
+id: m3-l4-reflog
+module: 3
+title: "Récupérer des commits perdus (reflog)"
+xp: 25
+explanation: |
+  `git reflog` liste toutes les positions récentes de `HEAD`, même celles qu'aucune branche ne pointe plus. Un commit « perdu » après un `reset --hard` ou un rebase raté y est encore.
+
+  ```
+  $ git reflog
+  a1b2c3d HEAD@{0}: reset: moving to HEAD~2
+  9f8e7d6 HEAD@{1}: commit: Ajoute les tests
+  $ git reset --hard 9f8e7d6      # ou HEAD@{1}
+  ```
+
+  **À toi :** un `git reset --hard HEAD~2` malheureux a fait disparaître deux commits de `main`. Ramène-les.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'v1\n' > app.txt
+    git add app.txt
+    git commit -q -m "Crée l'application"
+    printf 'v1\nconnexion\n' > app.txt
+    git commit -q -am "Ajoute la connexion"
+    printf 'tests\n' > tests.txt
+    git add tests.txt
+    git commit -q -m "Ajoute les tests"
+    git reset -q --hard HEAD~2
+objectives:
+  - id: back
+    text: "`main` contient à nouveau « Ajoute les tests »"
+    check: { type: command_output, args: [log, --format=%s, main], pattern: '(?m)^Ajoute les tests$' }
+  - id: count
+    text: "`main` a ses 3 commits"
+    check: { type: commit_count, branch: main, n: 3 }
+hints:
+  - "`git reflog` : cherche la ligne « commit: Ajoute les tests »."
+  - "`git reset --hard HEAD@{1}`"
+solution:
+  - git reset -q --hard "HEAD@{1}"
+recap: |
+  - `git reflog` : le filet de sécurité local (environ 90 jours).
+  - `git reset --hard HEAD@{N}` ou `git branch sauvetage <hash>` pour récupérer.
+  - Seul le travail jamais commité est vraiment perdu : commite souvent.

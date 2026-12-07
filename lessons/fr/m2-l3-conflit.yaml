@@ -1,0 +1,58 @@
+id: m2-l3-conflit
+module: 2
+title: "Résoudre un conflit"
+xp: 20
+explanation: |
+  Si deux branches modifient la même ligne, `git merge` s'arrête et marque le conflit dans le fichier :
+
+  ```
+  <<<<<<< HEAD
+  h1 { color: blue; }
+  =======
+  h1 { color: darkgreen; }
+  >>>>>>> couleur
+  ```
+
+  Édite le fichier pour garder la bonne version (sans les marqueurs), puis `git add` et `git commit` pour finir la fusion. `git merge --abort` annule tout.
+
+  **À toi :** fusionne `couleur` dans `main` en gardant `darkgreen`.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'h1 { color: black; }\n' > style.css
+    git add style.css
+    git commit -q -m "Crée la feuille de style"
+    git switch -q -c couleur
+    printf 'h1 { color: darkgreen; }\n' > style.css
+    git commit -q -am "Passe les titres en vert"
+    git switch -q main
+    printf 'h1 { color: blue; }\n' > style.css
+    git commit -q -am "Passe les titres en bleu"
+objectives:
+  - id: merged
+    text: "`couleur` est fusionnée dans `main`"
+    check: { type: branch_merged_into, branch: couleur, into: main }
+  - id: green
+    text: "`style.css` garde `darkgreen`, sans marqueurs de conflit"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "main:style.css"], pattern: 'darkgreen' }
+        - { type: command_output, args: [show, "main:style.css"], pattern: '<<<<<<<|>>>>>>>|=======', negate: true }
+  - id: clean
+    text: "La fusion est terminée (`git status` propre)"
+    check: { type: worktree_clean }
+hints:
+  - "`git merge couleur`, puis ouvre `style.css`."
+  - "Garde la ligne `darkgreen`, supprime les lignes `<<<<<<<`, `=======` et `>>>>>>>`, puis `git add style.css && git commit`."
+solution:
+  - git merge couleur || true
+  - |-
+    printf 'h1 { color: darkgreen; }\n' > style.css
+  - git add style.css
+  - git commit -q --no-edit
+recap: |
+  - Conflit : édite, `git add`, `git commit` (ou `git merge --abort`).
+  - `git checkout --theirs <fichier>` / `--ours` pour prendre une version entière.
+  - `git diff` pendant un conflit montre les deux versions côte à côte.

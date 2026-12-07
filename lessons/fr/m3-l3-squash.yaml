@@ -1,0 +1,53 @@
+id: m3-l3-squash
+module: 3
+title: "Nettoyer ses commits (rebase -i)"
+xp: 25
+explanation: |
+  `git rebase -i HEAD~N` ouvre la liste des N derniers commits dans ton éditeur. Change `pick` en :
+
+  ```
+  squash / s   fusionne, messages combinés
+  fixup  / f   fusionne, jette le message
+  reword / r   change le message
+  drop   / d   supprime le commit
+  ```
+
+  Raccourci si tout doit tenir en un commit : `git reset --soft HEAD~N` puis un commit.
+
+  **À toi :** fusionne « wip », « fix typo » et « encore un fix » dans « Ajoute le formulaire de contact ».
+setup:
+  - |
+    set -e
+    git init -q
+    printf '# Site\n' > README.md
+    git add README.md
+    git commit -q -m "Crée le projet"
+    printf '<form>\n' > contact.html
+    git add contact.html
+    git commit -q -m "Ajoute le formulaire de contact"
+    printf '<form>\n<input name="emial">\n' > contact.html
+    git commit -q -am "wip"
+    printf '<form>\n<input name="email">\n' > contact.html
+    git commit -q -am "fix typo"
+    printf '<form>\n<input name="email">\n<button>Envoyer</button>\n</form>\n' > contact.html
+    git commit -q -am "encore un fix"
+objectives:
+  - id: one
+    text: "Un seul commit après « Crée le projet »"
+    check: { type: commit_count, branch: main, n: 2 }
+  - id: message
+    text: "Son message : « Ajoute le formulaire de contact »"
+    check: { type: head_message_matches, pattern: '^Ajoute le formulaire de contact$' }
+  - id: content
+    text: "Le contenu final est conservé"
+    check: { type: command_output, args: [show, "HEAD:contact.html"], pattern: '(?s)name="email".*Envoyer.*</form>' }
+hints:
+  - "`git rebase -i HEAD~4`, puis `fixup` sur les trois derniers."
+  - "Ou : `git reset --soft HEAD~3 && git commit --amend --no-edit`."
+solution:
+  - git reset -q --soft HEAD~3
+  - git commit -q --amend --no-edit
+recap: |
+  - `git rebase -i` : squash, fixup, reword, drop, réordonner.
+  - `git commit --fixup <commit>` + `git rebase -i --autosquash` : le combo pro.
+  - On nettoie **avant** de partager.

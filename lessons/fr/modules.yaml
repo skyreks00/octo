@@ -1,2 +1,6 @@
 - number: 1
   title: "Les bases"
+- number: 2
+  title: "Branches"
+- number: 3
+  title: "Réparer et réécrire l'historique"

@@ -3,49 +3,17 @@ module: 1
 title: "Ignorer des fichiers avec .gitignore"
 xp: 20
 explanation: |
-  ## Concept
-
-  Certains fichiers ne doivent **jamais** entrer dans l'historique :
-
-  - les fichiers **générés** (compilation, cache, `build/`, `__pycache__/`) : on peut les recréer ;
-  - les **journaux** (`*.log`) : ils changent sans arrêt ;
-  - les **secrets** (`.env`, clés, mots de passe) : un secret commité reste dans l'historique.
-
-  Le fichier `.gitignore`, à la racine du dépôt, liste des motifs à
-  ignorer, un par ligne. Les fichiers ignorés disparaissent de
-  `git status` et `git add .` ne les prend plus.
+  `.gitignore` liste les fichiers que git doit ignorer (générés, journaux, secrets), un motif par ligne. Il se commite.
 
   ```
-  *.log          tous les fichiers qui finissent par .log
-  build/         le dossier build et tout son contenu
-  .env           ce fichier précis
-  # commentaire
+  *.log
+  build/
+  .env
   ```
 
-  Le `.gitignore` lui-même **se commite** : toute l'équipe partage ainsi
-  les mêmes règles.
+  `git check-ignore -v <fichier>` dit quelle règle s'applique. Un fichier **déjà suivi** n'est pas concerné.
 
-  ## Démonstration
-
-  ```
-  $ echo "*.log" > .gitignore
-  $ git status -s
-  ?? .gitignore
-  $ git check-ignore -v debug.log
-  .gitignore:1:*.log      debug.log
-  ```
-
-  `git check-ignore -v <fichier>` indique quelle règle ignore un fichier.
-
-  Attention : `.gitignore` n'agit que sur les fichiers **non suivis**. Un
-  fichier déjà commité reste suivi même s'il correspond à un motif.
-
-  ## À toi
-
-  Le projet a produit un journal, un dossier `build/`, un cache Python et
-  un fichier `.env` qui contient un secret. Écris un `.gitignore` qui les
-  ignore (tous les `.log`, pas seulement celui-ci), puis commite-le.
-  `git status` doit finir propre.
+  **À toi :** ignore les `.log`, `build/`, `__pycache__/` et `.env`, puis commite le `.gitignore`.
 setup:
   - |
     set -e
@@ -93,7 +61,6 @@ solution:
   - git add .gitignore
   - git commit -q -m "Ignore les fichiers générés et les secrets"
 recap: |
-  - `.gitignore` liste des motifs : `*.log`, `build/`, `.env`… Il se commite.
-  - Ignore ce qui est généré, ce qui change tout seul et surtout les secrets.
-  - `git check-ignore -v <fichier>` explique pourquoi un fichier est ignoré.
-  - `.gitignore` ne concerne que les fichiers non suivis : crée-le **avant** le premier `git add .`.
+  - `.gitignore` : un motif par ligne, et il se commite.
+  - Crée-le **avant** le premier `git add .`.
+  - Déjà commité par erreur ? `git rm --cached <fichier>` le retire du suivi.

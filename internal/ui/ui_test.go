@@ -96,20 +96,27 @@ func TestKeys(t *testing.T) {
 
 	m.Update(tea.KeyMsg{Type: tea.KeyF3})
 	v := plain(m)
-	if !m.menu || !strings.Contains(v, "Module 1 · Les bases") || !strings.Contains(v, "🔒") {
+	if !m.menu || !strings.Contains(v, "Module 1 · Les bases") || !strings.Contains(v, "Module 2") {
 		t.Fatalf("menu attendu :\n%s", v)
 	}
 	if testing.Verbose() {
 		os.Stdout.WriteString(v + "\n\n")
 	}
-	m.Update(tea.KeyMsg{Type: tea.KeyDown})
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	if m.idx != 0 || !strings.Contains(plain(m), "verrouillée") {
-		t.Fatal("une leçon verrouillée ne doit pas s'ouvrir")
-	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEnd})
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	if m.menu {
 		t.Fatal("Échap doit fermer le menu")
+	}
+
+	// Toutes les leçons sont accessibles, même sans avoir fait les précédentes.
+	m.Update(tea.KeyMsg{Type: tea.KeyF3})
+	m.Update(tea.KeyMsg{Type: tea.KeyEnd})
+	if !strings.Contains(plain(m), "Trouver le commit fautif") {
+		t.Fatal("le menu doit défiler jusqu'au curseur")
+	}
+	m.Update(m.menuKey(tea.KeyMsg{Type: tea.KeyEnter})())
+	if m.menu || m.idx != len(m.ids)-1 || m.busy {
+		t.Fatalf("la dernière leçon aurait dû s'ouvrir (idx %d)", m.idx)
 	}
 }
 
@@ -146,12 +153,25 @@ func TestPrepareMarkdown(t *testing.T) {
 }
 
 func TestScrollIndicator(t *testing.T) {
-	m, _ := newTestModel(t, 110, 14)
+	m, _ := newTestModel(t, 110, 7)
 	if !strings.Contains(plain(m), "↓ suite") {
 		t.Fatal("indicateur de suite attendu sur une explication longue")
 	}
 	m.vp.GotoBottom()
 	if strings.Contains(plain(m), "↓ suite") {
 		t.Fatal("indicateur affiché en bas du texte")
+	}
+}
+
+// Le cours doit rester court : on apprend en faisant. Chaque explication
+// tient dans le panneau par défaut d'un terminal de 140 colonnes.
+func TestExplanationsAreShort(t *testing.T) {
+	m, _ := newTestModel(t, 140, 14)
+	for i, l := range m.cfg.Course.Lessons {
+		m.idx = i
+		m.setContent(l.Explanation)
+		if n := m.vp.TotalLineCount(); n > m.vp.Height+2 {
+			t.Errorf("%s : %d lignes pour %d visibles", l.ID, n, m.vp.Height)
+		}
 	}
 }

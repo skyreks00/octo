@@ -1,2 +1,6 @@
 - number: 1
   title: "The basics"
+- number: 2
+  title: "Branches"
+- number: 3
+  title: "Fixing and rewriting history"

@@ -173,15 +173,10 @@ func (m *Model) menuLines() []string {
 				mark = sOK.Render("✔")
 			case i == m.idx:
 				mark = sTitle.Render("▸")
-			case m.cfg.Progress.Unlocked(m.ids, i):
-				mark = "○"
 			default:
-				mark = sDim.Render("·")
+				mark = "○"
 			}
 			text := fmt.Sprintf("%d. %s", l.Number, l.Title)
-			if !m.cfg.Progress.Unlocked(m.ids, i) {
-				text = sDim.Render(text + " 🔒")
-			}
 			line := "   " + mark + " " + text
 			if i == m.menuCursor {
 				line = "   " + mark + " " + sCursor.Render(ansi.Strip(text))

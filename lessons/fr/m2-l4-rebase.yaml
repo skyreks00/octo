@@ -1,0 +1,53 @@
+id: m2-l4-rebase
+module: 2
+title: "Rebase : un historique linéaire"
+xp: 20
+explanation: |
+  `git rebase main` rejoue les commits de ta branche par-dessus le dernier `main` : pas de commit de fusion, un historique droit.
+
+  ```
+  avant :  A─B─M (main)       après :  A─B─M (main)
+             └─F1─F2                     └─F1'─F2'
+  ```
+
+  Les commits rejoués ont de nouveaux hashes : ne rebase pas une branche que d'autres utilisent déjà.
+
+  **À toi :** mets `feature` à jour avec `main` par un rebase (pas de merge).
+setup:
+  - |
+    set -e
+    git init -q
+    printf '<h1>Site</h1>\n' > index.html
+    git add index.html
+    git commit -q -m "Crée le site"
+    git switch -q -c feature
+    printf '<input type="search">\n' > recherche.html
+    git add recherche.html
+    git commit -q -m "Ajoute le champ de recherche"
+    printf '<input type="search">\n<button>Chercher</button>\n' > recherche.html
+    git commit -q -am "Ajoute le bouton de recherche"
+    git switch -q main
+    printf '<footer>2026</footer>\n' > footer.html
+    git add footer.html
+    git commit -q -m "Ajoute le pied de page"
+    git switch -q feature
+objectives:
+  - id: linear
+    text: "`feature` part du dernier `main`, sans commit de fusion"
+    check:
+      type: graph_equals
+      ref: feature
+      format: "%s"
+      graph: |
+        * Ajoute le bouton de recherche
+        * Ajoute le champ de recherche
+        * Ajoute le pied de page
+        * Crée le site
+hints:
+  - "Depuis `feature` : `git rebase main`."
+solution:
+  - git rebase -q main
+recap: |
+  - `git rebase main` : rejoue ta branche sur `main`, historique linéaire.
+  - En conflit : corrige, `git add`, `git rebase --continue` (ou `--abort`).
+  - Règle d'or : on ne rebase pas une branche déjà partagée.

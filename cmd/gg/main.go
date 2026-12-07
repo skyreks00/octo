@@ -316,17 +316,12 @@ func cmdList(args []string) error {
 	if err != nil {
 		return err
 	}
-	ids := e.ids()
 	for _, m := range e.course.Modules {
 		fmt.Printf("Module %d · %s\n", m.Number, m.Title)
 		for _, l := range m.Lessons {
-			i := e.course.Index(l.ID)
 			mark := "○"
-			switch {
-			case e.progress.Done(l.ID):
+			if e.progress.Done(l.ID) {
 				mark = "✔"
-			case !e.progress.Unlocked(ids, i):
-				mark = "·"
 			}
 			fmt.Printf("  %s %d. %s  (%s, %d XP)\n", mark, l.Number, l.Title, l.ID, l.XP)
 		}
