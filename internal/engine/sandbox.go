@@ -38,6 +38,29 @@ func (s *Sandbox) pass() *Sandbox {
 	return &p
 }
 
+// Remotes est le dossier des dépôts « distants » de la leçon (un serveur
+// simulé, hors réseau), à côté du bac à sable et jamais dedans. Les leçons
+// y accèdent par l'adresse serveur:<nom>, par ex. serveur:projet.git.
+func (s *Sandbox) Remotes() string { return s.Dir + ".remotes" }
+
+// RemoteScheme préfixe les adresses des dépôts distants simulés.
+const RemoteScheme = "serveur:"
+
+// env renvoie les variables propres à ce bac à sable : l'adresse serveur:
+// pointe vers son dossier Remotes (url.<base>.insteadOf, passé par
+// GIT_CONFIG_COUNT pour ne toucher à aucun fichier de configuration).
+func (s *Sandbox) env() []string {
+	return []string{
+		"GG_REMOTES=" + s.Remotes(),
+		"GIT_CONFIG_COUNT=1",
+		"GIT_CONFIG_KEY_0=url." + s.Remotes() + "/.insteadOf",
+		"GIT_CONFIG_VALUE_0=" + RemoteScheme,
+	}
+}
+
+// commandEnv est l'environnement des commandes du moteur dans ce bac à sable.
+func (s *Sandbox) commandEnv() []string { return append(s.ws.commandEnv(), s.env()...) }
+
 // marker signale qu'un bac à sable a été entièrement mis en place. Il vit à
 // côté du dossier, jamais dedans, pour ne pas apparaître dans git status.
 func (s *Sandbox) marker() string { return s.Dir + ".ready" }
@@ -68,8 +91,10 @@ func (s *Sandbox) Reset(setup []string) error {
 	if err := s.Remove(); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(s.Dir, 0o755); err != nil {
-		return err
+	for _, d := range []string{s.Dir, s.Remotes()} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			return err
+		}
 	}
 	for _, cmd := range setup {
 		if out, err := s.Run(cmd); err != nil {
@@ -98,6 +123,9 @@ func (s *Sandbox) Remove() error {
 	if err := os.Remove(s.marker()); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
+	if err := os.RemoveAll(s.Remotes()); err != nil {
+		return err
+	}
 	return os.RemoveAll(s.Dir)
 }
 
@@ -111,7 +139,7 @@ func (s *Sandbox) Run(command string) (string, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "sh", "-c", command)
 	cmd.Dir = s.Dir
-	cmd.Env = s.ws.commandEnv()
+	cmd.Env = s.commandEnv()
 	out, err := cmd.CombinedOutput()
 	return string(out), err
 }
@@ -133,7 +161,7 @@ func (s *Sandbox) git(args ...string) (gitResult, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = s.Dir
-	cmd.Env = s.ws.commandEnv()
+	cmd.Env = s.commandEnv()
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := cmd.Run()
@@ -204,20 +232,21 @@ func (s *Sandbox) Graph(color bool, max int) string {
 // empreintes égales permettent de sauter une évaluation.
 func (s *Sandbox) Fingerprint() string {
 	h := fnv.New64a()
-	objects := filepath.Join(s.Dir, ".git", "objects")
-	_ = filepath.WalkDir(s.Dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
+	for _, root := range []string{s.Dir, s.Remotes()} {
+		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return nil
+			}
+			if d.IsDir() && d.Name() == "objects" && strings.HasSuffix(filepath.Dir(p), ".git") {
+				return filepath.SkipDir
+			}
+			info, err := d.Info()
+			if err != nil {
+				return nil
+			}
+			fmt.Fprintf(h, "%s\x00%d\x00%d\x00", p, info.Size(), info.ModTime().UnixNano())
 			return nil
-		}
-		if p == objects {
-			return filepath.SkipDir
-		}
-		info, err := d.Info()
-		if err != nil {
-			return nil
-		}
-		fmt.Fprintf(h, "%s\x00%d\x00%d\x00", p, info.Size(), info.ModTime().UnixNano())
-		return nil
-	})
+		})
+	}
 	return fmt.Sprintf("%x", h.Sum64())
 }

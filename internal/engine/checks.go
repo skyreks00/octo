@@ -19,6 +19,7 @@ type CheckSpec struct {
 	Branch  string      `yaml:"branch,omitempty"`
 	Into    string      `yaml:"into,omitempty"`
 	Ref     string      `yaml:"ref,omitempty"`
+	Remote  string      `yaml:"remote,omitempty"`
 	N       *int        `yaml:"n,omitempty"`
 	Min     *int        `yaml:"min,omitempty"`
 	Pattern string      `yaml:"pattern,omitempty"`
@@ -57,6 +58,14 @@ const (
 	NearCase    = "case"    // Args : nom trouvé, nom attendu
 	NearTarget  = "target"  // Args : tag, message du commit pointé
 	NearMessage = "message" // Args : titre du message actuel
+	// Dépôts distants. Args : remote, branche, puis les nombres de commits.
+	NearAhead          = "ahead"            // remote, branche, n en avance
+	NearBehind         = "behind"           // remote, branche, n en retard
+	NearDiverged       = "diverged"         // remote, branche, n local, n distant
+	NearNotFetched     = "not_fetched"      // remote, branche
+	NearNoRemoteBranch = "no_remote_branch" // remote, branche
+	NearNoUpstream     = "no_upstream"      // remote, branche
+	NearUpstream       = "upstream"         // branche, suivie actuelle, attendue
 )
 
 func (n *NearMiss) Error() string { return n.Code + " " + strings.Join(n.Args, " ") }
@@ -88,6 +97,10 @@ func init() {
 		"tag_exists":           {validateTag, evalTagExists},
 		"graph_equals":         {validateGraph, evalGraph},
 		"command_output":       {validateCommandOutput, evalCommandOutput},
+		"remote_exists":        {validateRemote, evalRemoteExists},
+		"remote_branch_exists": {validateRemoteBranch, evalRemoteBranchExists},
+		"remote_synced":        {validateRemoteBranch, evalRemoteSynced},
+		"branch_tracks":        {validateRemoteBranch, evalBranchTracks},
 		"all":                  {validateGroup, evalAll},
 		"any":                  {validateGroup, evalAny},
 	}
@@ -274,7 +287,7 @@ var readOnlyGit = map[string]bool{
 	"ls-files": true, "ls-tree": true, "diff": true, "cat-file": true,
 	"status": true, "shortlog": true, "describe": true, "merge-base": true,
 	"show-ref": true, "for-each-ref": true, "check-ignore": true,
-	"count-objects": true, "name-rev": true, "blame": true,
+	"count-objects": true, "name-rev": true, "blame": true, "ls-remote": true,
 }
 
 func validateCommandOutput(c *CheckSpec) error {
@@ -296,6 +309,15 @@ func validateCommandOutput(c *CheckSpec) error {
 		return needPattern(c.Pattern)
 	}
 	return nil
+}
+
+func validateRemote(c *CheckSpec) error { return optionalRef("remote", c.Remote) }
+
+func validateRemoteBranch(c *CheckSpec) error {
+	if err := validRef("branch", c.Branch); err != nil {
+		return err
+	}
+	return optionalRef("remote", c.Remote)
 }
 
 func validateGroup(c *CheckSpec) error {
@@ -642,4 +664,103 @@ func evalAny(s *Sandbox, c *CheckSpec) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+// --- dépôts distants ------------------------------------------------------
+
+func remoteOf(c *CheckSpec) string { return or(c.Remote, "origin") }
+
+func evalRemoteExists(s *Sandbox, c *CheckSpec) (bool, error) {
+	if err := requireRepo(s); err != nil {
+		return false, err
+	}
+	res, err := s.git("remote", "get-url", remoteOf(c))
+	return err == nil && res.code == 0, err
+}
+
+// remoteHead renvoie le commit d'une branche sur le dépôt distant lui-même
+// (pas la copie locale origin/…), ou "" si elle n'y existe pas.
+func remoteHead(s *Sandbox, remote, branch string) (string, error) {
+	res, err := s.git("ls-remote", "--exit-code", remote, "refs/heads/"+branch)
+	if err != nil {
+		return "", err
+	}
+	switch res.code {
+	case 0:
+		hash, _, _ := strings.Cut(strings.TrimSpace(res.stdout), "\t")
+		return hash, nil
+	case 2:
+		return "", nil
+	}
+	return "", fmt.Errorf("git ls-remote %s : %s", remote, strings.TrimSpace(res.stderr))
+}
+
+func evalRemoteBranchExists(s *Sandbox, c *CheckSpec) (bool, error) {
+	if err := requireRepo(s); err != nil {
+		return false, err
+	}
+	hash, err := remoteHead(s, remoteOf(c), c.Branch)
+	return hash != "", err
+}
+
+// evalRemoteSynced vérifie que la branche locale et la branche du dépôt
+// distant pointent sur le même commit, et sinon explique l'écart.
+func evalRemoteSynced(s *Sandbox, c *CheckSpec) (bool, error) {
+	if err := requireRepo(s); err != nil {
+		return false, err
+	}
+	remote := remoteOf(c)
+	theirs, err := remoteHead(s, remote, c.Branch)
+	if err != nil {
+		return false, err
+	}
+	if theirs == "" {
+		return false, &NearMiss{Code: NearNoRemoteBranch, Args: []string{remote, c.Branch}}
+	}
+	res, err := s.git("rev-parse", "-q", "--verify", "refs/heads/"+c.Branch)
+	if err != nil || res.code != 0 {
+		return false, err
+	}
+	ours := strings.TrimSpace(res.stdout)
+	if ours == theirs {
+		return true, nil
+	}
+	if res, err := s.git("cat-file", "-e", theirs+"^{commit}"); err != nil || res.code != 0 {
+		return false, &NearMiss{Code: NearNotFetched, Args: []string{remote, c.Branch}}
+	}
+	out, err := s.Git("rev-list", "--left-right", "--count", ours+"..."+theirs)
+	if err != nil {
+		return false, err
+	}
+	ahead, behind, _ := strings.Cut(strings.TrimSpace(out), "\t")
+	switch {
+	case behind == "0":
+		return false, &NearMiss{Code: NearAhead, Args: []string{remote, c.Branch, ahead}}
+	case ahead == "0":
+		return false, &NearMiss{Code: NearBehind, Args: []string{remote, c.Branch, behind}}
+	}
+	return false, &NearMiss{Code: NearDiverged, Args: []string{remote, c.Branch, ahead, behind}}
+}
+
+// evalBranchTracks vérifie que la branche suit remote/branche (git push -u).
+func evalBranchTracks(s *Sandbox, c *CheckSpec) (bool, error) {
+	if err := requireRepo(s); err != nil {
+		return false, err
+	}
+	want := remoteOf(c) + "/" + c.Branch
+	res, err := s.git("rev-parse", "--abbrev-ref", c.Branch+"@{upstream}")
+	if err != nil {
+		return false, err
+	}
+	got := strings.TrimSpace(res.stdout)
+	switch {
+	case res.code == 0 && got == want:
+		return true, nil
+	case res.code == 0:
+		return false, &NearMiss{Code: NearUpstream, Args: []string{c.Branch, got, want}}
+	}
+	if exists, _ := s.git("show-ref", "--verify", "--quiet", "refs/heads/"+c.Branch); exists.code != 0 {
+		return false, nil
+	}
+	return false, &NearMiss{Code: NearNoUpstream, Args: []string{remoteOf(c), c.Branch}}
 }

@@ -199,6 +199,7 @@ func (w *Workspace) ShellEnv(s *Sandbox) []string {
 		"GIT_CEILING_DIRECTORIES=" + w.SandboxRoot(),
 		"GG_SANDBOX=" + s.Dir,
 	}
+	env = append(env, s.env()...)
 	return append(env, editorFallback()...)
 }
 
