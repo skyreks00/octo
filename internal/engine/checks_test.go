@@ -192,7 +192,7 @@ func TestRemoveRefusesOutsideRoot(t *testing.T) {
 
 func TestSetupStaysInSandbox(t *testing.T) {
 	sb := newSandbox(t, "git init -q", "touch inside")
-	if !sb.Ready() {
+	if !sb.Ready([]string{"git init -q", "touch inside"}) {
 		t.Fatal("bac à sable non prêt")
 	}
 	if !sb.IsRepo() {
@@ -237,5 +237,23 @@ func TestFingerprint(t *testing.T) {
 			t.Fatalf("empreinte inchangée après %q", cmd)
 		}
 		fp = next
+	}
+}
+
+func TestEnsureKeepsWorkUntilSetupChanges(t *testing.T) {
+	setup := []string{"git init -q"}
+	sb := newSandbox(t, setup...)
+	sb.Run("touch travail")
+	if err := sb.Ensure(setup); err != nil {
+		t.Fatal(err)
+	}
+	if r := Eval(sb, &CheckSpec{Type: "file_exists", Path: "travail"}); !r.OK {
+		t.Fatal("Ensure a effacé le travail en cours")
+	}
+	if err := sb.Ensure([]string{"git init -q", "touch nouveau"}); err != nil {
+		t.Fatal(err)
+	}
+	if r := Eval(sb, &CheckSpec{Type: "file_exists", Path: "nouveau"}); !r.OK {
+		t.Fatal("un setup modifié aurait dû recréer le bac à sable")
 	}
 }

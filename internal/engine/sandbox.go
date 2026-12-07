@@ -42,9 +42,20 @@ func (s *Sandbox) pass() *Sandbox {
 // côté du dossier, jamais dedans, pour ne pas apparaître dans git status.
 func (s *Sandbox) marker() string { return s.Dir + ".ready" }
 
-// Ready indique si le bac à sable existe et que son setup a réussi.
-func (s *Sandbox) Ready() bool {
-	if _, err := os.Stat(s.marker()); err != nil {
+// setupHash identifie un setup : si le contenu d'une leçon change, le bac à
+// sable créé avec l'ancien setup n'est plus considéré comme prêt.
+func setupHash(setup []string) string {
+	h := fnv.New64a()
+	for _, cmd := range setup {
+		fmt.Fprintf(h, "%s\x00", cmd)
+	}
+	return fmt.Sprintf("%x", h.Sum64())
+}
+
+// Ready indique si le bac à sable existe et a été mis en place avec ce setup.
+func (s *Sandbox) Ready(setup []string) bool {
+	data, err := os.ReadFile(s.marker())
+	if err != nil || strings.TrimSpace(string(data)) != setupHash(setup) {
 		return false
 	}
 	fi, err := os.Stat(s.Dir)
@@ -65,12 +76,13 @@ func (s *Sandbox) Reset(setup []string) error {
 			return fmt.Errorf("setup %q : %w\n%s", cmd, err, out)
 		}
 	}
-	return os.WriteFile(s.marker(), nil, 0o644)
+	return os.WriteFile(s.marker(), []byte(setupHash(setup)+"\n"), 0o644)
 }
 
-// Ensure met le bac à sable en place seulement s'il n'est pas déjà prêt.
+// Ensure met le bac à sable en place seulement s'il n'est pas déjà prêt
+// avec ce setup : le travail en cours du joueur est conservé.
 func (s *Sandbox) Ensure(setup []string) error {
-	if s.Ready() {
+	if s.Ready(setup) {
 		return nil
 	}
 	return s.Reset(setup)
