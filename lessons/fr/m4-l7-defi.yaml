@@ -1,0 +1,78 @@
+id: m4-l7-defi
+module: 4
+title: "Défi : la fusion qui coince"
+xp: 60
+no_hints: true
+explanation: |
+  **Défi sans indice.**
+
+  1. Fusionne `refonte` dans `main` : `menu.html` doit garder **les deux** nouveaux liens (Blog et Contact) ; `old.css`, supprimé sur `main`, doit le rester.
+  2. Rebase `traduction` sur ce nouveau `main`, en gardant ta traduction `titre=Home`.
+  3. Termine sans opération en cours, `git status` propre.
+
+  F4 remet tout à zéro.
+setup:
+  - |
+    set -e
+    git init -q
+    printf '<a href="/">Accueil</a>\n' > menu.html
+    printf 'p { color: gray; }\n' > old.css
+    printf 'titre=Accueil\n' > textes.txt
+    git add . && git commit -qm "Crée le site"
+    git switch -qc refonte
+    printf '<a href="/">Accueil</a>\n<a href="/contact">Contact</a>\n' > menu.html
+    printf 'p { color: black; }\n' > old.css
+    printf 'h1 { font-size: 2em; }\n' > new.css
+    git add . && git commit -qm "Refond le menu et les styles"
+    git switch -q main
+    printf '<a href="/">Accueil</a>\n<a href="/blog">Blog</a>\n' > menu.html
+    git rm -q old.css
+    git add . && git commit -qm "Ajoute le blog et supprime old.css"
+    git switch -qc traduction
+    printf 'titre=Home\n' > textes.txt && git commit -qam "Traduit le titre"
+    git switch -q main
+    printf 'titre=Bienvenue\n' > textes.txt && git commit -qam "Renomme le titre"
+objectives:
+  - id: merge
+    text: "`refonte` fusionnée : Blog et Contact gardés, `old.css` supprimé"
+    check:
+      type: all
+      checks:
+        - { type: branch_merged_into, branch: refonte, into: main }
+        - { type: command_output, args: [show, "main:menu.html"], pattern: '(?s)/blog.*' }
+        - { type: command_output, args: [show, "main:menu.html"], pattern: '/contact' }
+        - { type: command_output, args: [show, "main:menu.html"], pattern: '<<<<<<<|>>>>>>>|=======', negate: true }
+        - { type: file_tracked, path: old.css, ref: main, negate: true }
+        - { type: file_tracked, path: new.css, ref: main }
+  - id: rebase
+    text: "`traduction` rebasée sur le nouveau `main`, avec `titre=Home`"
+    check:
+      type: all
+      checks:
+        - { type: branch_merged_into, branch: main, into: traduction }
+        - { type: command_output, args: [rev-list, --merges, --count, main..traduction], equals: "0" }
+        - { type: command_output, args: [show, "traduction:textes.txt"], equals: "titre=Home" }
+  - id: done
+    text: "Aucune opération en cours, `git status` propre"
+    check:
+      type: all
+      checks:
+        - { type: worktree_clean }
+        - { type: command_output, args: [rev-parse, --abbrev-ref, HEAD], pattern: '^(main|traduction)$' }
+        - { type: file_exists, path: .git/rebase-merge, negate: true }
+        - { type: file_exists, path: .git/MERGE_HEAD, negate: true }
+        - { type: branch_merged_into, branch: refonte, into: main }
+solution:
+  - git merge refonte || true
+  - |-
+    printf '<a href="/">Accueil</a>\n<a href="/blog">Blog</a>\n<a href="/contact">Contact</a>\n' > menu.html
+  - git rm -q old.css
+  - git add menu.html
+  - git commit -q --no-edit
+  - git switch -q traduction
+  - git rebase main || true
+  - git checkout --theirs textes.txt
+  - git add textes.txt
+  - GIT_EDITOR=true git rebase --continue
+recap: |
+  Module 4 terminé : combiner, choisir un fichier entier, trancher une suppression, rebaser en conflit, abandonner, stash en conflit. Les conflits n'ont plus de secret.

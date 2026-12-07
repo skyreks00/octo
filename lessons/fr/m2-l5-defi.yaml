@@ -1,0 +1,69 @@
+id: m2-l5-defi
+module: 2
+title: "Défi : une journée de branches"
+xp: 50
+no_hints: true
+explanation: |
+  **Défi sans indice.** Deux branches attendent d'être intégrées dans `main` :
+
+  1. `hotfix` change l'année du pied de page, alors que `main` y a ajouté le nom de la boutique. Fusionne-la en combinant les deux : `<footer>© 2027 Boutique</footer>`.
+  2. `feature/newsletter` part d'un vieux `main` : intègre-la **sans commit de fusion**, puis supprime-la.
+  3. Termine sur `main`, avec un `git status` propre.
+
+  `git log --oneline --graph --all` pour t'y retrouver. F4 remet tout à zéro.
+setup:
+  - |
+    set -e
+    git init -q
+    printf '<h1>Boutique</h1>\n' > index.html
+    printf '<footer>© 2026</footer>\n' > footer.html
+    git add . && git commit -qm "Crée la boutique"
+    git switch -qc feature/newsletter
+    printf '<form>newsletter</form>\n' > newsletter.html
+    git add newsletter.html && git commit -qm "Ajoute la page newsletter"
+    printf '<a href="newsletter.html">Newsletter</a>\n' >> index.html
+    git commit -qam "Ajoute le lien vers la newsletter"
+    git switch -q main
+    git switch -qc hotfix
+    printf '<footer>© 2027</footer>\n' > footer.html
+    git commit -qam "Met à jour l'année du pied de page"
+    git switch -q main
+    printf '<footer>© 2026 Boutique</footer>\n' > footer.html
+    git commit -qam "Ajoute le nom dans le pied de page"
+objectives:
+  - id: hotfix
+    text: "`hotfix` est fusionnée : `© 2027 Boutique`"
+    check:
+      type: all
+      checks:
+        - { type: branch_merged_into, branch: hotfix, into: main }
+        - { type: command_output, args: [show, "main:footer.html"], pattern: '© 2027 Boutique' }
+        - { type: command_output, args: [show, "main:footer.html"], pattern: '<<<<<<<|>>>>>>>|=======', negate: true }
+  - id: newsletter
+    text: "La newsletter est dans `main`, sans commit de fusion"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [log, --format=%s, main], pattern: '(?m)^Ajoute le lien vers la newsletter$' }
+        - { type: command_output, args: [log, --merges, --format=%s, main], pattern: 'newsletter', negate: true }
+  - id: clean
+    text: "`feature/newsletter` supprimée, sur `main`, `git status` propre"
+    check:
+      type: all
+      checks:
+        - { type: branch_exists, branch: feature/newsletter, negate: true }
+        - { type: current_branch, branch: main }
+        - { type: worktree_clean }
+solution:
+  - git merge hotfix || true
+  - |-
+    printf '<footer>© 2027 Boutique</footer>\n' > footer.html
+  - git add footer.html
+  - git commit -q --no-edit
+  - git switch -q feature/newsletter
+  - git rebase -q main
+  - git switch -q main
+  - git merge -q --ff-only feature/newsletter
+  - git branch -q -d feature/newsletter
+recap: |
+  Module 2 terminé : créer, fusionner, résoudre, rebaser. Le module 4 va beaucoup plus loin sur les conflits.

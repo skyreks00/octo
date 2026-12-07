@@ -1,0 +1,73 @@
+id: m5-l7-defi
+module: 5
+title: "Défi : une journée en équipe"
+xp: 70
+no_hints: true
+explanation: |
+  **Défi sans indice.** Ton clone de `serveur:boutique.git` a un commit pas encore poussé, et Camille a avancé de son côté.
+
+  1. Publie ton commit « Ajoute les frais de port » sur `main`. Camille a modifié la même ligne de `prix.txt` : garde **les deux** changements (`TVA 20 %` et `port 5 €`).
+  2. Intègre `feature/paiement` de Camille dans `main`, pousse, puis supprime cette branche sur le serveur et en local.
+  3. Publie une branche `feature/avis` (avec suivi) contenant un commit qui ajoute `avis.html`.
+
+  F4 remet tout à zéro.
+setup:
+  - |
+    set -e
+    git init -q --bare "$GG_REMOTES/boutique.git"
+    git clone -q serveur:boutique.git "$GG_REMOTES/camille" 2>/dev/null
+    (cd "$GG_REMOTES/camille" && git config user.name Camille && printf 'prix : 10 €\n' > prix.txt && git add . && git commit -qm "Crée la boutique" && git push -q origin main)
+    git clone -q serveur:boutique.git .
+    printf 'prix : 10 € + port 5 €\n' > prix.txt && git commit -qam "Ajoute les frais de port"
+    cd "$GG_REMOTES/camille"
+    printf 'prix : 10 € TVA 20 %%\n' > prix.txt && git commit -qam "Précise la TVA" && git push -q origin main
+    git switch -qc feature/paiement
+    printf '<p>Paiement</p>\n' > paiement.html && git add . && git commit -qm "Ajoute le paiement"
+    git push -q origin feature/paiement
+objectives:
+  - id: price
+    text: "`main` poussée avec ton commit, `prix.txt` combine TVA et port"
+    check:
+      type: all
+      checks:
+        - { type: remote_synced, branch: main }
+        - { type: command_output, args: [log, --format=%s, main], pattern: '(?m)^Ajoute les frais de port$' }
+        - { type: command_output, args: [show, "main:prix.txt"], pattern: 'TVA 20 %' }
+        - { type: command_output, args: [show, "main:prix.txt"], pattern: 'port 5 €' }
+        - { type: command_output, args: [show, "main:prix.txt"], pattern: '<<<<<<<|>>>>>>>|=======', negate: true }
+  - id: paiement
+    text: "`feature/paiement` intégrée, poussée, puis supprimée partout"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: paiement.html, ref: main }
+        - { type: remote_synced, branch: main }
+        - { type: remote_branch_exists, branch: feature/paiement, negate: true }
+        - { type: branch_exists, branch: feature/paiement, negate: true }
+  - id: avis
+    text: "`feature/avis` publiée et suivie, avec `avis.html`"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: avis.html, ref: feature/avis }
+        - { type: branch_tracks, branch: feature/avis }
+        - { type: remote_synced, branch: feature/avis }
+solution:
+  - git pull -q --rebase || true
+  - |-
+    printf 'prix : 10 € TVA 20 %% + port 5 €\n' > prix.txt
+  - git add prix.txt
+  - GIT_EDITOR=true git rebase --continue
+  - git push -q
+  - git fetch -q
+  - git merge -q --no-edit origin/feature/paiement
+  - git push -q
+  - git push -q origin --delete feature/paiement
+  - git switch -qc feature/avis
+  - |-
+    printf '<p>Avis</p>\n' > avis.html
+  - git add avis.html
+  - git commit -qm "Ajoute la page des avis"
+  - git push -qu origin feature/avis
+recap: |
+  Module 5 terminé : cloner, pousser, récupérer, intégrer avant de pousser, résoudre un conflit au pull, nettoyer les branches. Tu es prêt pour un vrai projet d'équipe.

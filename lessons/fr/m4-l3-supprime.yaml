@@ -1,0 +1,55 @@
+id: m4-l3-supprime
+module: 4
+title: "Modifié d'un côté, supprimé de l'autre"
+xp: 20
+explanation: |
+  Conflit *modify/delete* : une branche a supprimé un fichier que l'autre a modifié. Pas de marqueurs ici, il faut **décider** :
+
+  ```
+  git rm <fichier>    la suppression l'emporte
+  git add <fichier>   on garde le fichier modifié
+  ```
+
+  Puis `git commit` pour terminer la fusion.
+
+  **À toi :** `main` a supprimé `legacy.js`, devenu inutile ; `fix` l'a modifié et a aussi corrigé `app.js`. Fusionne `fix` : garde la correction d'`app.js`, et la suppression de `legacy.js`.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'function vieux() { return 1 }\n' > legacy.js
+    printf 'console.log("v1")\n' > app.js
+    git add . && git commit -qm "Crée l'appli"
+    git switch -qc fix
+    printf 'function vieux() { return 2 }\n' > legacy.js
+    printf 'console.log("v1 corrigée")\n' > app.js
+    git commit -qam "Corrige vieux() et le message"
+    git switch -q main
+    git rm -q legacy.js
+    git commit -qm "Supprime le code obsolète"
+objectives:
+  - id: merged
+    text: "`fix` est fusionnée, fusion terminée"
+    check:
+      type: all
+      checks:
+        - { type: branch_merged_into, branch: fix, into: main }
+        - { type: worktree_clean }
+  - id: decision
+    text: "`legacy.js` reste supprimé, `app.js` est corrigé"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: legacy.js, ref: main, negate: true }
+        - { type: command_output, args: [show, "main:app.js"], pattern: 'corrigée' }
+hints:
+  - "`git merge fix`, puis `git status` : regarde la ligne *deleted by us*."
+  - "`git rm legacy.js` puis `git commit`."
+solution:
+  - git merge fix || true
+  - git rm -q legacy.js
+  - git commit -q --no-edit
+recap: |
+  - *deleted by us / by them* : conflit de suppression, sans marqueurs.
+  - `git rm` pour valider la suppression, `git add` pour garder le fichier.
+  - Les autres fichiers de la fusion (ici `app.js`) sont intégrés normalement.

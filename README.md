@@ -98,13 +98,34 @@ directement aux modules 2 et 3.
 
 **Module 1 · Les bases** : `init`, `status`/`add`/`restore --staged`,
 premier commit, `log` et tags, `diff` et `restore`, commits atomiques et bons
-messages, `.gitignore`, puis un défi final sans indice.
+messages, `.gitignore`.
 
-**Module 2 · Branches** : `switch -c`, `merge` et `branch -d`, résolution de
+**Module 2 · Branches** : `switch -c`, `merge` et `branch -d`, premier
 conflit, `rebase`.
 
 **Module 3 · Réparer et réécrire l'historique** : `commit --amend`, `stash`,
-squash (`rebase -i`, `reset --soft`), `reflog`, `cherry-pick`, `bisect run`.
+squash (`rebase -i`, `reset --soft`), `reflog`, `cherry-pick`, `bisect`.
+
+**Module 4 · Conflits** : lire et combiner, plusieurs fichiers (`--ours` /
+`--theirs`), modifié contre supprimé, conflit en rebase (où `ours` et
+`theirs` s'inversent), `merge --abort` et `-X theirs`, conflit au `stash pop`.
+
+**Module 5 · Travailler en équipe (remotes)** : `clone`, `push -u`, `fetch`
+et `pull`, push refusé et `pull --rebase`, conflit au pull, intégrer puis
+supprimer une branche distante. Le serveur est simulé sur ta machine
+(`serveur:projet.git`), avec une collègue, Camille, qui pousse de son côté.
+Aucun réseau n'est utilisé.
+
+Chaque module se termine par un **défi sans indice** qui reprend tout le
+module.
+
+### Progression
+
+- **Étoiles** : ★★★ sans indice, ★★☆ avec un indice, ★☆☆ au-delà. L'XP suit
+  les étoiles. Rejoue une leçon (F4) pour améliorer ton score : seule
+  l'amélioration rapporte de l'XP.
+- **Série** 🔥 : nombre de jours consécutifs avec au moins une leçon réussie.
+- **Niveaux** : chaque niveau demande 100 XP de plus que le précédent.
 
 ## Isolation : ce que gg touche et ne touche pas
 
@@ -147,6 +168,7 @@ Données (`$XDG_DATA_HOME/gg`, par défaut `~/.local/share/gg`, ou
 ```
 progress.json        progression (XP, date de complétion, indices utilisés)
 sandboxes/<leçon>/   un dépôt jetable par leçon
+sandboxes/<leçon>.remotes/  le serveur simulé de la leçon (serveur:…)
 git/config           réglages imposés par gg (utilisés par le moteur)
 git/shell.config     config git du shell (inclut la tienne, puis git/config)
 git/user.inc         inclusion de ta config, régénérée à chaque lancement
@@ -204,6 +226,12 @@ Règles :
 - Une commande de setup contenant `: ` (deux-points + espace) doit être écrite
   en bloc `- |`, sinon le YAML est invalide.
 - Pour un défi sans indice : `no_hints: true` et pas de `hints`.
+- Aucun objectif ne doit être validé dès le setup. Un garde-fou (« `main` n'a
+  pas bougé ») se combine avec l'objectif qu'il protège grâce au type `all`.
+- **Dépôts distants** : le setup crée un serveur dans `$GG_REMOTES`
+  (`git init --bare "$GG_REMOTES/projet.git"`), joignable à l'adresse
+  `serveur:projet.git`. Un collègue simulé est un clone dans
+  `$GG_REMOTES/<nom>`.
 
 ### Types de checks
 
@@ -227,6 +255,10 @@ de dépôt, référence inconnue) vaut faux, même inversé.
 | `tag_exists` | `tag`, `message`? | le tag existe (et son commit a ce message) |
 | `graph_equals` | `graph`, `ref`?, `format`? | `git log --graph --format=%s%d` (toutes les refs par défaut) donne ce graphe |
 | `command_output` | `args`, `equals` ou `pattern` | sortie d'une commande git en lecture seule (liste blanche) |
+| `remote_exists` | `remote`? | le remote existe (`origin` par défaut) |
+| `remote_branch_exists` | `branch`, `remote`? | la branche existe **sur le serveur** (`ls-remote`) |
+| `remote_synced` | `branch`, `remote`? | la branche locale et celle du serveur pointent sur le même commit ; sinon explique l'avance, le retard ou la divergence |
+| `branch_tracks` | `branch`, `remote`? | la branche suit `remote/branche` (`git push -u`) |
 | `all` / `any` | `checks` | tous / au moins un des sous-checks |
 
 ### Tester

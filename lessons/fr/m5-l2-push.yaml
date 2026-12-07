@@ -1,0 +1,51 @@
+id: m5-l2-push
+module: 5
+title: "Pousser ses commits"
+xp: 20
+explanation: |
+  `git push` envoie tes commits sur le serveur. Pour une nouvelle branche, `-u` crée la branche distante **et** la relie à ta branche locale : ensuite `git push` et `git pull` suffisent.
+
+  ```
+  git push                         main → origin/main
+  git switch -c feature/blog
+  git push -u origin feature/blog  publie et suit
+  git status                       ahead 1 = à pousser
+  ```
+
+  **À toi :** commite `contact.html` sur `main` et pousse-le. Puis publie une nouvelle branche `feature/blog`, avec suivi.
+setup:
+  - |
+    set -e
+    git init -q --bare "$GG_REMOTES/projet.git"
+    git clone -q serveur:projet.git "$GG_REMOTES/camille" 2>/dev/null
+    (cd "$GG_REMOTES/camille" && git config user.name Camille && printf '<h1>Site</h1>\n' > index.html && git add . && git commit -qm "Crée le site" && git push -q origin main)
+    git clone -q serveur:projet.git .
+    printf '<p>contact@example.com</p>\n' > contact.html
+objectives:
+  - id: push
+    text: "`contact.html` est commité et poussé sur `origin/main`"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: contact.html, ref: main }
+        - { type: remote_synced, branch: main }
+  - id: branch
+    text: "`feature/blog` est publiée et suivie (`git push -u`)"
+    check:
+      type: all
+      checks:
+        - { type: remote_branch_exists, branch: feature/blog }
+        - { type: branch_tracks, branch: feature/blog }
+hints:
+  - "`git add contact.html && git commit -m \"…\"` puis `git push`."
+  - "`git switch -c feature/blog` puis `git push -u origin feature/blog`."
+solution:
+  - git add contact.html
+  - git commit -qm "Ajoute la page de contact"
+  - git push -q
+  - git switch -qc feature/blog
+  - git push -qu origin feature/blog
+recap: |
+  - `git push` envoie la branche courante vers sa branche suivie.
+  - `git push -u origin <branche>` la première fois : publie et relie.
+  - `git branch -vv` montre quelle branche suit quoi, et l'avance/le retard.

@@ -1,0 +1,49 @@
+id: m5-l1-clone
+module: 5
+title: "Cloner un dépôt distant"
+xp: 20
+explanation: |
+  Un **dépôt distant** (*remote*) est une copie du projet ailleurs, sur un serveur partagé par l'équipe. `git clone` le copie en entier, historique compris, et le nomme `origin`.
+
+  Ici le serveur est simulé sur ta machine, à l'adresse `serveur:projet.git` (aucun réseau) :
+
+  ```
+  git clone serveur:projet.git .   . = dans ce dossier
+  git remote -v                    les remotes connus
+  git log --oneline --all          main et origin/main
+  ```
+
+  **À toi :** clone le projet de Camille ici, puis tague `faq` son commit « Ajoute la FAQ ».
+setup:
+  - |
+    set -e
+    git init -q --bare "$GG_REMOTES/projet.git"
+    git clone -q serveur:projet.git "$GG_REMOTES/camille" 2>/dev/null
+    cd "$GG_REMOTES/camille"
+    git config user.name Camille && git config user.email camille@example.com
+    printf '# Projet\n' > README.md && git add . && git commit -qm "Crée le projet"
+    printf 'Q : ?\n' > faq.md && git add . && git commit -qm "Ajoute la FAQ"
+    printf 'MIT\n' > LICENSE && git add . && git commit -qm "Ajoute la licence"
+    git push -q origin main
+objectives:
+  - id: clone
+    text: "Le projet est cloné ici, avec `origin` à jour"
+    check:
+      type: all
+      checks:
+        - { type: repo_initialized }
+        - { type: remote_exists, remote: origin }
+        - { type: remote_synced, branch: main }
+  - id: tag
+    text: "Tag `faq` sur le commit « Ajoute la FAQ »"
+    check: { type: tag_exists, tag: faq, message: '^Ajoute la FAQ$' }
+hints:
+  - "`git clone serveur:projet.git .` (n'oublie pas le point)."
+  - "`git log --oneline` pour trouver le hash, puis `git tag faq <hash>`."
+solution:
+  - git clone -q serveur:projet.git .
+  - git tag faq "$(git log --grep='Ajoute la FAQ' --format=%H -1)"
+recap: |
+  - `git clone <adresse>` : copie complète, remote nommé `origin`.
+  - `origin/main` est ta copie locale de la branche `main` du serveur, mise à jour par `fetch`, `pull` et `push`.
+  - `git remote -v` liste les remotes ; une adresse est souvent `git@github.com:…` ou `https://…`.

@@ -1,0 +1,57 @@
+id: m4-l5-abort
+module: 4
+title: "Annuler une fusion ratée et choisir une stratégie"
+xp: 25
+explanation: |
+  Une fusion part en vrille ? `git merge --abort` remet tout comme avant la fusion. Pour trancher **tous** les conflits d'un coup :
+
+  ```
+  git merge -X theirs import   → version d'import
+  git merge -X ours import     → ta version
+  ```
+
+  Seules les parties en conflit sont tranchées ; tout le reste est fusionné normalement.
+
+  **À toi :** une fusion d'`import` est en cours et à moitié ratée. Annule-la, puis refais-la en prenant la version d'`import` pour chaque conflit. Tes notes locales doivent rester.
+setup:
+  - |
+    set -e
+    git init -q
+    for f in a b c; do printf 'ligne1\nvaleur=0\nligne3\n' > $f.txt; done
+    git add . && git commit -qm "Crée les réglages"
+    git switch -qc import
+    for f in a b c; do sed 's/valeur=0/valeur=import/' $f.txt > t && mv t $f.txt; done
+    git commit -qam "Importe les valeurs de référence"
+    git switch -q main
+    for f in a b c; do sed 's/valeur=0/valeur=local/' $f.txt > t && mv t $f.txt; done
+    printf 'notes locales\n' > notes.txt && git add notes.txt
+    git commit -qam "Règle les valeurs locales"
+    git merge import >/dev/null 2>&1 || true
+    printf 'ligne1\nvaleur=??\nligne3\n' > a.txt
+objectives:
+  - id: merged
+    text: "`import` est fusionnée, fusion terminée"
+    check:
+      type: all
+      checks:
+        - { type: branch_merged_into, branch: import, into: main }
+        - { type: worktree_clean }
+  - id: theirs
+    text: "Les 3 fichiers ont `valeur=import`, tes notes sont gardées"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "main:a.txt"], pattern: 'valeur=import' }
+        - { type: command_output, args: [show, "main:b.txt"], pattern: 'valeur=import' }
+        - { type: command_output, args: [show, "main:c.txt"], pattern: 'valeur=import' }
+        - { type: file_tracked, path: notes.txt, ref: main }
+hints:
+  - "`git merge --abort` d'abord : `git status` doit redevenir propre."
+  - "`git merge --abort` puis `git merge -X theirs import`."
+solution:
+  - git merge --abort
+  - git merge -q --no-edit -X theirs import
+recap: |
+  - `git merge --abort` (ou `git rebase --abort`) : retour à l'état d'avant, sans risque.
+  - `-X theirs` / `-X ours` tranchent les conflits automatiquement, hunk par hunk.
+  - À ne pas confondre avec `-s ours`, qui ignore **toute** l'autre branche.

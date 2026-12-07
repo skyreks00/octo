@@ -1,0 +1,65 @@
+id: m4-l4-rebase
+module: 4
+title: "Conflit pendant un rebase"
+xp: 25
+explanation: |
+  Un rebase rejoue tes commits un par un : il peut s'arrêter sur chacun. Résous, puis :
+
+  ```
+  git add <fichier>
+  git rebase --continue   commit suivant
+  git rebase --abort      tout annuler
+  ```
+
+  **Piège :** pendant un rebase, `--ours` désigne la branche **sur laquelle** tu rebases (`main`) et `--theirs` **ton** commit. C'est l'inverse d'un merge.
+
+  **À toi :** rebase `traduction` sur `main`. En cas de conflit, garde **ta** traduction (`titre=Home`).
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'titre=Accueil\n' > textes.txt
+    git add . && git commit -qm "Crée les textes"
+    git switch -qc traduction
+    printf 'lang=en\n' > lang.txt && git add lang.txt && git commit -qm "Ajoute le réglage de langue"
+    printf 'titre=Home\n' > textes.txt && git commit -qam "Traduit le titre"
+    printf 'bouton=Send\n' >> textes.txt && git commit -qam "Traduit le bouton"
+    git switch -q main
+    printf 'titre=Bienvenue\n' > textes.txt && git commit -qam "Renomme le titre"
+    git switch -q traduction
+objectives:
+  - id: linear
+    text: "`traduction` est rejouée sur `main`, rebase terminé"
+    check:
+      type: all
+      checks:
+        - type: graph_equals
+          ref: traduction
+          format: "%s"
+          graph: |
+            * Traduit le bouton
+            * Traduit le titre
+            * Ajoute le réglage de langue
+            * Renomme le titre
+            * Crée les textes
+        - { type: current_branch, branch: traduction }
+        - { type: worktree_clean }
+  - id: mine
+    text: "Ta traduction est gardée : `titre=Home` et `bouton=Send`"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "traduction:textes.txt"], equals: "titre=Home\nbouton=Send" }
+        - { type: command_output, args: [log, --format=%s, traduction], pattern: '(?m)^Renomme le titre$' }
+hints:
+  - "`git rebase main` s'arrête sur « Traduit le titre » : ouvre `textes.txt`."
+  - "Garde `titre=Home` (ou `git checkout --theirs textes.txt` : pendant un rebase, *theirs* = ton commit), puis `git add textes.txt` et `git rebase --continue`."
+solution:
+  - git rebase main || true
+  - git checkout --theirs textes.txt
+  - git add textes.txt
+  - GIT_EDITOR=true git rebase --continue
+recap: |
+  - Rebase en conflit : résous, `git add`, `git rebase --continue` (ou `--skip`, `--abort`).
+  - En rebase, `--ours` = la base (`main`), `--theirs` = ton commit. L'inverse du merge !
+  - `git status` indique toujours quel commit est en cours de rejeu.

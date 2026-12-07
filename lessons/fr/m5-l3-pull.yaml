@@ -1,0 +1,51 @@
+id: m5-l3-pull
+module: 5
+title: "Récupérer le travail des autres"
+xp: 20
+explanation: |
+  Camille a poussé des commits. Deux façons de les récupérer :
+
+  ```
+  git fetch                 télécharge dans origin/*,
+                            sans toucher à tes branches
+  git log main..origin/main ce qui est nouveau
+  git pull                  fetch + intègre
+  git switch docs           crée docs depuis origin/docs
+  ```
+
+  **À toi :** mets ton `main` à jour, et récupère la branche `docs` que Camille a publiée.
+setup:
+  - |
+    set -e
+    git init -q --bare "$GG_REMOTES/projet.git"
+    git clone -q serveur:projet.git "$GG_REMOTES/camille" 2>/dev/null
+    (cd "$GG_REMOTES/camille" && git config user.name Camille && printf '# Projet\n' > README.md && git add . && git commit -qm "Crée le projet" && git push -q origin main)
+    git clone -q serveur:projet.git .
+    cd "$GG_REMOTES/camille"
+    printf 'def login(): pass\n' > auth.py && git add . && git commit -qm "Ajoute la connexion"
+    printf 'def logout(): pass\n' >> auth.py && git commit -qam "Ajoute la déconnexion"
+    git push -q origin main
+    git switch -qc docs
+    printf '# Guide\n' > guide.md && git add . && git commit -qm "Écrit le guide"
+    git push -q origin docs
+objectives:
+  - id: main
+    text: "Ton `main` a les nouveaux commits de Camille"
+    check: { type: remote_synced, branch: main }
+  - id: docs
+    text: "Tu as une branche `docs` locale qui suit `origin/docs`"
+    check:
+      type: all
+      checks:
+        - { type: branch_tracks, branch: docs }
+        - { type: remote_synced, branch: docs }
+hints:
+  - "`git fetch` puis `git log --oneline --all` : tu vois `origin/main` et `origin/docs` en avance."
+  - "`git pull` sur `main`, puis `git switch docs`."
+solution:
+  - git pull -q
+  - git switch -q docs
+recap: |
+  - `git fetch` ne change rien à ton travail : il met à jour `origin/*`.
+  - `git pull` = `fetch` + fusion de la branche suivie.
+  - `git switch <branche>` crée la branche locale à partir de `origin/<branche>` si elle existe.

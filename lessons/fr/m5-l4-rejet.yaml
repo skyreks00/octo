@@ -1,0 +1,50 @@
+id: m5-l4-rejet
+module: 5
+title: "Push refusé : intégrer d'abord"
+xp: 25
+explanation: |
+  Si quelqu'un a poussé avant toi, ton push est **refusé** (*rejected, fetch first*) : git ne veut pas écraser son travail. Il faut d'abord intégrer le sien :
+
+  ```
+  git pull --rebase   rejoue tes commits après les siens
+  git push
+  ```
+
+  `--rebase` évite un commit de fusion à chaque pull. Pour en faire le défaut : `git config --global pull.rebase true`.
+
+  **À toi :** pousse ton commit « Ajoute le panier », avec un historique linéaire.
+setup:
+  - |
+    set -e
+    git init -q --bare "$GG_REMOTES/projet.git"
+    git clone -q serveur:projet.git "$GG_REMOTES/camille" 2>/dev/null
+    (cd "$GG_REMOTES/camille" && git config user.name Camille && printf '<h1>Boutique</h1>\n' > index.html && git add . && git commit -qm "Crée la boutique" && git push -q origin main)
+    git clone -q serveur:projet.git .
+    printf '<p>Panier</p>\n' > panier.html && git add . && git commit -qm "Ajoute le panier"
+    (cd "$GG_REMOTES/camille" && printf '<p>Paiement</p>\n' > paiement.html && git add . && git commit -qm "Ajoute le paiement" && git push -q origin main)
+objectives:
+  - id: pushed
+    text: "Le serveur a ton panier et le paiement de Camille"
+    check:
+      type: all
+      checks:
+        - { type: remote_synced, branch: main }
+        - { type: file_tracked, path: panier.html, ref: main }
+        - { type: file_tracked, path: paiement.html, ref: main }
+  - id: linear
+    text: "Historique linéaire : pas de commit de fusion"
+    check:
+      type: all
+      checks:
+        - { type: remote_synced, branch: main }
+        - { type: command_output, args: [rev-list, --merges, --count, main], equals: "0" }
+hints:
+  - "Essaie `git push` : lis le message de refus."
+  - "`git pull --rebase` puis `git push`."
+solution:
+  - git pull -q --rebase
+  - git push -q
+recap: |
+  - *rejected (fetch first)* : le serveur a des commits que tu n'as pas.
+  - `git pull --rebase` puis `git push` : historique linéaire.
+  - Jamais `git push --force` sur une branche partagée pour « passer » : ça efface le travail des autres.

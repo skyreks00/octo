@@ -1,0 +1,61 @@
+id: m4-l2-plusieurs-fichiers
+module: 4
+title: "Plusieurs fichiers en conflit"
+xp: 20
+explanation: |
+  Une fusion peut bloquer sur plusieurs fichiers ; les autres sont fusionnés automatiquement. Pour prendre **un fichier entier** d'un côté :
+
+  ```
+  git status                      liste les conflits
+  git checkout --ours  <fichier>  version de ta branche
+  git checkout --theirs <fichier> version fusionnée
+  git add <fichier>               marque comme résolu
+  ```
+
+  **À toi :** fusionne `prod` dans `main`. Garde la config de `prod` (`config.txt`) et le `README.md` de `main`.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'port=8080\ndebug=false\n' > config.txt
+    printf '# Projet\nVersion 1\n' > README.md
+    printf 'body { margin: 0; }\n' > style.css
+    git add . && git commit -qm "Crée le projet"
+    git switch -qc prod
+    printf 'port=80\ndebug=false\n' > config.txt
+    printf '# Projet\nVersion prod\n' > README.md
+    printf 'body { margin: 0; }\nh1 { color: navy; }\n' > style.css
+    git commit -qam "Prépare la mise en production"
+    git switch -q main
+    printf 'port=3000\ndebug=true\n' > config.txt
+    printf '# Projet\nVersion 2\n' > README.md
+    git commit -qam "Passe en version 2"
+objectives:
+  - id: merged
+    text: "`prod` est fusionnée, fusion terminée"
+    check:
+      type: all
+      checks:
+        - { type: branch_merged_into, branch: prod, into: main }
+        - { type: worktree_clean }
+  - id: files
+    text: "`config.txt` de `prod`, `README.md` de `main`"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "main:config.txt"], equals: "port=80\ndebug=false" }
+        - { type: command_output, args: [show, "main:README.md"], equals: "# Projet\nVersion 2" }
+        - { type: command_output, args: [show, "main:style.css"], pattern: 'navy' }
+hints:
+  - "`git merge prod`, puis `git status` : deux fichiers sont en conflit, `style.css` est déjà fusionné."
+  - "`git checkout --theirs config.txt` et `git checkout --ours README.md`, puis `git add` des deux et `git commit`."
+solution:
+  - git merge prod || true
+  - git checkout --theirs config.txt
+  - git checkout --ours README.md
+  - git add config.txt README.md
+  - git commit -q --no-edit
+recap: |
+  - `git status` pendant une fusion : *both modified* = à résoudre, le reste est déjà fusionné.
+  - `--ours` = ta branche courante, `--theirs` = celle que tu fusionnes (en merge).
+  - `git diff --name-only --diff-filter=U` liste les fichiers encore en conflit.

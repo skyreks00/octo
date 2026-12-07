@@ -1,0 +1,59 @@
+id: m4-l1-combiner
+module: 4
+title: "Lire un conflit et combiner"
+xp: 20
+explanation: |
+  Deux branches ont ajouté une fonction **au même endroit** : git ne sait pas laquelle garder, il garde les deux entre des marqueurs :
+
+  ```
+  <<<<<<< HEAD          ta branche (main)
+  def soustraire(a, b):
+  =======
+  def multiplier(a, b):
+  >>>>>>> multiplication   la branche fusionnée
+  ```
+
+  Souvent, la bonne réponse est **les deux**. `git status` liste les fichiers en conflit (*both modified*).
+
+  **À toi :** fusionne `multiplication` dans `main` en gardant les deux fonctions.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'def ajouter(a, b):\n    return a + b\n' > calc.py
+    git add calc.py && git commit -qm "Crée la calculatrice"
+    git switch -qc multiplication
+    printf 'def ajouter(a, b):\n    return a + b\n\ndef multiplier(a, b):\n    return a * b\n' > calc.py
+    git commit -qam "Ajoute la multiplication"
+    git switch -q main
+    printf 'def ajouter(a, b):\n    return a + b\n\ndef soustraire(a, b):\n    return a - b\n' > calc.py
+    git commit -qam "Ajoute la soustraction"
+objectives:
+  - id: merged
+    text: "`multiplication` est fusionnée, fusion terminée"
+    check:
+      type: all
+      checks:
+        - { type: branch_merged_into, branch: multiplication, into: main }
+        - { type: worktree_clean }
+  - id: both
+    text: "`calc.py` garde les deux fonctions, sans marqueurs"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "main:calc.py"], pattern: 'def soustraire' }
+        - { type: command_output, args: [show, "main:calc.py"], pattern: 'def multiplier' }
+        - { type: command_output, args: [show, "main:calc.py"], pattern: '<<<<<<<|>>>>>>>|=======', negate: true }
+hints:
+  - "`git merge multiplication`, puis ouvre `calc.py`."
+  - "Supprime seulement les 3 lignes de marqueurs (`<<<<<<<`, `=======`, `>>>>>>>`) : les deux fonctions restent. Puis `git add calc.py` et `git commit`."
+solution:
+  - git merge multiplication || true
+  - |-
+    printf 'def ajouter(a, b):\n    return a + b\n\ndef soustraire(a, b):\n    return a - b\n\ndef multiplier(a, b):\n    return a * b\n' > calc.py
+  - git add calc.py
+  - git commit -q --no-edit
+recap: |
+  - Entre `<<<<<<<` et `=======` : ta version (`HEAD`). Entre `=======` et `>>>>>>>` : l'autre.
+  - Résoudre = écrire le contenu final voulu (une version, l'autre, ou les deux), enlever les marqueurs, `git add`, `git commit`.
+  - `merge.conflictStyle zdiff3` montre aussi l'ancêtre commun : on comprend qui a changé quoi.

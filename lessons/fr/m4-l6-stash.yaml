@@ -1,0 +1,50 @@
+id: m4-l6-stash
+module: 4
+title: "Conflit au stash pop"
+xp: 25
+explanation: |
+  `git stash pop` peut lui aussi entrer en conflit si le fichier a changé entre-temps. Deux pièges :
+
+  - le fichier est marqué en conflit dans l'index : `git restore --staged <fichier>` le remet en simple modification ;
+  - en cas de conflit, le stash **n'est pas supprimé** : `git stash drop` une fois résolu.
+
+  **À toi :** tu avais mis de côté `couleur=vert`, puis un commit a passé le thème en rouge. Ressors ton travail : `theme.txt` doit contenir `couleur=vert` (non commité), sans conflit en cours, stash vidé.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'couleur=bleu\n' > theme.txt
+    git add . && git commit -qm "Crée le thème"
+    printf 'couleur=vert\n' > theme.txt
+    git stash -q
+    printf 'couleur=rouge\n' > theme.txt
+    git commit -qam "Passe le thème en rouge"
+objectives:
+  - id: back
+    text: "`theme.txt` contient ton `couleur=vert`, sans marqueurs"
+    check:
+      type: all
+      checks:
+        - { type: file_content_matches, path: theme.txt, pattern: '^couleur=vert\s*$' }
+        - { type: command_output, args: [show, "HEAD:theme.txt"], pattern: 'rouge' }
+  - id: clean
+    text: "Plus de conflit en cours, stash vidé"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [diff, --name-only, --diff-filter=U], equals: "" }
+        - { type: command_output, args: [for-each-ref, refs/stash], equals: "" }
+        - { type: staged_files, exact: true }
+hints:
+  - "`git stash pop`, puis ouvre `theme.txt` et garde la ligne `couleur=vert`."
+  - "Ensuite `git restore --staged theme.txt` puis `git stash drop`."
+solution:
+  - git stash pop || true
+  - |-
+    printf 'couleur=vert\n' > theme.txt
+  - git restore --staged theme.txt
+  - git stash drop -q
+recap: |
+  - Un `stash pop` en conflit garde le stash : `git stash drop` après résolution.
+  - `git restore --staged` sort le fichier de l'état « en conflit » sans toucher à son contenu.
+  - Plus sûr : `git stash apply` (ne supprime jamais), puis `drop` quand tout va bien.

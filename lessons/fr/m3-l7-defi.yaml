@@ -1,0 +1,61 @@
+id: m3-l7-defi
+module: 3
+title: "Défi : sauver l'historique"
+xp: 60
+no_hints: true
+explanation: |
+  **Défi sans indice.** L'historique de `main` est en piteux état :
+
+  1. Un `reset --hard` malheureux a fait perdre le commit « Ajoute les tests de l'API » : ramène-le sur `main`.
+  2. « wip » et « oups » doivent être fondus dans « Ajoute la route /users ».
+  3. Sur `experimental`, seul « Corrige le code HTTP 404 » est prêt : amène-le sur `main`, sans le cache expérimental.
+
+  Termine sur `main`, `git status` propre. F4 remet tout à zéro.
+setup:
+  - |
+    set -e
+    git init -q
+    c() { git add -A && git commit -qm "$1"; }
+    printf 'def api():\n    pass\n' > api.py; c "Crée l'API"
+    printf 'def users():\n    return []\n' > users.py; c "Ajoute la route /users"
+    printf 'def users():\n    return ["alice"]\n' > users.py; c "wip"
+    printf 'def users():\n    return ["alice", "bob"]\n' > users.py; c "oups"
+    printf 'def test_api():\n    assert True\n' > test_api.py; c "Ajoute les tests de l'API"
+    git reset -q --hard HEAD~1
+    git switch -qc experimental
+    printf 'CACHE = True\n' > cache.py; c "Expérimente un cache"
+    printf 'def not_found():\n    return 404\n' > errors.py; c "Corrige le code HTTP 404"
+    git switch -q main
+objectives:
+  - id: tests
+    text: "Les tests perdus sont de retour sur `main`"
+    check: { type: file_tracked, path: test_api.py, ref: main }
+  - id: squash
+    text: "« wip » et « oups » fondus dans « Ajoute la route /users »"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [log, --format=%s, main], pattern: '(?m)^(wip|oups)$', negate: true }
+        - { type: command_output, args: [log, --format=%s, main], pattern: '(?m)^Ajoute la route /users$' }
+        - { type: command_output, args: [show, "main:users.py"], pattern: 'bob' }
+  - id: fix
+    text: "Le correctif 404 est sur `main`, sans le cache"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: errors.py, ref: main }
+        - { type: file_tracked, path: cache.py, ref: main, negate: true }
+  - id: done
+    text: "Sur `main`, `git status` propre"
+    check:
+      type: all
+      checks:
+        - { type: current_branch, branch: main }
+        - { type: worktree_clean }
+        - { type: file_tracked, path: test_api.py, ref: main }
+solution:
+  - git reset -q --hard "$(git log -g --format=%H --grep='Ajoute les tests' -1)"
+  - GIT_SEQUENCE_EDITOR="sed -e '2,3s/^pick/fixup/' -i.bak" git rebase -q -i HEAD~4
+  - git cherry-pick "$(git log experimental --grep='Corrige le code' --format=%H -1)"
+recap: |
+  Module 3 terminé : `amend`, `stash`, `rebase -i`, `reflog`, `cherry-pick`, `bisect`. Avec ça, presque rien n'est irrattrapable.

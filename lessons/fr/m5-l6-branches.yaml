@@ -1,0 +1,59 @@
+id: m5-l6-branches
+module: 5
+title: "Intégrer et nettoyer une branche distante"
+xp: 25
+explanation: |
+  Après revue, une branche publiée s'intègre dans `main`, puis on la supprime partout :
+
+  ```
+  git switch main && git merge origin/feature/x
+  git push
+  git push origin --delete feature/x   sur le serveur
+  git branch -d feature/x              en local
+  git fetch --prune                    nettoie origin/*
+  ```
+
+  **À toi :** intègre `feature/recherche` de Camille dans `main`, pousse, puis supprime la branche sur le serveur et en local.
+setup:
+  - |
+    set -e
+    git init -q --bare "$GG_REMOTES/projet.git"
+    git clone -q serveur:projet.git "$GG_REMOTES/camille" 2>/dev/null
+    cd "$GG_REMOTES/camille"
+    git config user.name Camille
+    printf '<h1>Site</h1>\n' > index.html && git add . && git commit -qm "Crée le site" && git push -q origin main
+    git switch -qc feature/recherche
+    printf '<input type="search">\n' > recherche.html && git add . && git commit -qm "Ajoute la recherche"
+    git push -q origin feature/recherche
+    cd - >/dev/null
+    git clone -q serveur:projet.git .
+    git switch -q feature/recherche
+    git switch -q main
+objectives:
+  - id: merged
+    text: "`main` contient la recherche et est poussée"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: recherche.html, ref: main }
+        - { type: remote_synced, branch: main }
+  - id: cleaned
+    text: "`feature/recherche` supprimée sur le serveur et en local"
+    check:
+      type: all
+      checks:
+        - { type: remote_branch_exists, branch: feature/recherche, negate: true }
+        - { type: branch_exists, branch: feature/recherche, negate: true }
+        - { type: command_output, args: [for-each-ref, refs/remotes/origin/feature], equals: "" }
+hints:
+  - "`git merge feature/recherche` puis `git push`."
+  - "`git push origin --delete feature/recherche` puis `git branch -d feature/recherche`."
+solution:
+  - git merge -q feature/recherche
+  - git push -q
+  - git push -q origin --delete feature/recherche
+  - git branch -q -d feature/recherche
+recap: |
+  - `git push origin --delete <branche>` supprime la branche sur le serveur.
+  - `git fetch --prune` retire les `origin/*` dont la branche a disparu du serveur.
+  - Sur GitHub/GitLab, c'est le bouton « Merge » de la pull request qui fait la fusion.

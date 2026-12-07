@@ -113,7 +113,7 @@ func TestKeys(t *testing.T) {
 	// Toutes les leçons sont accessibles, même sans avoir fait les précédentes.
 	m.Update(tea.KeyMsg{Type: tea.KeyF3})
 	m.Update(tea.KeyMsg{Type: tea.KeyEnd})
-	if !strings.Contains(plain(m), "Trouver le commit fautif") {
+	if !strings.Contains(plain(m), "Défi : une journée en équipe") {
 		t.Fatal("le menu doit défiler jusqu'au curseur")
 	}
 	m.Update(m.menuKey(tea.KeyMsg{Type: tea.KeyEnter})())

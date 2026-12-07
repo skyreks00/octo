@@ -4,3 +4,7 @@
   title: "Branches"
 - number: 3
   title: "Fixing and rewriting history"
+- number: 4
+  title: "Conflicts"
+- number: 5
+  title: "Working as a team (remotes)"

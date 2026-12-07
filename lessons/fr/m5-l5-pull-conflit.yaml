@@ -1,0 +1,56 @@
+id: m5-l5-pull-conflit
+module: 5
+title: "Conflit au pull"
+xp: 30
+explanation: |
+  Si Camille et toi avez modifié la même ligne, `git pull --rebase` s'arrête sur un conflit. C'est un conflit de rebase comme un autre :
+
+  ```
+  git pull --rebase       conflit !
+  (édite le fichier)
+  git add <fichier>
+  git rebase --continue
+  git push
+  ```
+
+  **À toi :** tu as changé l'ouverture à 8h, Camille la fermeture à 18h. Combine : `Horaires : 8h-18h`, puis pousse.
+setup:
+  - |
+    set -e
+    git init -q --bare "$GG_REMOTES/projet.git"
+    git clone -q serveur:projet.git "$GG_REMOTES/camille" 2>/dev/null
+    (cd "$GG_REMOTES/camille" && git config user.name Camille && printf '# Boulangerie\nHoraires : 9h-17h\n' > README.md && git add . && git commit -qm "Crée la fiche" && git push -q origin main)
+    git clone -q serveur:projet.git .
+    printf '# Boulangerie\nHoraires : 8h-17h\n' > README.md && git commit -qam "Ouvre à 8h"
+    (cd "$GG_REMOTES/camille" && printf '# Boulangerie\nHoraires : 9h-18h\n' > README.md && git commit -qam "Ferme à 18h" && git push -q origin main)
+objectives:
+  - id: combined
+    text: "Le serveur affiche `Horaires : 8h-18h`, sans marqueurs"
+    check:
+      type: all
+      checks:
+        - { type: remote_synced, branch: main }
+        - { type: command_output, args: [show, "main:README.md"], equals: "# Boulangerie\nHoraires : 8h-18h" }
+  - id: linear
+    text: "Historique linéaire, rebase terminé"
+    check:
+      type: all
+      checks:
+        - { type: remote_synced, branch: main }
+        - { type: command_output, args: [rev-list, --merges, --count, main], equals: "0" }
+        - { type: current_branch, branch: main }
+        - { type: worktree_clean }
+hints:
+  - "`git pull --rebase` s'arrête : ouvre `README.md`."
+  - "Écris `Horaires : 8h-18h` sans les marqueurs, puis `git add README.md`, `git rebase --continue` et `git push`."
+solution:
+  - git pull -q --rebase || true
+  - |-
+    printf '# Boulangerie\nHoraires : 8h-18h\n' > README.md
+  - git add README.md
+  - GIT_EDITOR=true git rebase --continue
+  - git push -q
+recap: |
+  - Conflit au pull = conflit de merge ou de rebase, même méthode.
+  - Pull souvent et petit : moins de travail en parallèle, moins de conflits.
+  - Perdu ? `git rebase --abort` te ramène avant le pull.
