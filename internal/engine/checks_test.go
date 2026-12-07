@@ -221,3 +221,21 @@ func TestGraph(t *testing.T) {
 		t.Fatalf("graphe sans dépôt : %q", empty)
 	}
 }
+
+func TestFingerprint(t *testing.T) {
+	sb := newSandbox(t, baseRepo...)
+	fp := sb.Fingerprint()
+	if fp != sb.Fingerprint() {
+		t.Fatal("empreinte instable")
+	}
+	for _, cmd := range []string{"echo x >> a.txt", "git add a.txt", "git commit -qm x", "git tag v1", "mkdir d", "touch d/f"} {
+		if _, err := sb.Run(cmd); err != nil {
+			t.Fatal(err)
+		}
+		next := sb.Fingerprint()
+		if next == fp {
+			t.Fatalf("empreinte inchangée après %q", cmd)
+		}
+		fp = next
+	}
+}

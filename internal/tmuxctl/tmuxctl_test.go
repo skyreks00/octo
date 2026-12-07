@@ -12,12 +12,13 @@ import (
 )
 
 func TestConf(t *testing.T) {
-	conf := Conf(14)
+	conf := Conf(14, "tmux-256color")
 	for _, want := range []string{
 		"bind-key -n F1 send-keys -t gg:0.0 F1",
 		"bind-key -n F4 send-keys -t gg:0.0 F4",
 		"resize-pane -t gg:0.0 -y 14",
 		"set -g prefix None",
+		`set -g default-terminal "tmux-256color"`,
 	} {
 		if !strings.Contains(conf, want) {
 			t.Errorf("conf sans %q", want)
@@ -84,7 +85,7 @@ func TestIntegration(t *testing.T) {
 		SandboxDir: dir,
 		Height:     10, Cols: 100, Rows: 40,
 	}
-	if err := os.WriteFile(l.ConfPath, []byte(Conf(l.Height)), 0o644); err != nil {
+	if err := os.WriteFile(l.ConfPath, []byte(Conf(l.Height, DefaultTerminal())), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := l.Prepare(); err != nil {

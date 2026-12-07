@@ -25,11 +25,11 @@ const (
 
 // Conf renvoie la configuration tmux générée. Elle est chargée avec -f par
 // le serveur dédié : le ~/.tmux.conf du joueur n'est pas lu.
-func Conf(height int) string {
+func Conf(height int, terminal string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `# Généré par gg : serveur tmux dédié (tmux -L %s).
 # Ta propre configuration tmux n'est pas lue.
-set -g default-terminal "tmux-256color"
+set -g default-terminal "%s"
 set -ga terminal-overrides ",*256col*:Tc,xterm-kitty:Tc,alacritty:Tc"
 set -sg escape-time 10
 set -g focus-events on
@@ -43,7 +43,7 @@ set -g history-limit 10000
 set -g window-size latest
 set -g pane-border-style "fg=colour240"
 set -g pane-active-border-style "fg=colour244"
-`, Socket)
+`, Socket, terminal)
 	// Raccourcis globaux sans préfixe : ils sont relayés à l'interface,
 	// quel que soit le panneau actif.
 	for _, k := range []string{"F1", "F2", "F3", "F4"} {
@@ -56,6 +56,15 @@ set -g pane-active-border-style "fg=colour244"
 	// Quitter l'interface ou le shell ferme tout.
 	b.WriteString("set-hook -g pane-exited 'kill-server'\n")
 	return b.String()
+}
+
+// DefaultTerminal choisit le TERM des panneaux : tmux-256color s'il est
+// connu du système (absent de certains macOS), sinon screen-256color.
+func DefaultTerminal() string {
+	if exec.Command("infocmp", "tmux-256color").Run() == nil {
+		return "tmux-256color"
+	}
+	return "screen-256color"
 }
 
 // Launch décrit un lancement de gg dans tmux.
@@ -144,7 +153,7 @@ func run(tmux string, args ...string) error {
 // Start (re)crée la session gg puis remplace le processus courant par
 // « tmux attach ». Ne revient qu'en cas d'erreur.
 func (l *Launch) Start() error {
-	if err := os.WriteFile(l.ConfPath, []byte(Conf(l.Height)), 0o644); err != nil {
+	if err := os.WriteFile(l.ConfPath, []byte(Conf(l.Height, DefaultTerminal())), 0o644); err != nil {
 		return err
 	}
 	if err := l.Prepare(); err != nil {

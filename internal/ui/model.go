@@ -46,6 +46,8 @@ type Model struct {
 	busy    bool
 	results []engine.Result
 	graph   string
+	fp      string // empreinte du bac à sable lors de la dernière évaluation
+	polls   int
 	solved  bool
 	hints   int
 	focused bool
@@ -69,6 +71,8 @@ type (
 		gen     int
 		results []engine.Result
 		graph   string
+		fp      string
+		same    bool // bac à sable inchangé : résultats précédents valides
 	}
 	readyMsg struct {
 		gen int
@@ -106,6 +110,7 @@ func (m *Model) open(i int, fresh bool) tea.Cmd {
 	m.gen++
 	m.busy = true
 	m.results, m.graph, m.solved, m.hints = nil, "", false, 0
+	m.fp, m.polls = "", 0
 	m.menu = false
 	l := m.lesson()
 	m.setContent(l.Explanation)
@@ -132,10 +137,21 @@ func (m *Model) open(i int, fresh bool) tea.Cmd {
 	}
 }
 
+// forceEvery force une évaluation complète toutes les N inspections, même
+// si l'empreinte du bac à sable n'a pas bougé.
+const forceEvery = 20
+
+// poll inspecte le bac à sable. Tant que son empreinte ne change pas, les
+// checks ne sont pas relancés : au repos, gg ne lance aucun processus git.
 func (m *Model) poll() tea.Cmd {
-	gen, sb, specs := m.gen, m.sb, m.lesson().Checks()
+	gen, sb, specs, last := m.gen, m.sb, m.lesson().Checks(), m.fp
+	force := m.results == nil || m.polls%forceEvery == 0
 	return func() tea.Msg {
-		return evalMsg{gen: gen, results: engine.Evaluate(sb, specs), graph: sb.Graph(true, graphMax)}
+		fp := sb.Fingerprint()
+		if fp == last && !force {
+			return evalMsg{gen: gen, fp: fp, same: true}
+		}
+		return evalMsg{gen: gen, results: engine.Evaluate(sb, specs), graph: sb.Graph(true, graphMax), fp: fp}
 	}
 }
 
@@ -209,7 +225,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.gen != m.gen || m.busy {
 			return m, nil
 		}
-		m.results, m.graph = msg.results, msg.graph
+		m.polls++
+		m.fp = msg.fp
+		if !msg.same {
+			m.results, m.graph = msg.results, msg.graph
+		}
 		next := tea.Tick(PollInterval, func(time.Time) tea.Msg { return tickMsg{msg.gen} })
 		if !m.solved && allOK(m.results) {
 			return m, tea.Batch(next, m.complete())

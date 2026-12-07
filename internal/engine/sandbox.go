@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"hash/fnv"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -22,6 +24,18 @@ type Sandbox struct {
 	ws  *Workspace
 	ID  string
 	Dir string
+
+	// repo mémorise IsRepo le temps d'une passe d'évaluation.
+	repo *bool
+}
+
+// pass renvoie une copie du bac à sable qui mémorise IsRepo : l'état ne
+// change pas pendant une évaluation et chaque appel coûte un processus git.
+func (s *Sandbox) pass() *Sandbox {
+	p := *s
+	isRepo := s.IsRepo()
+	p.repo = &isRepo
+	return &p
 }
 
 // marker signale qu'un bac à sable a été entièrement mis en place. Il vit à
@@ -138,6 +152,9 @@ func (s *Sandbox) Git(args ...string) (string, error) {
 
 // IsRepo indique si le bac à sable est lui-même la racine d'un dépôt git.
 func (s *Sandbox) IsRepo() bool {
+	if s.repo != nil {
+		return *s.repo
+	}
 	out, err := s.Git("rev-parse", "--show-toplevel")
 	if err != nil {
 		return false
@@ -168,4 +185,27 @@ func (s *Sandbox) Graph(color bool, max int) string {
 		return ""
 	}
 	return strings.TrimRight(out, "\n")
+}
+
+// Fingerprint résume l'état du bac à sable (chemins, tailles, dates de
+// modification), sans les objets git qui ne changent jamais seuls. Deux
+// empreintes égales permettent de sauter une évaluation.
+func (s *Sandbox) Fingerprint() string {
+	h := fnv.New64a()
+	objects := filepath.Join(s.Dir, ".git", "objects")
+	_ = filepath.WalkDir(s.Dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if p == objects {
+			return filepath.SkipDir
+		}
+		info, err := d.Info()
+		if err != nil {
+			return nil
+		}
+		fmt.Fprintf(h, "%s\x00%d\x00%d\x00", p, info.Size(), info.ModTime().UnixNano())
+		return nil
+	})
+	return fmt.Sprintf("%x", h.Sum64())
 }

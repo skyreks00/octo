@@ -117,6 +117,7 @@ func Eval(s *Sandbox, c *CheckSpec) Result {
 
 // Evaluate évalue une liste de checks dans l'ordre.
 func Evaluate(s *Sandbox, specs []CheckSpec) []Result {
+	s = s.pass()
 	res := make([]Result, len(specs))
 	for i := range specs {
 		res[i] = Eval(s, &specs[i])
