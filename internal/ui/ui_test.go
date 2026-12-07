@@ -1,0 +1,138 @@
+package ui
+
+import (
+	"os"
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/swilmus/gg/internal/engine"
+	"github.com/swilmus/gg/internal/lesson"
+	"github.com/swilmus/gg/internal/progress"
+	"github.com/swilmus/gg/lessons"
+)
+
+func newTestModel(t *testing.T, width, height int) (*Model, *progress.State) {
+	t.Helper()
+	dir := t.TempDir()
+	ws, err := engine.OpenWorkspace(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	course, err := lesson.Load(lessons.FS, "fr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	prog, err := progress.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := New(Config{Course: course, WS: ws, Progress: prog})
+	m.Update(tea.WindowSizeMsg{Width: width, Height: height})
+	m.Update(m.Init()())
+	return m, prog
+}
+
+// pollNow fait une inspection du bac à sable sans attendre le minuteur.
+func pollNow(m *Model) { m.Update(m.poll()()) }
+
+func plain(m *Model) string { return ansi.Strip(m.View()) }
+
+func TestLiveValidation(t *testing.T) {
+	m, prog := newTestModel(t, 110, 14)
+	pollNow(m)
+	v := plain(m)
+	if got := strings.Count(v, "\n") + 1; got != 14 {
+		t.Fatalf("la vue fait %d lignes au lieu de 14 :\n%s", got, v)
+	}
+	if !strings.Contains(v, "○ Transforme le dossier") || !strings.Contains(v, "pas encore de dépôt") {
+		t.Fatalf("objectif non coché attendu :\n%s", v)
+	}
+	if testing.Verbose() {
+		os.Stdout.WriteString(v + "\n\n")
+	}
+
+	// Le joueur tape git init dans son shell : la case se coche.
+	if _, err := m.sb.Run("git init"); err != nil {
+		t.Fatal(err)
+	}
+	pollNow(m)
+	v = plain(m)
+	if !strings.Contains(v, "✔ Transforme le dossier") || !strings.Contains(v, "Leçon réussie") {
+		t.Fatalf("objectif coché et récap attendus :\n%s", v)
+	}
+	if !prog.Done(m.lesson().ID) || prog.TotalXP() != m.lesson().XP {
+		t.Fatal("progression non enregistrée")
+	}
+	if testing.Verbose() {
+		os.Stdout.WriteString(v + "\n\n")
+	}
+
+	// F2 passe à la leçon suivante, avec un bac à sable neuf.
+	first := m.lesson().ID
+	m.Update(m.key(tea.KeyMsg{Type: tea.KeyF2})())
+	if m.lesson().ID == first || m.solved || m.busy {
+		t.Fatalf("F2 n'a pas ouvert la leçon suivante (%s)", m.lesson().ID)
+	}
+	if prog.Current != m.lesson().ID {
+		t.Fatal("leçon courante non sauvegardée")
+	}
+}
+
+func TestKeys(t *testing.T) {
+	m, _ := newTestModel(t, 70, 16) // une seule colonne
+	pollNow(m)
+
+	m.Update(tea.KeyMsg{Type: tea.KeyF2})
+	if !strings.Contains(plain(m), "Termine d'abord") {
+		t.Fatal("F2 sans réussite devrait être refusé")
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyF1})
+	if m.hints != 1 || !strings.Contains(plain(m), "Indice 1/") && m.twoColumns() {
+		t.Fatal("F1 n'a pas révélé d'indice")
+	}
+
+	m.Update(tea.KeyMsg{Type: tea.KeyF3})
+	v := plain(m)
+	if !m.menu || !strings.Contains(v, "Module 1 · Les bases") || !strings.Contains(v, "🔒") {
+		t.Fatalf("menu attendu :\n%s", v)
+	}
+	if testing.Verbose() {
+		os.Stdout.WriteString(v + "\n\n")
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if m.idx != 0 || !strings.Contains(plain(m), "verrouillée") {
+		t.Fatal("une leçon verrouillée ne doit pas s'ouvrir")
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.menu {
+		t.Fatal("Échap doit fermer le menu")
+	}
+}
+
+func TestResetKeepsLesson(t *testing.T) {
+	m, _ := newTestModel(t, 100, 14)
+	m.sb.Run("git init")
+	cmd := m.key(tea.KeyMsg{Type: tea.KeyF4})
+	if !m.busy {
+		t.Fatal("F4 doit préparer un nouveau bac à sable")
+	}
+	// Le premier Cmd du lot prépare le bac à sable (le second est le minuteur
+	// du message, inutile ici).
+	m.Update(cmd().(tea.BatchMsg)[0]())
+	if m.sb.IsRepo() {
+		t.Fatal("F4 n'a pas remis le bac à sable à zéro")
+	}
+}
+
+func TestStaleResultsIgnored(t *testing.T) {
+	m, _ := newTestModel(t, 100, 14)
+	stale := evalMsg{gen: m.gen - 1, results: []engine.Result{{OK: true}}}
+	m.Update(stale)
+	if m.solved {
+		t.Fatal("un résultat d'une génération précédente a été pris en compte")
+	}
+}

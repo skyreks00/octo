@@ -1,0 +1,348 @@
+// Commande gg : apprendre git dans le terminal, avec un vrai cours.
+package main
+
+import (
+	"bufio"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"golang.org/x/term"
+
+	"github.com/swilmus/gg/internal/doctor"
+	"github.com/swilmus/gg/internal/engine"
+	"github.com/swilmus/gg/internal/lesson"
+	"github.com/swilmus/gg/internal/progress"
+	"github.com/swilmus/gg/internal/tmuxctl"
+	"github.com/swilmus/gg/internal/ui"
+	"github.com/swilmus/gg/lessons"
+)
+
+const version = "0.1.0"
+
+const usage = `gg : apprendre git dans le terminal
+
+Usage :
+  gg [start]   lance le cours (interface en haut, ton shell en bas)
+  gg doctor    vérifie que git et tmux sont prêts
+  gg list      liste les leçons et ta progression
+  gg reset     efface ta progression et les bacs à sable
+  gg version   affiche la version
+
+Options de start :
+  --lang fr|en   langue du cours (ou variable GG_LANG)
+  --height N     hauteur du panneau du haut (défaut 14)
+  --light        couleurs pour terminal à fond clair
+
+Dans gg : F1 indice · F2 leçon suivante · F3 leçons · F4 recommencer
+          Maj+↑/↓ faire défiler le cours · F10 quitter
+`
+
+func main() {
+	args := os.Args[1:]
+	cmd := "start"
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		cmd, args = args[0], args[1:]
+	}
+	var err error
+	switch cmd {
+	case "start":
+		err = cmdStart(args)
+	case "ui":
+		err = cmdUI(args)
+	case "doctor":
+		err = cmdDoctor()
+	case "list":
+		err = cmdList(args)
+	case "reset":
+		err = cmdReset(args)
+	case "version":
+		fmt.Println("gg", version)
+	case "help":
+		fmt.Print(usage)
+	default:
+		fmt.Fprintf(os.Stderr, "commande inconnue %q\n\n%s", cmd, usage)
+		os.Exit(2)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "gg :", err)
+		os.Exit(1)
+	}
+}
+
+// common regroupe les options partagées par start et ui.
+type common struct {
+	lang   string
+	light  bool
+	height int
+	tmux   string
+	lesson string
+}
+
+func parseFlags(name string, args []string, withTmux bool) (*common, error) {
+	c := &common{}
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.Usage = func() { fmt.Fprint(os.Stderr, usage) }
+	fs.StringVar(&c.lang, "lang", os.Getenv("GG_LANG"), "langue du cours")
+	fs.BoolVar(&c.light, "light", os.Getenv("GG_THEME") == "light", "thème clair")
+	fs.IntVar(&c.height, "height", tmuxctl.DefaultHeight, "hauteur du panneau du haut")
+	if withTmux {
+		fs.StringVar(&c.tmux, "tmux", "", "binaire tmux (interne)")
+		fs.StringVar(&c.lesson, "lesson", "", "leçon à ouvrir (interne)")
+	}
+	if err := fs.Parse(args); err != nil {
+		return nil, err
+	}
+	if c.height < 8 {
+		c.height = 8
+	}
+	return c, nil
+}
+
+// env charge tout ce dont start et ui ont besoin.
+type env struct {
+	dataDir  string
+	ws       *engine.Workspace
+	course   *lesson.Course
+	progress *progress.State
+}
+
+func load(lang string) (*env, error) {
+	dir, err := engine.DefaultDataDir()
+	if err != nil {
+		return nil, err
+	}
+	ws, err := engine.OpenWorkspace(dir)
+	if err != nil {
+		return nil, fmt.Errorf("dossier de données %s : %w", dir, err)
+	}
+	course, err := lesson.Load(lessons.FS, lang)
+	if err != nil {
+		return nil, err
+	}
+	prog, err := progress.Load(dir)
+	if err != nil {
+		return nil, fmt.Errorf("progression illisible (%s) : %w", filepath.Join(dir, progress.FileName), err)
+	}
+	return &env{dataDir: dir, ws: ws, course: course, progress: prog}, nil
+}
+
+func (e *env) ids() []string {
+	var ids []string
+	for _, l := range e.course.Lessons {
+		ids = append(ids, l.ID)
+	}
+	return ids
+}
+
+func cmdStart(args []string) error {
+	opts, err := parseFlags("start", args, false)
+	if err != nil {
+		return err
+	}
+	if os.Getenv("GG_SANDBOX") != "" {
+		return errors.New("tu es déjà dans gg (F10 pour quitter)")
+	}
+	gitCheck, _ := doctor.Git()
+	tmuxCheck, tmuxPath := doctor.Tmux()
+	for _, c := range []doctor.Check{gitCheck, tmuxCheck} {
+		if !c.OK {
+			return fmt.Errorf("%s : %s\n  → %s\n  (gg doctor pour un diagnostic complet)", c.Name, c.Detail, c.Fix)
+		}
+	}
+	e, err := load(opts.lang)
+	if err != nil {
+		return err
+	}
+	id := e.progress.Resume(e.ids())
+	l := e.course.Lessons[e.course.Index(id)]
+	sb, err := e.ws.Sandbox(id)
+	if err != nil {
+		return err
+	}
+	if err := sb.Ensure(l.Setup); err != nil {
+		return err
+	}
+	e.progress.Current = id
+	if err := e.progress.Save(); err != nil {
+		return err
+	}
+
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	uiCmd := []string{exe, "ui", "--lang", e.course.Lang, "--tmux", tmuxPath, "--lesson", id}
+	if opts.light {
+		uiCmd = append(uiCmd, "--light")
+	}
+	shell := tmuxctl.UserShell()
+	launch := &tmuxctl.Launch{
+		Tmux:       tmuxPath,
+		ConfPath:   filepath.Join(e.dataDir, "tmux.conf"),
+		UI:         uiCmd,
+		Shell:      shell,
+		ShellEnv:   e.ws.ShellEnv(sb),
+		SandboxDir: sb.Dir,
+		Height:     opts.height,
+	}
+	if w, h, err := term.GetSize(int(os.Stdout.Fd())); err == nil {
+		launch.Cols, launch.Rows = w, h
+	}
+	return launch.Start()
+}
+
+func cmdUI(args []string) error {
+	opts, err := parseFlags("ui", args, true)
+	if err != nil {
+		return err
+	}
+	e, err := load(opts.lang)
+	if err != nil {
+		return err
+	}
+	cfg := ui.Config{
+		Course:   e.course,
+		WS:       e.ws,
+		Progress: e.progress,
+		Shell:    tmuxctl.UserShell(),
+		Light:    opts.light,
+		Start:    opts.lesson,
+	}
+	if opts.tmux != "" {
+		cfg.Tmux = &tmuxctl.Client{Tmux: opts.tmux}
+	}
+	p := tea.NewProgram(ui.New(cfg), tea.WithAltScreen(), tea.WithMouseCellMotion(), tea.WithReportFocus())
+	_, err = p.Run()
+	return err
+}
+
+func cmdDoctor() error {
+	ok := true
+	show := func(c doctor.Check, fatal bool) {
+		mark := "✔"
+		if !c.OK {
+			mark = "✘"
+			if fatal {
+				ok = false
+			}
+		}
+		fmt.Printf("%s %-9s %s\n", mark, c.Name, c.Detail)
+		if !c.OK && c.Fix != "" {
+			fmt.Printf("  → %s\n", c.Fix)
+		}
+	}
+	gitCheck, _ := doctor.Git()
+	show(gitCheck, true)
+	tmuxCheck, _ := doctor.Tmux()
+	show(tmuxCheck, true)
+	show(doctor.Shell(), false)
+
+	data := doctor.Check{Name: "données"}
+	e, err := load(os.Getenv("GG_LANG"))
+	if err != nil {
+		data.Detail = err.Error()
+		show(data, true)
+	} else {
+		data.OK, data.Detail = true, e.dataDir
+		show(data, true)
+		show(doctor.Check{Name: "cours", OK: true, Detail: fmt.Sprintf("%d leçons (%s)", len(e.course.Lessons), e.course.Lang)}, false)
+		if gitCheck.OK {
+			show(isolationCheck(e.ws), true)
+		}
+	}
+	if os.Getenv("TMUX") != "" {
+		fmt.Println("ℹ tu es dans tmux : gg lancera son propre serveur tmux, sans toucher à ta session.")
+	}
+	if !ok {
+		return errors.New("environnement incomplet")
+	}
+	fmt.Println("Tout est prêt : lance gg start")
+	return nil
+}
+
+// isolationCheck vérifie que le shell du joueur verra l'identité du bac à
+// sable et pas sa vraie configuration git.
+func isolationCheck(ws *engine.Workspace) doctor.Check {
+	c := doctor.Check{Name: "isolation"}
+	sb, err := ws.Sandbox("doctor")
+	if err == nil {
+		err = sb.Reset(nil)
+	}
+	if err != nil {
+		c.Detail = err.Error()
+		return c
+	}
+	defer sb.Remove()
+	out, err := sb.Run("git config --global user.name")
+	if err != nil || strings.TrimSpace(out) != engine.SandboxUserName {
+		c.Detail = fmt.Sprintf("config git du bac à sable non appliquée (%q)", strings.TrimSpace(out))
+		return c
+	}
+	c.OK = true
+	c.Detail = "config git isolée (" + ws.GitConfig() + ")"
+	return c
+}
+
+func cmdList(args []string) error {
+	opts, err := parseFlags("list", args, false)
+	if err != nil {
+		return err
+	}
+	e, err := load(opts.lang)
+	if err != nil {
+		return err
+	}
+	ids := e.ids()
+	for _, m := range e.course.Modules {
+		fmt.Printf("Module %d · %s\n", m.Number, m.Title)
+		for _, l := range m.Lessons {
+			i := e.course.Index(l.ID)
+			mark := "○"
+			switch {
+			case e.progress.Done(l.ID):
+				mark = "✔"
+			case !e.progress.Unlocked(ids, i):
+				mark = "·"
+			}
+			fmt.Printf("  %s %d. %s  (%s, %d XP)\n", mark, l.Number, l.Title, l.ID, l.XP)
+		}
+	}
+	fmt.Printf("\nXP : %d\n", e.progress.TotalXP())
+	return nil
+}
+
+func cmdReset(args []string) error {
+	fs := flag.NewFlagSet("reset", flag.ContinueOnError)
+	yes := fs.Bool("yes", false, "ne pas demander de confirmation")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	dir, err := engine.DefaultDataDir()
+	if err != nil {
+		return err
+	}
+	if !*yes {
+		fmt.Printf("Effacer la progression et les bacs à sable de %s ? [o/N] ", dir)
+		answer, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+		if a := strings.ToLower(strings.TrimSpace(answer)); a != "o" && a != "oui" && a != "y" && a != "yes" {
+			fmt.Println("Annulé.")
+			return nil
+		}
+	}
+	ws, err := engine.OpenWorkspace(dir)
+	if err != nil {
+		return err
+	}
+	for _, p := range []string{ws.SandboxRoot(), filepath.Join(dir, progress.FileName)} {
+		if err := os.RemoveAll(p); err != nil {
+			return err
+		}
+	}
+	fmt.Println("Progression et bacs à sable effacés.")
+	return nil
+}

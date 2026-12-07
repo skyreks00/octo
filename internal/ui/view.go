@@ -1,0 +1,196 @@
+package ui
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/charmbracelet/x/ansi"
+)
+
+// En dessous de cette largeur, l'interface passe sur une seule colonne.
+const twoColumnsMin = 80
+
+func (m *Model) twoColumns() bool { return m.width >= twoColumnsMin }
+
+func (m *Model) leftWidth() int {
+	if !m.twoColumns() {
+		return m.width
+	}
+	return m.width * 3 / 5
+}
+
+func (m *Model) rightWidth() int { return m.width - m.leftWidth() - 3 }
+
+func (m *Model) bodyHeight() int {
+	if h := m.height - 2; h > 0 {
+		return h
+	}
+	return 0
+}
+
+// layout dimensionne la zone de cours défilable.
+func (m *Model) layout() {
+	m.vp.Width = m.leftWidth()
+	h := m.bodyHeight()
+	if !m.twoColumns() {
+		h -= len(m.objectiveLines(m.width))
+	}
+	if h < 1 {
+		h = 1
+	}
+	m.vp.Height = h
+}
+
+// View dessine l'interface.
+func (m *Model) View() string {
+	if m.width == 0 || m.height == 0 {
+		return ""
+	}
+	var body []string
+	switch {
+	case m.menu:
+		body = fit(m.menuLines(), m.width, m.bodyHeight())
+	case m.twoColumns():
+		left := fit(strings.Split(m.vp.View(), "\n"), m.leftWidth(), m.bodyHeight())
+		right := fit(m.sideLines(m.rightWidth(), m.bodyHeight()), m.rightWidth(), m.bodyHeight())
+		sep := sDim.Render(" │ ")
+		for i := range left {
+			body = append(body, left[i]+sep+right[i])
+		}
+	default:
+		m.layout()
+		lines := append(m.objectiveLines(m.width), strings.Split(m.vp.View(), "\n")...)
+		body = fit(lines, m.width, m.bodyHeight())
+	}
+	out := append([]string{m.header()}, body...)
+	out = append(out, m.footer())
+	return strings.Join(fit(out, m.width, m.height), "\n")
+}
+
+func (m *Model) header() string {
+	l := m.lesson()
+	mod := ""
+	if mm := m.cfg.Course.Module(l.Module); mm != nil {
+		mod = fmt.Sprintf(tr(m.lang, "module"), mm.Number, mm.Title)
+	}
+	done := 0
+	for _, id := range m.ids {
+		if m.cfg.Progress.Done(id) {
+			done++
+		}
+	}
+	left := sTitle.Render(" gg ") + sDim.Render(mod+" │ ") +
+		sTitle.Render(fmt.Sprintf(tr(m.lang, "lesson"), m.idx+1, len(m.ids), l.Title))
+	right := sDim.Render(fmt.Sprintf(tr(m.lang, "progress"), m.cfg.Progress.TotalXP(), done, len(m.ids))) +
+		" " + bar(done, len(m.ids), 10) + " "
+	return spread(left, right, m.width)
+}
+
+func (m *Model) footer() string {
+	if m.flash != "" {
+		style := sWarn
+		if strings.HasPrefix(m.flash, "✔") {
+			style = sOKBold
+		}
+		return " " + style.Render(m.flash)
+	}
+	k := func(key, label string) string { return sKey.Render(key) + " " + sDim.Render(tr(m.lang, label)) }
+	parts := []string{k("F1", "key_hint"), k("F2", "key_next"), k("F3", "key_menu"), k("F4", "key_reset"),
+		k("⇧↑↓", "key_scroll"), k("F10", "key_quit")}
+	if m.focused && m.cfg.Tmux != nil {
+		parts = append(parts, k("Échap", "key_back"))
+	}
+	left := " " + strings.Join(parts, sDim.Render("  "))
+	if m.solved {
+		return spread(left, sOKBold.Render(tr(m.lang, "solved_bar"))+" ", m.width)
+	}
+	return left
+}
+
+// objectiveLines liste les objectifs avec leur case.
+func (m *Model) objectiveLines(width int) []string {
+	lines := []string{sTitle.Render(tr(m.lang, "objectives"))}
+	for i, o := range m.lesson().Objectives {
+		mark, text := sDim.Render("○"), inline(o.Text)
+		if i < len(m.results) && m.results[i].OK {
+			mark, text = sOK.Render("✔"), sOK.Render(ansi.Strip(text))
+		}
+		for j, l := range wrap(text, width-2) {
+			if j == 0 {
+				lines = append(lines, mark+" "+l)
+			} else {
+				lines = append(lines, "  "+l)
+			}
+		}
+	}
+	return lines
+}
+
+// sideLines remplit la colonne de droite : objectifs, indice, graphe.
+func (m *Model) sideLines(width, height int) []string {
+	lines := m.objectiveLines(width)
+	if m.busy {
+		lines = append(lines, "", sDim.Render(tr(m.lang, "preparing")))
+	}
+	l := m.lesson()
+	if m.hints > 0 && !l.NoHints {
+		lines = append(lines, "", sWarn.Render(fmt.Sprintf(tr(m.lang, "hint"), m.hints, len(l.Hints))))
+		lines = append(lines, wrap(inline(l.Hints[m.hints-1]), width)...)
+	}
+	// Le graphe n'apparaît que s'il reste au moins deux lignes.
+	if room := height - len(lines) - 2; room >= 1 {
+		lines = append(lines, "", sTitle.Render(tr(m.lang, "repo")))
+		switch {
+		case m.graph != "":
+			g := strings.Split(m.graph, "\n")
+			if len(g) > room {
+				g = append(g[:room-1], sDim.Render("…"))
+			}
+			lines = append(lines, g...)
+		case m.sb != nil && m.sb.IsRepo():
+			lines = append(lines, sDim.Render(tr(m.lang, "no_commit")))
+		default:
+			lines = append(lines, sDim.Render(tr(m.lang, "no_repo")))
+		}
+	}
+	return lines
+}
+
+// menuLines liste les modules et leçons, avec le curseur.
+func (m *Model) menuLines() []string {
+	lines := []string{sTitle.Render(" " + tr(m.lang, "menu_title"))}
+	cursorLine := 0
+	for _, mod := range m.cfg.Course.Modules {
+		lines = append(lines, sDim.Render(fmt.Sprintf(" "+tr(m.lang, "module"), mod.Number, mod.Title)))
+		for _, l := range mod.Lessons {
+			i := m.cfg.Course.Index(l.ID)
+			var mark string
+			switch {
+			case m.cfg.Progress.Done(l.ID):
+				mark = sOK.Render("✔")
+			case i == m.idx:
+				mark = sTitle.Render("▸")
+			case m.cfg.Progress.Unlocked(m.ids, i):
+				mark = "○"
+			default:
+				mark = sDim.Render("·")
+			}
+			text := fmt.Sprintf("%d. %s", l.Number, l.Title)
+			if !m.cfg.Progress.Unlocked(m.ids, i) {
+				text = sDim.Render(text + " 🔒")
+			}
+			line := "   " + mark + " " + text
+			if i == m.menuCursor {
+				line = "   " + mark + " " + sCursor.Render(ansi.Strip(text))
+				cursorLine = len(lines)
+			}
+			lines = append(lines, line)
+		}
+	}
+	// Fait défiler la liste pour garder le curseur visible.
+	if h := m.bodyHeight(); len(lines) > h && cursorLine >= h-1 {
+		start := cursorLine - h + 2
+		lines = append(lines[:1], lines[start:]...)
+	}
+	return lines
+}
