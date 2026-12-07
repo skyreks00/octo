@@ -119,6 +119,7 @@ func (m *Model) footer() string {
 // objectiveLines liste les objectifs avec leur case.
 func (m *Model) objectiveLines(width int) []string {
 	lines := []string{sTitle.Render(tr(m.lang, "objectives"))}
+	shown := map[string]bool{}
 	for i, o := range m.lesson().Objectives {
 		mark, text := sDim.Render("○"), wrapText(o.Text, width-2, lipgloss.NewStyle(), sCode)
 		if i < len(m.results) && m.results[i].OK {
@@ -131,7 +132,8 @@ func (m *Model) objectiveLines(width int) []string {
 				lines = append(lines, "  "+l)
 			}
 		}
-		if i < len(m.results) && m.results[i].Near != nil {
+		if i < len(m.results) && m.results[i].Near != nil && !shown[m.nearText(m.results[i].Near)] {
+			shown[m.nearText(m.results[i].Near)] = true // un même conseil, une seule fois
 			for j, l := range wrapText(m.nearText(m.results[i].Near), width-4, sWarn, sWarn) {
 				prefix := "    "
 				if j == 0 {

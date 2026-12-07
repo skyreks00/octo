@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -216,6 +217,32 @@ func TestWrapTextKeepsColorOnEveryLine(t *testing.T) {
 			}
 			if !strings.Contains(l, green.Render(word)) {
 				t.Errorf("mot sans couleur sur la ligne %q : %q", ansi.Strip(l), word)
+			}
+		}
+	}
+}
+
+// Chaque « presque » du moteur a un texte correct dans chaque langue.
+func TestNearTextsComplete(t *testing.T) {
+	for lang := range texts {
+		m := &Model{lang: lang}
+		for code, n := range engine.NearCodes() {
+			if _, ok := texts[lang]["near_"+code]; !ok {
+				t.Errorf("%s : texte near_%s manquant", lang, code)
+				continue
+			}
+			args := make([]string, n)
+			for i := range args {
+				args[i] = fmt.Sprint("arg", i)
+			}
+			got := m.nearText(&engine.NearMiss{Code: code, Args: args})
+			if strings.Contains(got, "%!") {
+				t.Errorf("%s/%s : %q", lang, code, got)
+			}
+			for _, a := range args {
+				if !strings.Contains(got, a) {
+					t.Errorf("%s/%s : argument %s absent de %q", lang, code, a, got)
+				}
 			}
 		}
 	}

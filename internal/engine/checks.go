@@ -68,6 +68,16 @@ const (
 	NearUpstream       = "upstream"         // branche, suivie actuelle, attendue
 )
 
+// NearCodes liste les codes de NearMiss et leur nombre d'arguments, pour
+// vérifier que l'interface sait tous les expliquer.
+func NearCodes() map[string]int {
+	return map[string]int{
+		NearCase: 2, NearTarget: 2, NearMessage: 1,
+		NearAhead: 3, NearBehind: 3, NearDiverged: 4, NearNotFetched: 2,
+		NearNoRemoteBranch: 2, NearNoUpstream: 2, NearUpstream: 3,
+	}
+}
+
 func (n *NearMiss) Error() string { return n.Code + " " + strings.Join(n.Args, " ") }
 
 // ErrNoRepo signale que le bac à sable n'est pas (encore) un dépôt git.
