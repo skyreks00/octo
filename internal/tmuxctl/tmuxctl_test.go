@@ -1,0 +1,129 @@
+package tmuxctl
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestConf(t *testing.T) {
+	conf := Conf(14)
+	for _, want := range []string{
+		"bind-key -n F1 send-keys -t gg:0.0 F1",
+		"bind-key -n F4 send-keys -t gg:0.0 F4",
+		"resize-pane -t gg:0.0 -y 14",
+		"set -g prefix None",
+	} {
+		if !strings.Contains(conf, want) {
+			t.Errorf("conf sans %q", want)
+		}
+	}
+}
+
+func TestCommands(t *testing.T) {
+	l := &Launch{
+		ConfPath:   "/d/tmux.conf",
+		UI:         []string{"/bin/gg", "ui"},
+		Shell:      []string{"/bin/zsh", "-i"},
+		ShellEnv:   []string{"GIT_CONFIG_NOSYSTEM=1"},
+		SandboxDir: "/d/sandboxes/l1",
+		Height:     14,
+		Cols:       120, Rows: 40,
+	}
+	cmds := l.Commands()
+	if len(cmds) != 4 {
+		t.Fatalf("%d commandes", len(cmds))
+	}
+	for _, c := range cmds {
+		if !slices.Equal(c[:4], []string{"-L", "gg", "-f", "/d/tmux.conf"}) {
+			t.Errorf("serveur dédié absent : %v", c)
+		}
+	}
+	ns := strings.Join(cmds[0], " ")
+	if !strings.Contains(ns, "new-session -d -s gg -c /d/sandboxes/l1 -x 120 -y 40 -- /bin/gg ui") {
+		t.Errorf("new-session : %s", ns)
+	}
+	sp := strings.Join(cmds[1], " ")
+	if !strings.HasSuffix(sp, "-c /d/sandboxes/l1 -- env GIT_CONFIG_NOSYSTEM=1 /bin/zsh -i") {
+		t.Errorf("split-window : %s", sp)
+	}
+	if got := strings.Join(l.AttachArgs(), " "); got != "tmux -L gg attach-session -t gg" {
+		t.Errorf("attach : %s", got)
+	}
+}
+
+func TestEnvDropsTMUX(t *testing.T) {
+	t.Setenv("TMUX", "/tmp/tmux-1000/default,1,0")
+	t.Setenv("TMUX_PANE", "%1")
+	for _, kv := range Env() {
+		if strings.HasPrefix(kv, "TMUX") {
+			t.Fatalf("%s conservé", kv)
+		}
+	}
+}
+
+// Test d'intégration avec un vrai tmux, sauté s'il est absent.
+func TestIntegration(t *testing.T) {
+	tmux, err := exec.LookPath("tmux")
+	if err != nil {
+		t.Skip("tmux absent")
+	}
+	dir := t.TempDir()
+	socket := fmt.Sprintf("gg-test-%d", os.Getpid())
+	l := &Launch{
+		Tmux: tmux, Socket: socket,
+		ConfPath:   filepath.Join(dir, "tmux.conf"),
+		UI:         []string{"sh", "-c", "sleep 30"},
+		Shell:      []string{"sh", "-c", "pwd > where; env > env.txt; sleep 30"},
+		ShellEnv:   []string{"GG_TEST=1"},
+		SandboxDir: dir,
+		Height:     10, Cols: 100, Rows: 40,
+	}
+	if err := os.WriteFile(l.ConfPath, []byte(Conf(l.Height)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Prepare(); err != nil {
+		t.Fatal(err)
+	}
+	c := &Client{Tmux: tmux, Socket: socket}
+	defer c.Quit()
+
+	out, err := exec.Command(tmux, "-L", socket, "list-panes", "-t", Session, "-F", "#{pane_index}:#{pane_height}").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(out), "0:10\n1:") {
+		t.Fatalf("panneaux inattendus : %q", out)
+	}
+	waitFile(t, filepath.Join(dir, "env.txt"))
+	env, _ := os.ReadFile(filepath.Join(dir, "env.txt"))
+	if !strings.Contains(string(env), "GG_TEST=1") {
+		t.Fatal("variables du shell absentes")
+	}
+
+	sub := filepath.Join(dir, "sub")
+	os.Mkdir(sub, 0o755)
+	if err := c.RespawnShell(sub, l.Shell, l.ShellEnv); err != nil {
+		t.Fatal(err)
+	}
+	waitFile(t, filepath.Join(sub, "where"))
+	if err := c.Focus(true); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func waitFile(t *testing.T, path string) {
+	t.Helper()
+	for i := 0; i < 50; i++ {
+		if fi, err := os.Stat(path); err == nil && fi.Size() > 0 {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Fatalf("%s jamais créé", path)
+}

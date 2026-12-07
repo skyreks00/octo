@@ -1,0 +1,208 @@
+// Package tmuxctl pilote le serveur tmux dédié à gg (tmux -L gg) : panneau
+// du haut pour l'interface, panneau du bas pour le vrai shell du joueur.
+// La configuration et les sessions tmux du joueur ne sont jamais touchées.
+package tmuxctl
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+	"syscall"
+)
+
+const (
+	// Socket est le nom du serveur tmux dédié (tmux -L gg).
+	Socket = "gg"
+	// Session est le nom de l'unique session.
+	Session = "gg"
+	// TopPane affiche l'interface ; ShellPane le shell du joueur.
+	TopPane   = Session + ":0.0"
+	ShellPane = Session + ":0.1"
+	// DefaultHeight est la hauteur du panneau du haut, en lignes.
+	DefaultHeight = 14
+)
+
+// Conf renvoie la configuration tmux générée. Elle est chargée avec -f par
+// le serveur dédié : le ~/.tmux.conf du joueur n'est pas lu.
+func Conf(height int) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, `# Généré par gg : serveur tmux dédié (tmux -L %s).
+# Ta propre configuration tmux n'est pas lue.
+set -g default-terminal "tmux-256color"
+set -ga terminal-overrides ",*256col*:Tc,xterm-kitty:Tc,alacritty:Tc"
+set -sg escape-time 10
+set -g focus-events on
+set -g mouse on
+set -g status off
+set -g prefix None
+unbind-key C-b
+set -g base-index 0
+set -g pane-base-index 0
+set -g history-limit 10000
+set -g window-size latest
+set -g pane-border-style "fg=colour240"
+set -g pane-active-border-style "fg=colour244"
+`, Socket)
+	// Raccourcis globaux sans préfixe : ils sont relayés à l'interface,
+	// quel que soit le panneau actif.
+	for _, k := range []string{"F1", "F2", "F3", "F4"} {
+		fmt.Fprintf(&b, "bind-key -n %s send-keys -t %s %s\n", k, TopPane, k)
+	}
+	fmt.Fprintf(&b, "bind-key -n S-Up send-keys -t %s Up\n", TopPane)
+	fmt.Fprintf(&b, "bind-key -n S-Down send-keys -t %s Down\n", TopPane)
+	b.WriteString("bind-key -n F10 kill-server\n")
+	fmt.Fprintf(&b, "set-hook -g client-resized 'resize-pane -t %s -y %d'\n", TopPane, height)
+	// Quitter l'interface ou le shell ferme tout.
+	b.WriteString("set-hook -g pane-exited 'kill-server'\n")
+	return b.String()
+}
+
+// Launch décrit un lancement de gg dans tmux.
+type Launch struct {
+	Tmux       string   // chemin du binaire tmux
+	Socket     string   // serveur tmux, Socket par défaut (utile aux tests)
+	ConfPath   string   // où écrire la configuration générée
+	UI         []string // commande de l'interface (gg ui …)
+	Shell      []string // commande du shell du joueur ($SHELL -i)
+	ShellEnv   []string // variables ajoutées au shell (KEY=VALUE)
+	SandboxDir string
+	Height     int
+	Cols, Rows int // taille du terminal, 0 si inconnue
+}
+
+// ShellCommand enveloppe le shell avec env pour lui passer ses variables,
+// ce qui fonctionne avec toutes les versions de tmux.
+func ShellCommand(shell []string, env []string) []string {
+	cmd := append([]string{"env"}, env...)
+	return append(cmd, shell...)
+}
+
+func socketOr(s string) string {
+	if s == "" {
+		return Socket
+	}
+	return s
+}
+
+// base renvoie les arguments communs à toutes les commandes tmux.
+func base(socket, conf string) []string {
+	args := []string{"-L", socketOr(socket)}
+	if conf != "" {
+		args = append(args, "-f", conf)
+	}
+	return args
+}
+
+// Commands renvoie les commandes tmux (sans le binaire) qui préparent la
+// session, dans l'ordre. L'attachement se fait ensuite avec AttachArgs.
+func (l *Launch) Commands() [][]string {
+	b := base(l.Socket, l.ConfPath)
+	with := func(args ...string) []string { return append(append([]string{}, b...), args...) }
+	newSession := with("new-session", "-d", "-s", Session, "-c", l.SandboxDir)
+	if l.Cols > 0 && l.Rows > 0 {
+		newSession = append(newSession, "-x", fmt.Sprint(l.Cols), "-y", fmt.Sprint(l.Rows))
+	}
+	newSession = append(append(newSession, "--"), l.UI...)
+	split := append(with("split-window", "-v", "-t", TopPane, "-c", l.SandboxDir, "--"), ShellCommand(l.Shell, l.ShellEnv)...)
+	return [][]string{
+		newSession,
+		split,
+		with("resize-pane", "-t", TopPane, "-y", fmt.Sprint(l.Height)),
+		with("select-pane", "-t", ShellPane),
+	}
+}
+
+// AttachArgs renvoie argv pour s'attacher à la session.
+func (l *Launch) AttachArgs() []string {
+	return append([]string{"tmux"}, append(base(l.Socket, ""), "attach-session", "-t", Session)...)
+}
+
+// Env renvoie l'environnement courant sans TMUX ni TMUX_PANE, pour pouvoir
+// lancer gg depuis une session tmux existante sans s'y imbriquer.
+func Env() []string {
+	var env []string
+	for _, kv := range os.Environ() {
+		if strings.HasPrefix(kv, "TMUX=") || strings.HasPrefix(kv, "TMUX_PANE=") {
+			continue
+		}
+		env = append(env, kv)
+	}
+	return env
+}
+
+func run(tmux string, args ...string) error {
+	cmd := exec.Command(tmux, args...)
+	cmd.Env = Env()
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("tmux %s : %v : %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// Start (re)crée la session gg puis remplace le processus courant par
+// « tmux attach ». Ne revient qu'en cas d'erreur.
+func (l *Launch) Start() error {
+	if err := os.WriteFile(l.ConfPath, []byte(Conf(l.Height)), 0o644); err != nil {
+		return err
+	}
+	if err := l.Prepare(); err != nil {
+		return err
+	}
+	return syscall.Exec(l.Tmux, l.AttachArgs(), Env())
+}
+
+// Prepare crée la session détachée. Une session gg précédente, même
+// orpheline, est remplacée.
+func (l *Launch) Prepare() error {
+	kill := []string{"-L", socketOr(l.Socket), "kill-server"}
+	_ = run(l.Tmux, kill...)
+	for _, args := range l.Commands() {
+		if err := run(l.Tmux, args...); err != nil {
+			_ = run(l.Tmux, kill...)
+			return err
+		}
+	}
+	return nil
+}
+
+// Client permet à l'interface de piloter le serveur dédié.
+type Client struct {
+	Tmux   string
+	Socket string // Socket par défaut
+}
+
+// RespawnShell relance le shell du joueur dans un nouveau dossier (nouvelle
+// leçon ou leçon recommencée).
+func (c *Client) RespawnShell(dir string, shell, env []string) error {
+	args := append([]string{"-L", socketOr(c.Socket), "respawn-pane", "-k", "-t", ShellPane, "-c", dir, "--"}, ShellCommand(shell, env)...)
+	if err := run(c.Tmux, args...); err != nil {
+		return err
+	}
+	return run(c.Tmux, "-L", socketOr(c.Socket), "clear-history", "-t", ShellPane)
+}
+
+// Focus donne le focus clavier au panneau du haut (top) ou au shell.
+func (c *Client) Focus(top bool) error {
+	target := ShellPane
+	if top {
+		target = TopPane
+	}
+	return run(c.Tmux, "-L", socketOr(c.Socket), "select-pane", "-t", target)
+}
+
+// Quit ferme le serveur dédié.
+func (c *Client) Quit() error {
+	return run(c.Tmux, "-L", socketOr(c.Socket), "kill-server")
+}
+
+// UserShell renvoie le shell du joueur ($SHELL, sinon /bin/sh) en mode
+// interactif.
+func UserShell() []string {
+	sh := os.Getenv("SHELL")
+	if sh == "" {
+		sh = "/bin/sh"
+	}
+	return []string{sh, "-i"}
+}
