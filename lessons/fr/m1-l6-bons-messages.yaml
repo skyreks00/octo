@@ -1,0 +1,84 @@
+id: m1-l6-bons-messages
+module: 1
+title: "Plusieurs commits, de bons messages"
+xp: 20
+explanation: |
+  ## Concept
+
+  Un bon historique se lit comme un journal de bord. Deux règles :
+
+  1. **Un commit = un changement logique.** Si tu as corrigé une couleur
+     *et* ajouté une page, fais deux commits. On pourra ainsi comprendre,
+     relire ou annuler chaque changement séparément.
+  2. **Un message clair**, qui complète la phrase « Ce commit… » :
+     - un verbe au présent : « Ajoute », « Corrige », « Supprime » ;
+     - une majuscule au début, pas de point à la fin ;
+     - 50 caractères maximum pour la première ligne.
+
+  ```
+  ✔ Ajoute la page de contact
+  ✔ Corrige le lien du menu
+  ✘ modifs
+  ✘ j'ai changé des trucs dans le css et ajouté une page.
+  ```
+
+  ## Démonstration
+
+  La staging area sert justement à choisir ce qui part dans chaque commit :
+
+  ```
+  $ git status -s
+   M menu.css
+   M index.html
+  $ git add menu.css
+  $ git commit -m "Agrandit la police du menu"
+  $ git add index.html
+  $ git commit -m "Corrige le titre de l'accueil"
+  ```
+
+  Pour un message plus long, lance `git commit` sans `-m` : ton éditeur
+  s'ouvre ; écris le titre, une ligne vide, puis les détails.
+
+  ## À toi
+
+  Deux changements indépendants attendent dans le working directory :
+  la couleur des titres dans `style.css`, et une nouvelle page de contact
+  (`contact.html`, plus un lien dans `index.html`). Fais **un commit par
+  changement**, avec des messages qui respectent les règles ci-dessus.
+setup:
+  - |
+    set -e
+    git init -q
+    printf '<h1>Bienvenue</h1>\n<p>Le site de l association.</p>\n' > index.html
+    printf 'h1 { color: blue; }\n' > style.css
+    git add index.html style.css
+    git commit -q -m "Crée le site"
+    printf 'h1 { color: darkblue; }\n' > style.css
+    printf '<h1>Bienvenue</h1>\n<p>Le site de l association.</p>\n<a href="contact.html">Contact</a>\n' > index.html
+    printf '<h1>Contact</h1>\n<p>contact@example.com</p>\n' > contact.html
+objectives:
+  - id: css
+    text: "Commite le changement de `style.css` seul"
+    check: { type: command_output, args: [log, -1, --full-diff, --format=, --name-only, --, style.css], equals: "style.css" }
+  - id: contact
+    text: "Commite `contact.html` et `index.html` ensemble"
+    check: { type: command_output, args: [log, -1, --full-diff, --format=, --name-only, --, contact.html], equals: "contact.html\nindex.html" }
+  - id: messages
+    text: "Messages : majuscule, 50 caractères max, sans point final"
+    check: { type: command_output, args: [log, --format=%s, "HEAD~2..HEAD"], pattern: '^\p{Lu}[^\n]{2,48}[^.\n]\n\p{Lu}[^\n]{2,48}[^.\n]$' }
+  - id: clean
+    text: "Plus rien à commiter"
+    check: { type: worktree_clean }
+hints:
+  - "Lance `git status -s` : trois fichiers sont concernés, mais ils forment deux changements."
+  - "`git add style.css` puis `git commit -m \"...\"` ; ensuite les deux fichiers HTML."
+  - "`git add style.css && git commit -m \"Assombrit la couleur des titres\"`, puis `git add contact.html index.html && git commit -m \"Ajoute la page de contact\"`."
+solution:
+  - git add style.css
+  - git commit -q -m "Assombrit la couleur des titres"
+  - git add contact.html index.html
+  - git commit -q -m "Ajoute la page de contact"
+recap: |
+  - Un commit = un changement logique : la staging area permet de choisir ce qui part dans chaque commit.
+  - Un message complète « Ce commit… » : verbe au présent, majuscule, sans point, 50 caractères max.
+  - `git commit` sans `-m` ouvre l'éditeur pour un message détaillé (titre, ligne vide, corps).

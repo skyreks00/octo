@@ -165,7 +165,7 @@ func (m *Model) renderContent() {
 		}
 		m.md, m.mdWidth = md, w
 	}
-	out, err := m.md.Render(m.content)
+	out, err := m.md.Render(prepareMarkdown(m.content))
 	if err != nil {
 		out = m.content
 	}

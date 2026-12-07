@@ -1,0 +1,92 @@
+id: m1-l2-git-status
+module: 1
+title: "Lire git status"
+xp: 10
+explanation: |
+  ## Concept
+
+  `git status` est ta boussole : il dit dans quelle zone se trouve chaque
+  fichier modifié. Il ne change rien, tu peux le lancer aussi souvent que tu veux.
+
+  Un fichier peut être dans l'un de ces états :
+
+  - **non suivi** (*untracked*) : git ne l'a jamais vu dans un commit ni dans la staging area ;
+  - **modifié** (*modified*) : suivi par git, changé dans le working directory, mais pas encore ajouté à la staging area ;
+  - **stagé** (*staged*) : sa version actuelle est dans la staging area et partira dans le prochain commit ;
+  - **inchangé** : identique au dernier commit, `git status` n'en parle pas.
+
+  ## Démonstration
+
+  ```
+  $ git status
+  On branch main
+  Changes to be committed:
+          modified:   menu.txt
+  Changes not staged for commit:
+          modified:   prix.txt
+  Untracked files:
+          notes.txt
+  ```
+
+  - `Changes to be committed` (« Modifications qui seront validées ») : **stagé** ;
+  - `Changes not staged for commit` (« … qui ne seront pas validées ») : **modifié** ;
+  - `Untracked files` (« Fichiers non suivis ») : **non suivi**.
+
+  La version courte `git status -s` donne une ligne par fichier : la
+  colonne de gauche décrit la staging area, celle de droite le working
+  directory, et `??` signale un fichier non suivi.
+
+  ```
+  M  menu.txt
+   M prix.txt
+  ?? notes.txt
+  ```
+
+  ## À toi
+
+  Le dépôt contient trois fichiers dans trois états différents. Lance
+  `git status`, puis écris tes réponses dans un fichier `reponse.txt`
+  (sans compter `reponse.txt` lui-même), une par ligne :
+
+  ```
+  non suivi: <fichier>
+  stagé: <fichier>
+  modifié: <fichier>
+  ```
+
+  Par exemple : `echo "non suivi: exemple.txt" >> reponse.txt`, ou ouvre
+  `reponse.txt` avec ton éditeur.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'Tarte aux pommes\n' > recette.txt
+    printf 'farine\nbeurre\n' > ingredients.txt
+    git add recette.txt ingredients.txt
+    git commit -q -m "Ajoute la recette et les ingrédients"
+    printf 'Tarte aux pommes\nCuisson : 35 min\n' > recette.txt
+    printf 'farine\nbeurre\npommes\n' > ingredients.txt
+    git add ingredients.txt
+    printf 'idées en vrac\n' > brouillon.txt
+objectives:
+  - id: untracked
+    text: 'Trouve le fichier non suivi (ligne `non suivi: …`)'
+    check: { type: file_content_matches, path: reponse.txt, pattern: '(?mi)^\s*(non[ -]suivi|untracked)\s*:\s*brouillon\.txt\s*$' }
+  - id: staged
+    text: 'Trouve le fichier stagé (ligne `stagé: …`)'
+    check: { type: file_content_matches, path: reponse.txt, pattern: '(?mi)^\s*stag(é|e|ed)?\s*:\s*ingredients\.txt\s*$' }
+  - id: modified
+    text: 'Trouve le fichier modifié mais pas stagé (ligne `modifié: …`)'
+    check: { type: file_content_matches, path: reponse.txt, pattern: '(?mi)^\s*modifi(é|e|ed)?\s*:\s*recette\.txt\s*$' }
+hints:
+  - "Lance `git status` et repère les trois rubriques : à valider, non validé, non suivi."
+  - "« Untracked » = non suivi, « Changes to be committed » = stagé, « Changes not staged » = modifié."
+  - "Le fichier non suivi est `brouillon.txt` : `echo \"non suivi: brouillon.txt\" >> reponse.txt`, puis fais de même pour les deux autres."
+solution:
+  - |-
+    printf 'non suivi: brouillon.txt\nstagé: ingredients.txt\nmodifié: recette.txt\n' > reponse.txt
+recap: |
+  - `git status` décrit l'état de chaque fichier sans rien modifier.
+  - **Non suivi** : nouveau pour git. **Modifié** : changé mais pas stagé. **Stagé** : prêt pour le prochain commit.
+  - Un même fichier peut être à la fois stagé et modifié : la staging area garde la version du moment du `git add`.
+  - `git status -s` : version courte, colonne gauche = staging, colonne droite = working directory.

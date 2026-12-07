@@ -1,0 +1,99 @@
+id: m1-l7-gitignore
+module: 1
+title: "Ignorer des fichiers avec .gitignore"
+xp: 20
+explanation: |
+  ## Concept
+
+  Certains fichiers ne doivent **jamais** entrer dans l'historique :
+
+  - les fichiers **générés** (compilation, cache, `build/`, `__pycache__/`) : on peut les recréer ;
+  - les **journaux** (`*.log`) : ils changent sans arrêt ;
+  - les **secrets** (`.env`, clés, mots de passe) : un secret commité reste dans l'historique.
+
+  Le fichier `.gitignore`, à la racine du dépôt, liste des motifs à
+  ignorer, un par ligne. Les fichiers ignorés disparaissent de
+  `git status` et `git add .` ne les prend plus.
+
+  ```
+  *.log          tous les fichiers qui finissent par .log
+  build/         le dossier build et tout son contenu
+  .env           ce fichier précis
+  # commentaire
+  ```
+
+  Le `.gitignore` lui-même **se commite** : toute l'équipe partage ainsi
+  les mêmes règles.
+
+  ## Démonstration
+
+  ```
+  $ echo "*.log" > .gitignore
+  $ git status -s
+  ?? .gitignore
+  $ git check-ignore -v debug.log
+  .gitignore:1:*.log      debug.log
+  ```
+
+  `git check-ignore -v <fichier>` indique quelle règle ignore un fichier.
+
+  Attention : `.gitignore` n'agit que sur les fichiers **non suivis**. Un
+  fichier déjà commité reste suivi même s'il correspond à un motif.
+
+  ## À toi
+
+  Le projet a produit un journal, un dossier `build/`, un cache Python et
+  un fichier `.env` qui contient un secret. Écris un `.gitignore` qui les
+  ignore (tous les `.log`, pas seulement celui-ci), puis commite-le.
+  `git status` doit finir propre.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'print("Bonjour")\n' > app.py
+    printf '# Application\n' > README.md
+    git add app.py README.md
+    git commit -q -m "Crée l'application"
+    mkdir -p build __pycache__
+    printf 'binaire\n' > build/app.bin
+    printf 'cache\n' > __pycache__/app.cpython-312.pyc
+    printf 'INFO demarrage\n' > debug.log
+    printf 'SECRET_KEY=ne-pas-publier\n' > .env
+objectives:
+  - id: logs
+    text: "Ignore tous les fichiers `.log`"
+    check:
+      type: all
+      checks:
+        - { type: file_ignored, path: debug.log }
+        - { type: file_ignored, path: logs/demain.log }
+  - id: generated
+    text: "Ignore `build/` et `__pycache__/`"
+    check:
+      type: all
+      checks:
+        - { type: file_ignored, path: build/app.bin }
+        - { type: file_ignored, path: __pycache__/app.cpython-312.pyc }
+  - id: secret
+    text: "Ignore le secret `.env`"
+    check: { type: file_ignored, path: .env }
+  - id: committed
+    text: "Commite le `.gitignore`"
+    check: { type: file_tracked, path: .gitignore, ref: HEAD }
+  - id: clean
+    text: "`git status` est propre"
+    check: { type: worktree_clean }
+hints:
+  - "Crée un fichier `.gitignore` à la racine, avec une règle par ligne."
+  - "Il faut quatre règles : une pour les `.log`, une par dossier généré, une pour `.env`."
+  - "`printf '*.log\\nbuild/\\n__pycache__/\\n.env\\n' > .gitignore` puis `git add .gitignore` et `git commit -m \"Ignore les fichiers générés et les secrets\"`."
+solution:
+  - |-
+    printf '*.log\nbuild/\n__pycache__/\n.env\n' > .gitignore
+  - git add .gitignore
+  - git commit -q -m "Ignore les fichiers générés et les secrets"
+recap: |
+  - `.gitignore` liste des motifs : `*.log`, `build/`, `.env`… Il se commite.
+  - Ignore ce qui est généré, ce qui change tout seul et surtout les secrets.
+  - `git check-ignore -v <fichier>` explique pourquoi un fichier est ignoré.
+  - `.gitignore` ne concerne que les fichiers non suivis : crée-le **avant** le premier `git add .`.

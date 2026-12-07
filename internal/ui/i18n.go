@@ -34,6 +34,7 @@ var texts = map[string]map[string]string{
 		"reset":        "Leçon recommencée : bac à sable remis à zéro.",
 		"menu_title":   "Leçons · ↑↓ choisir · Entrée ouvrir · Échap fermer",
 		"error":        "Erreur : %v",
+		"more":         "↓ suite (%d %%)",
 	},
 	"en": {
 		"module":       "Module %d · %s",
@@ -66,6 +67,7 @@ var texts = map[string]map[string]string{
 		"reset":        "Lesson restarted: sandbox reset.",
 		"menu_title":   "Lessons · ↑↓ select · Enter open · Esc close",
 		"error":        "Error: %v",
+		"more":         "↓ more (%d %%)",
 	},
 }
 

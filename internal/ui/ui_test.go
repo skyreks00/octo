@@ -136,3 +136,22 @@ func TestStaleResultsIgnored(t *testing.T) {
 		t.Fatal("un résultat d'une génération précédente a été pris en compte")
 	}
 }
+
+func TestPrepareMarkdown(t *testing.T) {
+	in := "Un paragraphe\ncoupé en deux.\n\n- un élément\n  qui continue\n- un autre\n\n```\nligne 1\nligne 2\n```\nAprès le code\n## Titre\nTexte"
+	want := "Un paragraphe coupé en deux.\n\n- un élément qui continue\n- un autre\n\n```\nligne 1\nligne 2\n```\nAprès le code\n## Titre\nTexte"
+	if got := prepareMarkdown(in); got != want {
+		t.Fatalf("prepareMarkdown :\n%q\nattendu :\n%q", got, want)
+	}
+}
+
+func TestScrollIndicator(t *testing.T) {
+	m, _ := newTestModel(t, 110, 14)
+	if !strings.Contains(plain(m), "↓ suite") {
+		t.Fatal("indicateur de suite attendu sur une explication longue")
+	}
+	m.vp.GotoBottom()
+	if strings.Contains(plain(m), "↓ suite") {
+		t.Fatal("indicateur affiché en bas du texte")
+	}
+}

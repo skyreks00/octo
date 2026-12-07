@@ -1,0 +1,92 @@
+id: m1-l8-defi
+module: 1
+title: "Défi : un projet de A à Z"
+xp: 50
+no_hints: true
+explanation: |
+  ## Le défi
+
+  Ce défi combine tout le module, **sans indice**. Le dossier contient
+  un petit site (`index.html`, `style.css`) qui n'est pas encore un dépôt,
+  ainsi qu'un dossier `node_modules/` (des dépendances téléchargées) et un
+  journal `server.log`.
+
+  1. Transforme le dossier en dépôt.
+  2. Fais en sorte que `node_modules/` et les fichiers `.log` soient ignorés.
+  3. Commite le site et le `.gitignore`, sans les dépendances ni les journaux.
+  4. `style.css` contient une erreur : la propriété `colour` n'existe pas
+     en CSS, c'est `color`. Corrige-la, puis enregistre la correction dans
+     un **second commit** dont le message commence par « Corrige ».
+  5. Termine avec un `git status` propre.
+
+  ## Rappel
+
+  - `git init`, `git status`, `git add`, `git commit -m "…"` ;
+  - `git diff` et `git diff --staged` pour vérifier avant de commiter ;
+  - `git log --oneline` pour relire l'historique ;
+  - `.gitignore` à créer **avant** `git add .`.
+
+  Si tu t'es trompé, **F4** remet le dossier dans son état de départ.
+setup:
+  - |
+    set -e
+    mkdir -p node_modules/lib
+    printf '<!doctype html>\n<title>Portfolio</title>\n<link rel="stylesheet" href="style.css">\n<h1>Mon portfolio</h1>\n' > index.html
+    printf 'body { colour: #333; }\n' > style.css
+    printf 'module.exports = {}\n' > node_modules/lib/index.js
+    printf 'GET / 200\n' > server.log
+objectives:
+  - id: init
+    text: "Le dossier est un dépôt git"
+    check: { type: repo_initialized }
+  - id: ignore
+    text: "`node_modules/` et les `.log` sont ignorés"
+    check:
+      type: all
+      checks:
+        - { type: file_ignored, path: node_modules/lib/index.js }
+        - { type: file_ignored, path: server.log }
+        - { type: file_ignored, path: logs/autre.log }
+  - id: site
+    text: "Le site et le `.gitignore` sont commités, sans dépendances ni journaux"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: index.html, ref: HEAD }
+        - { type: file_tracked, path: style.css, ref: HEAD }
+        - { type: file_tracked, path: .gitignore, ref: HEAD }
+        - { type: file_tracked, path: node_modules, ref: HEAD, negate: true }
+        - { type: file_tracked, path: server.log, ref: HEAD, negate: true }
+  - id: fix
+    text: "La correction `color` est commitée dans un second commit"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "HEAD:style.css"], pattern: 'color\s*:' }
+        - { type: commit_count, branch: main, min: 2 }
+  - id: message
+    text: "Le message du dernier commit commence par « Corrige »"
+    check: { type: head_message_matches, pattern: '^Corrige' }
+  - id: clean
+    text: "`git status` est propre"
+    check: { type: worktree_clean }
+solution:
+  - git init -q
+  - |-
+    printf 'node_modules/\n*.log\n' > .gitignore
+  - git add .
+  - git commit -q -m "Crée le portfolio"
+  - sed 's/colour/color/' style.css > style.tmp && mv style.tmp style.css
+  - git add style.css
+  - git commit -q -m "Corrige la propriété color du CSS"
+recap: |
+  Tu sais maintenant :
+
+  - créer un dépôt et lire son état (`git init`, `git status`) ;
+  - préparer puis enregistrer des instantanés (`git add`, `git commit`) ;
+  - relire l'historique et les changements (`git log`, `git diff`) ;
+  - écrire des commits atomiques avec des messages clairs ;
+  - garder hors de l'historique ce qui n'a rien à y faire (`.gitignore`).
+
+  C'est le socle de tout le reste : branches, fusions et collaboration
+  viendront dans les prochains modules.

@@ -50,6 +50,47 @@ func withIndent(b gansi.StyleBlock, n uint) gansi.StyleBlock {
 	return b
 }
 
+var listRe = regexp.MustCompile(`^([-*+]|\d+\.)\s`)
+
+// isBlockStart indique si une ligne (sans indentation) ouvre un nouveau bloc
+// Markdown plutôt que de continuer un paragraphe.
+func isBlockStart(t string) bool {
+	for _, p := range []string{"#", ">", "|", "```", "---"} {
+		if strings.HasPrefix(t, p) {
+			return true
+		}
+	}
+	return listRe.MatchString(t)
+}
+
+// prepareMarkdown recolle les lignes d'un même paragraphe (ou d'un même
+// élément de liste) : Glamour garde sinon les retours à la ligne du YAML en
+// plus des siens.
+func prepareMarkdown(md string) string {
+	var out []string
+	inFence := false
+	for _, l := range strings.Split(md, "\n") {
+		t := strings.TrimSpace(l)
+		if strings.HasPrefix(t, "```") {
+			inFence = !inFence
+			out = append(out, l)
+			continue
+		}
+		if inFence {
+			out = append(out, l)
+			continue
+		}
+		if n := len(out); n > 0 && t != "" && !isBlockStart(t) {
+			if pt := strings.TrimSpace(out[n-1]); pt != "" && !strings.HasPrefix(pt, "```") && !strings.HasPrefix(pt, "#") {
+				out[n-1] = strings.TrimRight(out[n-1], " ") + " " + t
+				continue
+			}
+		}
+		out = append(out, l)
+	}
+	return strings.Join(out, "\n")
+}
+
 var codeRe = regexp.MustCompile("`([^`]+)`")
 
 // inline met en forme le code entre accents graves d'un texte court.

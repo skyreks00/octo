@@ -1,0 +1,93 @@
+id: m1-l4-git-log
+module: 1
+title: "Lire l'historique avec git log"
+xp: 15
+explanation: |
+  ## Concept
+
+  `git log` affiche l'historique, du commit le plus récent au plus ancien.
+  Chaque commit a un **identifiant** (*hash*), un auteur, une date et un
+  message. Le hash, par exemple `3f2a1b0c…`, désigne le commit de façon
+  unique ; ses 7 premiers caractères suffisent en général.
+
+  ## Démonstration
+
+  ```
+  $ git log
+  commit 9c1d2e4f6a… (HEAD -> main)
+  Author: Alice <alice@example.com>
+  Date:   Mon Mar 2 10:00:00 2026 +0100
+
+      Ajoute la division
+  ```
+
+  Options utiles :
+
+  - `git log --oneline` : une ligne par commit (hash court + message) ;
+  - `git log -n 3` : seulement les 3 derniers commits ;
+  - `git log --author=Alice` : les commits d'une personne ;
+  - `git log --stat` : les fichiers touchés par chaque commit.
+
+  Si l'historique dépasse l'écran, git l'affiche dans un *pager* :
+  flèches ou espace pour avancer, `q` pour quitter.
+
+  Pour marquer un commit, on peut lui poser une **étiquette** (*tag*) :
+
+  ```
+  $ git tag v1 9c1d2e4
+  ```
+
+  ## À toi
+
+  Une petite calculatrice a été développée à plusieurs. Explore son
+  historique et écris dans `reponse.txt` :
+
+  ```
+  commits: <nombre de commits>
+  auteur: <prénom de l'auteur du commit qui corrige l'arrondi>
+  ```
+
+  Enfin, pose le tag `premier` sur le tout premier commit du projet.
+setup:
+  - |
+    set -e
+    git init -q
+    c() { GIT_AUTHOR_NAME="$1" GIT_AUTHOR_EMAIL="$(echo "$1" | tr 'A-Z' 'a-z')@example.com" GIT_AUTHOR_DATE="$2" GIT_COMMITTER_DATE="$2" git commit -q -m "$3"; }
+    printf 'def additionner(a, b):\n    return a + b\n' > calc.py
+    git add calc.py
+    c Alice '2026-03-02T09:00:00' "Crée le projet calculatrice"
+    printf '\ndef soustraire(a, b):\n    return a - b\n' >> calc.py
+    git add calc.py
+    c Alice '2026-03-02T11:30:00' "Ajoute la soustraction"
+    printf '\ndef multiplier(a, b):\n    return round(a * b)\n' >> calc.py
+    git add calc.py
+    c Chloe '2026-03-03T14:10:00' "Ajoute la multiplication"
+    sed 's/return round(a \* b)/return a * b/' calc.py > calc.tmp && mv calc.tmp calc.py
+    git add calc.py
+    c Bob '2026-03-04T08:45:00' "Corrige l'arrondi de la multiplication"
+    printf '\ndef diviser(a, b):\n    return a / b\n' >> calc.py
+    git add calc.py
+    c Alice '2026-03-05T16:20:00' "Ajoute la division"
+objectives:
+  - id: count
+    text: 'Compte les commits (ligne `commits: …`)'
+    check: { type: file_content_matches, path: reponse.txt, pattern: '(?mi)^\s*commits?\s*:\s*5\s*$' }
+  - id: author
+    text: "Trouve qui a corrigé l'arrondi (ligne `auteur: …`)"
+    check: { type: file_content_matches, path: reponse.txt, pattern: '(?mi)^\s*(auteur|author)\s*:\s*bob\b' }
+  - id: tag
+    text: "Pose le tag `premier` sur le tout premier commit"
+    check: { type: tag_exists, tag: premier, message: '^Crée le projet' }
+hints:
+  - "`git log --oneline` affiche une ligne par commit : il suffit de les compter."
+  - "`git log` (sans option) montre l'auteur de chaque commit. Le premier commit est tout en bas."
+  - "Copie le hash du commit « Crée le projet calculatrice » puis `git tag premier <hash>`."
+solution:
+  - |-
+    printf 'commits: 5\nauteur: Bob\n' > reponse.txt
+  - git tag premier "$(git rev-list --max-parents=0 HEAD)"
+recap: |
+  - `git log` liste les commits du plus récent au plus ancien ; `q` quitte le pager.
+  - `--oneline` pour un aperçu, `-n N` pour limiter, `--author` pour filtrer, `--stat` pour voir les fichiers.
+  - Le **hash** identifie un commit ; quelques caractères suffisent à le désigner.
+  - `git tag <nom> <hash>` pose une étiquette sur un commit (utile pour les versions).

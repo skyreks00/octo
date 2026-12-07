@@ -1,0 +1,75 @@
+id: m1-l5-git-diff
+module: 1
+title: "Voir les changements avec git diff"
+xp: 15
+explanation: |
+  ## Concept
+
+  `git status` dit **quels** fichiers ont changé ; `git diff` montre
+  **ce qui** a changé, ligne par ligne.
+
+  ```
+   working dir ──(git diff)── staging ──(git diff --staged)── dernier commit
+  ```
+
+  - `git diff` : ce qui a changé dans le working directory et **n'est pas encore stagé** ;
+  - `git diff --staged` : ce qui est **stagé** et partira dans le prochain commit.
+
+  ## Démonstration
+
+  ```
+  $ git diff
+  diff --git a/menu.txt b/menu.txt
+  --- a/menu.txt
+  +++ b/menu.txt
+  @@ -1,2 +1,2 @@
+   Entrée : soupe
+  -Plat : gratin
+  +Plat : lasagnes
+  ```
+
+  Les lignes qui commencent par `-` ont été retirées, celles qui
+  commencent par `+` ont été ajoutées ; les autres servent de contexte.
+  Après un `git add menu.txt`, `git diff` n'affiche plus rien et
+  `git diff --staged` montre le même changement.
+
+  ## À toi
+
+  Deux fichiers ont été modifiés. L'un contient une correction utile,
+  l'autre une suppression faite par erreur. Avec `git diff` :
+
+  1. stage **uniquement** le fichier qui contient la correction ;
+  2. écris dans `reponse.txt` le prénom de la personne supprimée par
+     erreur : `supprimé: <prénom>`.
+
+  Vérifie ensuite avec `git diff --staged` ce qui partirait dans le commit.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'Bonjuor et bienvenue sur notre site !\n' > accueil.txt
+    printf 'Alice : 06 11 22 33 44\nBob : 06 22 33 44 55\nChloé : 06 33 44 55 66\n' > contacts.txt
+    git add accueil.txt contacts.txt
+    git commit -q -m "Ajoute l'accueil et les contacts"
+    printf 'Bonjour et bienvenue sur notre site !\n' > accueil.txt
+    printf 'Alice : 06 11 22 33 44\nBob : 06 22 33 44 55\n' > contacts.txt
+objectives:
+  - id: stage-fix
+    text: "Stage uniquement le fichier qui contient la correction"
+    check: { type: staged_files, files: [accueil.txt], exact: true }
+  - id: deleted
+    text: 'Note la personne supprimée par erreur (ligne `supprimé: …`)'
+    check: { type: file_content_matches, path: reponse.txt, pattern: '(?mi)^\s*supprim(é|e|ed)?\s*:\s*chlo' }
+hints:
+  - "Lance `git diff` : les lignes en `-` ont disparu, celles en `+` sont apparues."
+  - "Dans `accueil.txt`, une faute de frappe est corrigée ; dans `contacts.txt`, une ligne a disparu."
+  - "`git add accueil.txt` puis `echo \"supprimé: Chloé\" >> reponse.txt`."
+solution:
+  - git add accueil.txt
+  - |-
+    printf 'supprimé: Chloé\n' > reponse.txt
+recap: |
+  - `git diff` : changements du working directory pas encore stagés.
+  - `git diff --staged` : changements stagés, ceux du prochain commit.
+  - `-` = ligne retirée, `+` = ligne ajoutée.
+  - Relis toujours `git diff --staged` avant de commiter : c'est ta dernière vérification.

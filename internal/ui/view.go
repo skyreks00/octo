@@ -104,6 +104,9 @@ func (m *Model) footer() string {
 	if m.solved {
 		return spread(left, sOKBold.Render(tr(m.lang, "solved_bar"))+" ", m.width)
 	}
+	if !m.menu && m.vp.TotalLineCount() > m.vp.Height && !m.vp.AtBottom() {
+		return spread(left, sWarn.Render(fmt.Sprintf(tr(m.lang, "more"), int(m.vp.ScrollPercent()*100)))+" ", m.width)
+	}
 	return left
 }
 
