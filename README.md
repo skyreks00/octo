@@ -126,6 +126,10 @@ squash (`rebase -i`, `reset --soft`), `reflog`, `cherry-pick`, `bisect run`.
   Un `git config --global` tapé dans gg écrit dans `shell.config`, jamais
   dans ton `~/.gitconfig`. Des tests automatiques le vérifient.
   `gg start --isolated` (ou `GG_ISOLATED=1`) n'inclut pas ta config du tout.
+- **Éditeur** : git ouvre celui que tu as configuré (`core.editor`,
+  `$GIT_EDITOR`, `$VISUAL` ou `$EDITOR`). Si tu n'en as configuré aucun, gg
+  propose `nano`, qui affiche ses raccourcis à l'écran, plutôt que le `vi`
+  par défaut de git. Les leçons ne supposent jamais un éditeur particulier.
 - **La validation ne dépend pas de ta config.** Le moteur utilise
   uniquement `git/config` (les réglages de gg), pour que les objectifs se
   cochent de façon fiable quelle que soit ta configuration.

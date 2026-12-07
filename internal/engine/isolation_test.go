@@ -38,7 +38,8 @@ func fakeHome(t *testing.T) (home string) {
 	}
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", xdg)
-	t.Setenv("GIT_CONFIG_GLOBAL", "")
+	t.Setenv("GIT_CONFIG_GLOBAL", "") // restaurée en fin de test…
+	os.Unsetenv("GIT_CONFIG_GLOBAL")  // …mais absente pendant
 	return home
 }
 
@@ -147,5 +148,33 @@ func TestWorkspaceKeepsPlayerSettings(t *testing.T) {
 	}
 	if base, _ := os.ReadFile(ws.GitConfig()); !strings.Contains(string(base), SandboxUserName) {
 		t.Fatal("la config imposée n'a pas été régénérée")
+	}
+}
+
+func TestEditorFallback(t *testing.T) {
+	fakeHome(t)
+	for _, k := range []string{"GIT_EDITOR", "VISUAL", "EDITOR"} {
+		t.Setenv(k, "")
+	}
+	sb := newSandbox(t)
+	has := func() bool {
+		for _, kv := range sb.ws.ShellEnv(sb) {
+			if kv == "GIT_EDITOR=nano" {
+				return true
+			}
+		}
+		return false
+	}
+	if _, err := exec.LookPath("nano"); err == nil && !has() {
+		t.Fatal("sans éditeur configuré, nano devrait être proposé")
+	}
+	t.Setenv("EDITOR", "mon-editeur")
+	if has() {
+		t.Fatal("l'éditeur du joueur ($EDITOR) doit être respecté")
+	}
+	t.Setenv("EDITOR", "")
+	os.WriteFile(filepath.Join(os.Getenv("HOME"), ".gitconfig"), []byte("[core]\n\teditor = mon-editeur\n"), 0o644)
+	if has() {
+		t.Fatal("l'éditeur du joueur (core.editor) doit être respecté")
 	}
 }

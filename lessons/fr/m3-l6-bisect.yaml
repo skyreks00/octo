@@ -3,34 +3,31 @@ module: 3
 title: "Trouver le commit fautif (bisect)"
 xp: 30
 explanation: |
-  `git bisect` cherche par dichotomie le commit qui a introduit un bug : tu dis « bon » ou « mauvais » et git coupe l'historique en deux à chaque étape.
+  Le calcul marchait au 1er commit et ne marche plus sur `main`. `./test.sh` le vérifie : il affiche OK ou ÉCHEC. `git bisect` trouve le commit fautif en testant le milieu de l'historique, puis le milieu de la moitié restante…
 
-  ```
-  git bisect start HEAD <bon-commit>
-  git bisect run ./test.sh    # 0 = bon, sinon mauvais
-  git bisect reset            # retour à la normale
-  ```
+  1. `git bisect start`, puis `git bisect bad` (ici c'est cassé) et `git bisect good <hash du 1er commit>` (là ça marchait).
+  2. Git te place sur un commit du milieu. Lance `./test.sh` puis réponds `git bisect good` (OK) ou `git bisect bad` (ÉCHEC). Recommence jusqu'au message « … is the first bad commit ».
+  3. `git tag coupable <ce commit>`, puis `git bisect reset` pour revenir sur `main`.
 
-  À la fin, le fautif est `refs/bisect/bad`.
-
-  **À toi :** `./test.sh` échoue sur `main` mais passait au premier commit. Trouve le commit fautif, pose-lui le tag `coupable`, et termine le bisect.
+  Tout automatique : `git bisect run ./test.sh` fait l'étape 2 seul.
 setup:
   - |
     set -e
     git init -q
-    printf '#!/bin/sh\ngrep -q "a + b" calc.py\n' > test.sh
+    printf '#!/bin/sh\nif grep -q "a + b" calc.py; then echo "OK : total() additionne"; else echo "ÉCHEC : total() n additionne plus"; exit 1; fi\n' > test.sh
     chmod +x test.sh
     printf 'def total(a, b):\n    return a + b\n' > calc.py
     git add test.sh calc.py
     git commit -q -m "Crée la calculatrice"
     for i in 1 2 3; do printf 'note %s\n' "$i" >> notes.txt; git add notes.txt; git commit -q -m "Ajoute la note $i"; done
+    printf 'note 4\n' >> notes.txt
     printf 'def total(a, b):\n    return a - b\n' > calc.py
-    git commit -q -am "Optimise le calcul du total"
-    for i in 4 5 6 7; do printf 'note %s\n' "$i" >> notes.txt; git add notes.txt; git commit -q -m "Ajoute la note $i"; done
+    git commit -q -am "Ajoute la note 4"
+    for i in 5 6 7 8; do printf 'note %s\n' "$i" >> notes.txt; git add notes.txt; git commit -q -m "Ajoute la note $i"; done
 objectives:
   - id: tag
-    text: "Tag `coupable` sur le commit qui a cassé le test"
-    check: { type: tag_exists, tag: coupable, message: '^Optimise le calcul' }
+    text: "Tag `coupable` sur le premier commit où `./test.sh` échoue"
+    check: { type: tag_exists, tag: coupable, message: '^Ajoute la note 4$' }
   - id: reset
     text: "Bisect terminé (`git bisect reset`), retour sur `main`"
     check:
@@ -40,14 +37,15 @@ objectives:
         - { type: command_output, args: [for-each-ref, refs/bisect], equals: "" }
         - { type: current_branch, branch: main }
 hints:
-  - "`git bisect start HEAD $(git rev-list --max-parents=0 HEAD)` puis `git bisect run ./test.sh`."
-  - "`git tag coupable refs/bisect/bad` avant `git bisect reset`."
+  - "`git log --oneline` : le 1er commit (en bas) marchait, le dernier (en haut) est cassé. Le fautif est entre les deux."
+  - "`git bisect start`, `git bisect bad`, `git bisect good <hash du 1er commit>`, puis à chaque étape : `./test.sh` et `git bisect good` ou `git bisect bad`."
+  - "En automatique : `git bisect run ./test.sh`, puis `git tag coupable refs/bisect/bad` et `git bisect reset`."
 solution:
   - git bisect start HEAD "$(git rev-list --max-parents=0 HEAD)"
   - git bisect run ./test.sh
   - git tag coupable refs/bisect/bad
   - git bisect reset
 recap: |
-  - `git bisect` : log2(N) étapes pour trouver un commit fautif parmi N.
-  - Manuel : `git bisect good` / `git bisect bad` ; automatique : `git bisect run <cmd>`.
-  - `git bisect reset` termine et ramène là où tu étais.
+  - `git bisect` trouve un commit fautif parmi N en environ log2(N) tests (1000 commits → 10 tests).
+  - À la main : `good` / `bad` à chaque étape ; automatique : `git bisect run <commande>` (code 0 = bon).
+  - `git bisect reset` termine et te ramène là où tu étais.

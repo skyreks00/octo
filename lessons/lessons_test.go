@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -162,7 +163,7 @@ func TestAlternativeSolutions(t *testing.T) {
 		{"reset par hash", "m3-l4-reflog", []string{"git reset -q --hard \"$(git rev-parse 'HEAD@{1}')\""}, ""},
 		{"merge de experimental", "m3-l5-cherry-pick", []string{"git merge -q --no-edit experimental"}, "only"},
 		{"cherry-pick -x", "m3-l5-cherry-pick", []string{"git cherry-pick -x experimental~1"}, ""},
-		{"bisect manuel", "m3-l6-bisect", []string{"git bisect start HEAD HEAD~8", "git bisect bad", "git tag coupable \"$(git log main --grep=Optimise --format=%H -1)\"", "git bisect reset"}, ""},
+		{"bisect manuel", "m3-l6-bisect", []string{"git bisect start HEAD HEAD~8", "git bisect bad", "git tag coupable \"$(git log main --grep='note 4' --format=%H -1)\"", "git bisect reset"}, ""},
 		{"bisect non terminé", "m3-l6-bisect", []string{"git bisect start HEAD HEAD~8", "git bisect run ./test.sh", "git tag coupable refs/bisect/bad"}, "reset"},
 	}
 	ws, err := engine.OpenWorkspace(t.TempDir())
@@ -230,6 +231,29 @@ func TestCodeBlocksAreNarrow(t *testing.T) {
 				}
 				if n := len([]rune(line)); inCode && n > max {
 					t.Errorf("%s/%s : ligne de code de %d caractères (max %d) : %q", lang, l.ID, n, max, line)
+				}
+			}
+		}
+	}
+}
+
+// Les leçons doivent marcher sur n'importe quel poste : pas de consignes
+// propres à un éditeur (chacun a le sien, gg propose nano à défaut).
+func TestNoEditorSpecificInstructions(t *testing.T) {
+	editors := regexp.MustCompile(`(?i)\b(n?vim?|nano|emacs|vscode|sublime)\b|:wq|:q!`)
+	for _, lang := range lesson.Langs(lessons.FS) {
+		c, err := lesson.Load(lessons.FS, lang)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, l := range c.Lessons {
+			texts := append([]string{l.Explanation, l.Recap}, l.Hints...)
+			for _, o := range l.Objectives {
+				texts = append(texts, o.Text)
+			}
+			for _, s := range texts {
+				if m := editors.FindString(s); m != "" {
+					t.Errorf("%s/%s : consigne propre à un éditeur (%q)", lang, l.ID, m)
 				}
 			}
 		}

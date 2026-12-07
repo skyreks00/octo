@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -192,12 +193,31 @@ func writeIfMissing(path, content string) error {
 // ShellEnv renvoie les variables à ajouter à l'environnement du shell du
 // joueur. HOME n'est pas modifié pour que le shell garde sa configuration.
 func (w *Workspace) ShellEnv(s *Sandbox) []string {
-	return []string{
+	env := []string{
 		"GIT_CONFIG_GLOBAL=" + w.ShellGitConfig(),
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GIT_CEILING_DIRECTORIES=" + w.SandboxRoot(),
 		"GG_SANDBOX=" + s.Dir,
 	}
+	return append(env, editorFallback()...)
+}
+
+// editorFallback choisit nano pour git quand le joueur n'a configuré aucun
+// éditeur : git ouvrirait sinon vi, déroutant pour qui ne le connaît pas.
+// nano affiche ses raccourcis à l'écran. Un éditeur configuré est respecté.
+func editorFallback() []string {
+	for _, k := range []string{"GIT_EDITOR", "VISUAL", "EDITOR"} {
+		if os.Getenv(k) != "" {
+			return nil
+		}
+	}
+	if out, err := exec.Command("git", "config", "core.editor").Output(); err == nil && strings.TrimSpace(string(out)) != "" {
+		return nil
+	}
+	if _, err := exec.LookPath("nano"); err != nil {
+		return nil
+	}
+	return []string{"GIT_EDITOR=nano"}
 }
 
 // commandEnv construit l'environnement des commandes lancées par le moteur :

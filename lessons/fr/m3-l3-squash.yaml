@@ -15,7 +15,7 @@ explanation: |
   fixup 3d4e5f6 encore un fix
   ```
 
-  3. Enregistre et quitte (`:wq` dans vim/nvim) : git réécrit l'historique.
+  3. Enregistre et ferme l'éditeur : git réécrit l'historique.
 setup:
   - |
     set -e
@@ -45,7 +45,7 @@ objectives:
     check: { type: head_message_matches, pattern: '^Ajoute le formulaire de contact$' }
 hints:
   - "`git log --oneline` : après « Crée le projet », le 1er commit est le bon, les 3 suivants sont les brouillons à fondre dedans."
-  - "`git rebase -i HEAD~4`, puis remplace `pick` par `f` sur les lignes wip, fix typo et encore un fix. Dans nvim : `i` pour éditer, `Échap` puis `:wq` pour valider."
+  - "`git rebase -i HEAD~4`, remplace `pick` par `f` sur les lignes wip, fix typo et encore un fix, puis enregistre et ferme l'éditeur."
   - "Sans éditeur : `git reset --soft HEAD~3` (défait les 3 brouillons en gardant leurs changements) puis `git commit --amend --no-edit`."
 solution:
   - git reset -q --soft HEAD~3
