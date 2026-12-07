@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/swilmus/gg/internal/engine"
@@ -116,11 +117,11 @@ func (m *Model) footer() string {
 func (m *Model) objectiveLines(width int) []string {
 	lines := []string{sTitle.Render(tr(m.lang, "objectives"))}
 	for i, o := range m.lesson().Objectives {
-		mark, text := sDim.Render("○"), inline(o.Text)
+		mark, text := sDim.Render("○"), wrapText(o.Text, width-2, lipgloss.NewStyle(), sCode)
 		if i < len(m.results) && m.results[i].OK {
-			mark, text = sOK.Render("✔"), sOK.Render(ansi.Strip(text))
+			mark, text = sOK.Render("✔"), wrapText(o.Text, width-2, sOK, sOK)
 		}
-		for j, l := range wrap(text, width-2) {
+		for j, l := range text {
 			if j == 0 {
 				lines = append(lines, mark+" "+l)
 			} else {
@@ -128,7 +129,7 @@ func (m *Model) objectiveLines(width int) []string {
 			}
 		}
 		if i < len(m.results) && m.results[i].Near != nil {
-			for j, l := range wrap(m.nearText(m.results[i].Near), width-4) {
+			for j, l := range wrapText(m.nearText(m.results[i].Near), width-4, sWarn, sWarn) {
 				prefix := "    "
 				if j == 0 {
 					prefix = sWarn.Render("  ↳ ")
@@ -146,7 +147,7 @@ func (m *Model) nearText(n *engine.NearMiss) string {
 	for i, a := range n.Args {
 		args[i] = a
 	}
-	return sWarn.Render(ansi.Strip(inline(fmt.Sprintf(tr(m.lang, "near_"+n.Code), args...))))
+	return fmt.Sprintf(tr(m.lang, "near_"+n.Code), args...)
 }
 
 // sideLines remplit la colonne de droite : objectifs, indice, graphe.
@@ -158,7 +159,7 @@ func (m *Model) sideLines(width, height int) []string {
 	l := m.lesson()
 	if m.hints > 0 && !l.NoHints {
 		lines = append(lines, "", sWarn.Render(fmt.Sprintf(tr(m.lang, "hint"), m.hints, len(l.Hints))))
-		lines = append(lines, wrap(inline(l.Hints[m.hints-1]), width)...)
+		lines = append(lines, wrapText(l.Hints[m.hints-1], width, lipgloss.NewStyle(), sCode)...)
 	}
 	// Le graphe n'apparaît que s'il reste au moins deux lignes.
 	if room := height - len(lines) - 2; room >= 1 {

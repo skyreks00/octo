@@ -91,21 +91,65 @@ func prepareMarkdown(md string) string {
 	return strings.Join(out, "\n")
 }
 
-var codeRe = regexp.MustCompile("`([^`]+)`")
-
-// inline met en forme le code entre accents graves d'un texte court.
-func inline(s string) string {
-	return codeRe.ReplaceAllStringFunc(s, func(m string) string {
-		return sCode.Render(strings.Trim(m, "`"))
-	})
-}
-
-// wrap coupe un texte (éventuellement coloré) à la largeur donnée.
-func wrap(s string, width int) []string {
+// wrapText coupe un texte court à la largeur donnée et le met en forme : le
+// code entre accents graves prend le style code, le reste le style base.
+// Chaque mot est coloré séparément, pour que la couleur survive aux retours
+// à la ligne (un texte coloré puis coupé perd sa couleur après la coupure).
+func wrapText(s string, width int, base, code lipgloss.Style) []string {
 	if width < 1 {
 		return nil
 	}
-	return strings.Split(ansi.Wrap(s, width, ""), "\n")
+	type word struct {
+		text  string // texte mis en forme
+		width int
+	}
+	var words []word
+	var cur strings.Builder
+	curWidth := 0
+	flush := func() {
+		if curWidth > 0 {
+			words = append(words, word{cur.String(), curWidth})
+		}
+		cur.Reset()
+		curWidth = 0
+	}
+	for i, seg := range strings.Split(s, "`") {
+		style := base
+		if i%2 == 1 {
+			style = code
+		}
+		for j, part := range strings.Split(seg, " ") {
+			if j > 0 {
+				flush()
+			}
+			if part != "" {
+				cur.WriteString(style.Render(part))
+				curWidth += ansi.StringWidth(part)
+			}
+		}
+	}
+	flush()
+
+	var lines []string
+	var line strings.Builder
+	lineWidth := 0
+	for _, w := range words {
+		if lineWidth > 0 && lineWidth+1+w.width > width {
+			lines = append(lines, line.String())
+			line.Reset()
+			lineWidth = 0
+		}
+		if lineWidth > 0 {
+			line.WriteString(" ")
+			lineWidth++
+		}
+		line.WriteString(w.text)
+		lineWidth += w.width
+	}
+	if lineWidth > 0 {
+		lines = append(lines, line.String())
+	}
+	return lines
 }
 
 // fit ramène un bloc à exactement w colonnes et h lignes.

@@ -6,7 +6,9 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/muesli/termenv"
 
 	"github.com/swilmus/gg/internal/engine"
 	"github.com/swilmus/gg/internal/lesson"
@@ -187,5 +189,34 @@ func TestNearMissShown(t *testing.T) {
 	}
 	if testing.Verbose() {
 		os.Stdout.WriteString(v + "\n")
+	}
+}
+
+func TestWrapTextKeepsColorOnEveryLine(t *testing.T) {
+	lipgloss.SetColorProfile(termenv.ANSI256)
+	defer lipgloss.SetColorProfile(termenv.Ascii)
+	green := lipgloss.NewStyle().Foreground(lipgloss.Color("42"))
+	if green.Render("x") == "x" {
+		t.Fatal("couleurs désactivées : le test ne prouverait rien")
+	}
+	lines := wrapText("Le site et le `.gitignore` sont commités, sans dépendances ni journaux", 30, green, sCode)
+	if len(lines) < 2 {
+		t.Fatalf("texte non coupé : %q", lines)
+	}
+	if got := ansi.Strip(strings.Join(lines, " ")); got != "Le site et le .gitignore sont commités, sans dépendances ni journaux" {
+		t.Fatalf("texte altéré : %q", got)
+	}
+	for _, l := range lines {
+		if w := ansi.StringWidth(l); w > 30 {
+			t.Errorf("ligne trop large (%d) : %q", w, ansi.Strip(l))
+		}
+		for _, word := range strings.Fields(ansi.Strip(l)) {
+			if strings.Contains(word, ".gitignore") {
+				continue
+			}
+			if !strings.Contains(l, green.Render(word)) {
+				t.Errorf("mot sans couleur sur la ligne %q : %q", ansi.Strip(l), word)
+			}
+		}
 	}
 }
