@@ -1,0 +1,247 @@
+# gg — apprendre git dans le terminal
+
+`gg` est un cours de git **gratuit et open source**, qui se suit dans ton
+terminal. L'écran est coupé en deux :
+
+- **en haut**, le cours : explication, objectifs de la leçon, état du dépôt ;
+- **en bas**, ton **vrai shell** (`$SHELL`, avec tes alias, ton prompt, ton
+  éditeur), placé dans un dépôt bac à sable.
+
+Tu tapes de vraies commandes git. `gg` inspecte l'état du dépôt en continu et
+coche les objectifs dès qu'ils sont atteints, quelle que soit la façon dont tu
+y es arrivé.
+
+```
+ gg Module 1 · Les bases │ Leçon 3/8 : Ton premier commit        XP 20 · 2/8 ▰▰▱▱▱▱▱▱▱▱
+## Concept                                          │ Objectifs
+                                                    │ ✔ Ajoute readme.txt à la staging area
+Un commit se fait en deux temps :                   │ ○ Fais un commit avec un message
+                                                    │ ○ Le commit contient readme.txt
+ 1. git add <fichier> copie l'état actuel du        │ ○ git status n'a plus rien à signaler
+    fichier dans la staging area.                   │
+ 2. git commit -m "message" enregistre tout le      │ Dépôt
+    contenu de la staging area comme un commit.     │ (aucun commit)
+ F1 indice  F2 suivant  F3 leçons  F4 recommencer  ⇧↑↓ défiler  F10 quitter    ↓ suite (20 %)
+──────────────────────────────────────────────────────────────────────────────────────────────
+~/.local/share/gg/sandboxes/m1-l3-premier-commit $ git add readme.txt
+~/.local/share/gg/sandboxes/m1-l3-premier-commit $ ▌
+```
+
+Pas de réseau, pas de compte, pas de thème de jeu : un vrai cours, sobre.
+
+## Installation
+
+Prérequis :
+
+| Outil | Version | Pourquoi |
+|-------|---------|----------|
+| git   | ≥ 2.32  | `GIT_CONFIG_GLOBAL`, pour isoler ta configuration |
+| tmux  | ≥ 3.0   | le découpage de l'écran |
+| Go    | ≥ 1.24  | compilation (version exigée par les bibliothèques Charm) |
+
+```sh
+# Debian/Ubuntu : sudo apt install git tmux
+# Arch :          sudo pacman -S git tmux
+# Fedora :        sudo dnf install git tmux
+# macOS :         brew install git tmux
+go install github.com/swilmus/gg/cmd/gg@latest
+```
+
+Ou depuis les sources :
+
+```sh
+git clone https://github.com/swilmus/gg && cd gg
+go build -o gg ./cmd/gg
+```
+
+Linux et macOS sont pris en charge. Sous Windows, utilise WSL.
+
+## Lancement
+
+```sh
+gg doctor   # vérifie git, tmux, ton shell et l'isolation de la config git
+gg start    # lance le cours (ou simplement : gg)
+```
+
+`gg start` reprend à la dernière leçon non terminée. Options :
+`--lang en`, `--height 18` (hauteur du panneau du haut, 14 par défaut),
+`--light` (terminal à fond clair).
+
+Les touches fonctionnent depuis ton shell, sans préfixe :
+
+| Touche  | Action |
+|---------|--------|
+| F1      | indice suivant (du plus vague au plus précis) |
+| F2      | leçon suivante, une fois la leçon réussie |
+| F3      | menu des leçons (↑↓, Entrée, Échap) |
+| F4      | recommencer la leçon (bac à sable remis à zéro) |
+| Maj+↑/↓ | faire défiler le cours (la molette marche aussi) |
+| F10     | quitter |
+
+Sur macOS, les touches F peuvent demander `fn` selon les réglages du clavier.
+
+Autres commandes : `gg list` (leçons et progression), `gg reset` (efface la
+progression et les bacs à sable), `gg version`.
+
+## Le cours
+
+Chaque leçon suit le même plan : **concept → démonstration → à toi → récap**.
+
+Module 1, « Les bases » :
+
+1. Le modèle mental : les trois zones, un commit = un instantané (`git init`)
+2. Lire `git status`
+3. Ton premier commit (`git add`, `git commit`)
+4. Lire l'historique (`git log`, `--oneline`, tags)
+5. Voir les changements (`git diff`, `git diff --staged`)
+6. Plusieurs commits, de bons messages
+7. Ignorer des fichiers (`.gitignore`)
+8. Défi : un projet de A à Z, sans indice
+
+## Isolation : ce que gg touche et ne touche pas
+
+- **Ta configuration git n'est jamais lue ni modifiée.** Le shell du bas
+  reçoit `GIT_CONFIG_GLOBAL=~/.local/share/gg/git/config` et
+  `GIT_CONFIG_NOSYSTEM=1`. Cette config contient une identité bidon
+  (`Apprenant gg <apprenant@gg.invalid>`). Un `git config --global` tapé dans
+  gg écrit donc dans ce fichier, pas dans ton `~/.gitconfig`. Un test
+  automatique le vérifie.
+- **Tes réglages tmux et tes sessions ne sont pas touchés.** gg lance son
+  propre serveur (`tmux -L gg`) avec une configuration générée. Lancé depuis
+  tmux, il ne s'imbrique pas dans ta session.
+- **Rien ne s'exécute hors des bacs à sable.** Le setup et les vérifications
+  tournent dans `~/.local/share/gg/sandboxes/<leçon>`.
+  `GIT_CEILING_DIRECTORIES` empêche git de remonter vers un dépôt parent
+  (tes dotfiles, par exemple).
+
+Données (`$XDG_DATA_HOME/gg`, par défaut `~/.local/share/gg`, ou
+`$GG_DATA_DIR`) :
+
+```
+progress.json        progression (XP, date de complétion, indices utilisés)
+sandboxes/<leçon>/   un dépôt jetable par leçon
+git/config           config git des bacs à sable
+tmux.conf            config du serveur tmux dédié
+```
+
+Limites connues : tes alias git personnels ne sont pas disponibles dans gg
+(c'est voulu). Si ton `.zshrc` ou ton `.bashrc` fait un `cd` au démarrage, le
+shell du bas ne sera pas dans le bac à sable.
+
+## Ajouter une leçon
+
+Une leçon est un fichier YAML dans `lessons/<langue>/`, embarqué dans le
+binaire (`go:embed`). Son nom suit son id : `m<module>-l<numéro>-<nom>.yaml`.
+
+```yaml
+id: m1-l3-premier-commit       # m<module>-l<numéro>-<nom>, ordre par numéro
+module: 1                      # doit exister dans modules.yaml
+title: "Ton premier commit"
+xp: 15                         # 10 par défaut
+explanation: |                 # Markdown : Concept, Démonstration, À toi
+  ## Concept
+  …
+setup:                         # commandes sh, exécutées dans le bac à sable
+  - git init -q
+  - printf '# Mon projet\n' > readme.txt
+objectives:
+  - id: staged
+    text: "Ajoute `readme.txt` à la staging area"
+    check: { type: file_tracked, path: readme.txt }
+  - id: committed
+    text: "Fais un commit avec un message"
+    check: { type: commit_count, branch: main, min: 1 }
+hints:                         # du plus vague au plus précis
+  - "Tape `git status` pour voir où tu en es."
+  - "`git add readme.txt` puis `git commit -m \"...\"`"
+solution:                      # utilisée par les tests, jamais montrée
+  - git add readme.txt
+  - git commit -m "Ajoute le readme"
+recap: |
+  - Ce qu'il faut retenir…
+```
+
+Règles :
+
+- **Valide l'état, pas les commandes.** Toute solution correcte doit passer.
+  Pour une commande de lecture (`status`, `log`, `diff`), demande une trace :
+  un fichier `reponse.txt`, un tag, un fichier stagé…
+- Chaque objectif doit rester vrai une fois la leçon finie. Par exemple, on
+  vérifie qu'un fichier est suivi (`file_tracked`) plutôt que « stagé »,
+  puisqu'il ne l'est plus après le commit.
+- Une commande de setup contenant `: ` (deux-points + espace) doit être écrite
+  en bloc `- |`, sinon le YAML est invalide.
+- Pour un défi sans indice : `no_hints: true` et pas de `hints`.
+
+### Types de checks
+
+Tous acceptent `negate: true`. Un check qui ne peut pas être inspecté (pas
+de dépôt, référence inconnue) vaut faux, même inversé.
+
+| Type | Champs | Vrai quand |
+|------|--------|-----------|
+| `repo_initialized` | — | le bac à sable est la racine d'un dépôt |
+| `branch_exists` | `branch` | la branche existe |
+| `current_branch` | `branch` | HEAD pointe sur cette branche |
+| `commit_count` | `branch`?, `n` ou `min` | nombre de commits atteignables (HEAD par défaut) |
+| `head_message_matches` | `pattern`, `branch`? | le message du dernier commit correspond à la regex |
+| `file_exists` | `path` | le fichier ou dossier existe |
+| `file_content_matches` | `path`, `pattern` | le contenu correspond à la regex (`(?m)`, `(?i)`…) |
+| `staged_files` | `files`, `exact`? | ces fichiers sont stagés (et seulement eux si `exact`) |
+| `worktree_clean` | — | `git status --porcelain` est vide |
+| `file_tracked` | `path`, `ref`? | dans l'index, ou dans le commit `ref` |
+| `file_ignored` | `path` | `git check-ignore` l'ignore (le chemin peut ne pas exister) |
+| `branch_merged_into` | `branch`, `into` | `branch` est ancêtre de `into` |
+| `tag_exists` | `tag`, `message`? | le tag existe (et son commit a ce message) |
+| `graph_equals` | `graph`, `ref`?, `format`? | `git log --graph --format=%s%d` (toutes les refs par défaut) donne ce graphe |
+| `command_output` | `args`, `equals` ou `pattern` | sortie d'une commande git en lecture seule (liste blanche) |
+| `all` / `any` | `checks` | tous / au moins un des sous-checks |
+
+### Tester
+
+```sh
+go test ./...
+```
+
+`lessons/lessons_test.go` rejoue chaque leçon de chaque langue : setup →
+objectifs pas tous validés → `solution` → tous validés. Il vérifie aussi des
+solutions alternatives et des erreurs typiques. Une leçon cassée fait échouer
+la CI.
+
+### Traduire
+
+Copie le fichier de `lessons/fr/` vers `lessons/en/` avec le même nom et le
+même id, puis traduis-le. Une leçon absente d'une langue retombe sur le
+français. Les titres de modules sont dans `lessons/<langue>/modules.yaml` et
+les textes de l'interface dans `internal/ui/i18n.go`.
+
+## Architecture
+
+```
+cmd/gg            commandes : start, ui (interne), doctor, list, reset, version
+internal/engine   bacs à sable, isolation git, checks (sans UI ni tmux)
+internal/lesson   schéma et chargement des leçons
+internal/progress progression JSON
+internal/tmuxctl  serveur tmux dédié, panneaux, raccourcis
+internal/doctor   vérification de l'environnement
+internal/ui       interface Bubble Tea, Lip Gloss, Glamour
+lessons/          contenu du cours (fr, en)
+```
+
+Choix techniques :
+
+- **Polling** plutôt que fsnotify. L'état de git vit dans `.git` (index, refs)
+  et fsnotify n'est pas récursif sous Linux. Toutes les 500 ms, gg calcule
+  une empreinte du bac à sable (tailles et dates des fichiers) et ne relance
+  les checks que si elle a changé.
+- **Checks via la CLI git** plutôt qu'une réimplémentation : on obtient
+  exactement le comportement que voit le joueur. Les vérifications tournent
+  avec `GIT_OPTIONAL_LOCKS=0`, pour ne jamais disputer `index.lock` aux
+  commandes du joueur.
+- **Raccourcis tmux sans préfixe** (`bind -n`), relayés à l'interface par
+  `send-keys`. Changer de leçon relance le shell du bas (`respawn-pane`) dans
+  le nouveau bac à sable.
+
+## Licence
+
+MIT, voir [LICENSE](LICENSE).
