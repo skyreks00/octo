@@ -1,6 +1,8 @@
 package progress
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -15,8 +17,11 @@ func TestRoundTripAndResume(t *testing.T) {
 	if got := s.Resume(ids); got != "a" {
 		t.Fatalf("Resume vide = %q", got)
 	}
-	if !s.Complete("a", 10, time.Now()) || s.Complete("a", 10, time.Now()) {
-		t.Fatal("Complete doit renvoyer vrai une seule fois")
+	if r := s.Complete("a", 10, 3, time.Now()); !r.First || r.XP != 10 {
+		t.Fatalf("première réussite : %+v", r)
+	}
+	if r := s.Complete("a", 10, 3, time.Now()); r.First || r.XP != 0 {
+		t.Fatalf("XP versée deux fois : %+v", r)
 	}
 	s.UseHint("b")
 	s.Current = "b"
@@ -39,9 +44,74 @@ func TestRoundTripAndResume(t *testing.T) {
 		t.Fatalf("Resume = %q, attendu b", got)
 	}
 	for _, id := range ids {
-		s2.Complete(id, 1, time.Now())
+		s2.Complete(id, 1, 3, time.Now())
 	}
 	if got := s2.Resume(ids); got != "c" {
 		t.Fatalf("tout terminé : Resume = %q, attendu c", got)
+	}
+}
+
+func TestStarsAndXP(t *testing.T) {
+	s, _ := Load(t.TempDir())
+	now := time.Now()
+	if StarsFor(0) != 3 || StarsFor(1) != 2 || StarsFor(5) != 1 {
+		t.Fatal("barème des étoiles")
+	}
+	if r := s.Complete("a", 30, 1, now); r.XP != 10 || s.Stars("a") != 1 {
+		t.Fatalf("★☆☆ : %+v", r)
+	}
+	if r := s.Complete("a", 30, 3, now); !r.Improved || r.XP != 20 || s.TotalXP() != 30 || s.Stars("a") != 3 {
+		t.Fatalf("amélioration : %+v, total %d", r, s.TotalXP())
+	}
+	if r := s.Complete("a", 30, 2, now); r.Improved || r.XP != 0 || s.Stars("a") != 3 {
+		t.Fatalf("un moins bon score ne doit rien changer : %+v", r)
+	}
+}
+
+func TestStreak(t *testing.T) {
+	s, _ := Load(t.TempDir())
+	d1 := time.Date(2026, 12, 1, 20, 0, 0, 0, time.Local)
+	if r := s.Complete("a", 10, 3, d1); r.Streak != 1 || !r.StreakUp {
+		t.Fatalf("jour 1 : %+v", r)
+	}
+	if r := s.Complete("b", 10, 3, d1.Add(time.Hour)); r.Streak != 1 || r.StreakUp {
+		t.Fatalf("même jour : %+v", r)
+	}
+	if r := s.Complete("c", 10, 3, d1.AddDate(0, 0, 1)); r.Streak != 2 {
+		t.Fatalf("jour 2 : %+v", r)
+	}
+	if got := s.CurrentStreak(d1.AddDate(0, 0, 2)); got != 2 {
+		t.Fatalf("série encore active le lendemain : %d", got)
+	}
+	if got := s.CurrentStreak(d1.AddDate(0, 0, 3)); got != 0 {
+		t.Fatalf("série perdue après un jour sans jouer : %d", got)
+	}
+	if r := s.Complete("d", 10, 3, d1.AddDate(0, 0, 5)); r.Streak != 1 || s.BestStreak != 2 {
+		t.Fatalf("série recommencée : %+v, record %d", r, s.BestStreak)
+	}
+}
+
+func TestLevel(t *testing.T) {
+	for xp, want := range map[int][3]int{0: {1, 0, 100}, 99: {1, 99, 100}, 100: {2, 0, 200}, 350: {3, 50, 300}} {
+		l, into, need := Level(xp)
+		if [3]int{l, into, need} != want {
+			t.Errorf("Level(%d) = %d %d %d, attendu %v", xp, l, into, need, want)
+		}
+	}
+	s, _ := Load(t.TempDir())
+	if r := s.Complete("boss", 120, 3, time.Now()); !r.LevelUp {
+		t.Fatal("passage de niveau non signalé")
+	}
+}
+
+func TestMigrationV1(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, FileName), []byte(`{"version":1,"lessons":{"a":{"completed":true,"xp":10,"hints_used":1}}}`), 0o644)
+	s, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Stars("a") != 2 || s.TotalXP() != 10 {
+		t.Fatalf("migration : %+v", s.Lessons["a"])
 	}
 }

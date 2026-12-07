@@ -3,11 +3,13 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/swilmus/gg/internal/engine"
+	"github.com/swilmus/gg/internal/progress"
 )
 
 // En dessous de cette largeur, l'interface passe sur une seule colonne.
@@ -76,16 +78,17 @@ func (m *Model) header() string {
 	if mm := m.cfg.Course.Module(l.Module); mm != nil {
 		mod = fmt.Sprintf(tr(m.lang, "module"), mm.Number, mm.Title)
 	}
-	done := 0
-	for _, id := range m.ids {
-		if m.cfg.Progress.Done(id) {
-			done++
-		}
-	}
 	left := sTitle.Render(" gg ") + sDim.Render(mod+" │ ") +
 		sTitle.Render(fmt.Sprintf(tr(m.lang, "lesson"), m.idx+1, len(m.ids), l.Title))
-	right := sDim.Render(fmt.Sprintf(tr(m.lang, "progress"), m.cfg.Progress.TotalXP(), done, len(m.ids))) +
-		" " + bar(done, len(m.ids), 10) + " "
+	xp := m.cfg.Progress.TotalXP()
+	level, into, need := progress.Level(xp)
+	streak := m.cfg.Progress.CurrentStreak(time.Now())
+	flame := sDim.Render(fmt.Sprintf("🔥%d", streak))
+	if streak > 0 {
+		flame = sWarn.Render(fmt.Sprintf("🔥%d", streak))
+	}
+	right := flame + sDim.Render(" · ") + sTitle.Render(fmt.Sprintf(tr(m.lang, "level"), level)) + " " +
+		bar(into, need, 8) + sDim.Render(fmt.Sprintf(" %d XP ", xp))
 	return spread(left, right, m.width)
 }
 
@@ -185,17 +188,23 @@ func (m *Model) menuLines() []string {
 	lines := []string{sTitle.Render(" " + tr(m.lang, "menu_title"))}
 	cursorLine := 0
 	for _, mod := range m.cfg.Course.Modules {
-		lines = append(lines, sDim.Render(fmt.Sprintf(" "+tr(m.lang, "module"), mod.Number, mod.Title)))
+		done := 0
+		for _, l := range mod.Lessons {
+			if m.cfg.Progress.Done(l.ID) {
+				done++
+			}
+		}
+		lines = append(lines, sDim.Render(fmt.Sprintf(" "+tr(m.lang, "module")+"  %d/%d", mod.Number, mod.Title, done, len(mod.Lessons))))
 		for _, l := range mod.Lessons {
 			i := m.cfg.Course.Index(l.ID)
 			var mark string
 			switch {
 			case m.cfg.Progress.Done(l.ID):
-				mark = sOK.Render("✔")
+				mark = starsStyled(m.cfg.Progress.Stars(l.ID))
 			case i == m.idx:
-				mark = sTitle.Render("▸")
+				mark = sTitle.Render(" ▸ ")
 			default:
-				mark = "○"
+				mark = sDim.Render(" ○ ")
 			}
 			text := fmt.Sprintf("%d. %s", l.Number, l.Title)
 			line := "   " + mark + " " + text

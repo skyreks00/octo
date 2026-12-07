@@ -4,6 +4,7 @@ package ui
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/charmbracelet/bubbles/viewport"
@@ -268,19 +269,60 @@ func allOK(rs []engine.Result) bool {
 }
 
 // complete enregistre la réussite et affiche le récap.
+// Le score dépend des indices utilisés pendant cette tentative ; un défi
+// sans indice vaut toujours le maximum.
 func (m *Model) complete() tea.Cmd {
 	m.solved = true
 	l := m.lesson()
-	tail := tr(m.lang, "recap_next")
+	stars := progress.MaxStars
+	if !l.NoHints {
+		stars = progress.StarsFor(m.hints)
+	}
+	r := m.cfg.Progress.Complete(l.ID, l.XP, stars, time.Now())
+	_ = m.cfg.Progress.Save()
+
+	var b strings.Builder
+	fmt.Fprintf(&b, tr(m.lang, "recap_title"), starsPlain(stars))
+	if stars < progress.MaxStars {
+		b.WriteString(tr(m.lang, "recap_retry"))
+	}
+	if r.First && m.moduleDone(l.Module) {
+		fmt.Fprintf(&b, tr(m.lang, "module_done"), l.Module)
+	}
+	b.WriteString(l.Recap)
 	if m.idx == len(m.ids)-1 {
-		tail = tr(m.lang, "recap_last")
+		b.WriteString(tr(m.lang, "recap_last"))
+	} else {
+		b.WriteString(tr(m.lang, "recap_next"))
 	}
-	m.setContent(tr(m.lang, "recap_title") + l.Recap + tail)
-	if m.cfg.Progress.Complete(l.ID, l.XP, time.Now()) {
-		_ = m.cfg.Progress.Save()
-		return m.setFlash(fmt.Sprintf(tr(m.lang, "solved"), l.XP))
+	m.setContent(b.String())
+
+	parts := []string{fmt.Sprintf(tr(m.lang, "solved"), starsPlain(stars))}
+	if r.XP > 0 {
+		parts = append(parts, fmt.Sprintf(tr(m.lang, "xp_gain"), r.XP))
 	}
-	return m.setFlash(tr(m.lang, "solved_again"))
+	if r.StreakUp {
+		parts = append(parts, fmt.Sprintf(tr(m.lang, "streak_up"), r.Streak))
+	}
+	if r.LevelUp {
+		level, _, _ := progress.Level(m.cfg.Progress.TotalXP())
+		parts = append(parts, fmt.Sprintf(tr(m.lang, "level_up"), level))
+	}
+	return m.setFlash(strings.Join(parts, " · "))
+}
+
+// moduleDone indique si toutes les leçons du module sont réussies.
+func (m *Model) moduleDone(n int) bool {
+	mod := m.cfg.Course.Module(n)
+	if mod == nil {
+		return false
+	}
+	for _, l := range mod.Lessons {
+		if !m.cfg.Progress.Done(l.ID) {
+			return false
+		}
+	}
+	return true
 }
 
 func (m *Model) quit() tea.Cmd {
@@ -331,7 +373,7 @@ func (m *Model) nextHint() tea.Cmd {
 	m.hints++
 	m.cfg.Progress.UseHint(l.ID)
 	_ = m.cfg.Progress.Save()
-	return nil
+	return m.setFlash(fmt.Sprintf(tr(m.lang, "hint_cost"), m.hints, len(l.Hints), starsPlain(progress.StarsFor(m.hints))))
 }
 
 func (m *Model) next() tea.Cmd {

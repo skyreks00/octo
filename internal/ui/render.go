@@ -177,6 +177,16 @@ func spread(left, right string, width int) string {
 	return left + strings.Repeat(" ", gap) + right
 }
 
+// starsPlain écrit un score sans couleur, par ex. ★★☆.
+func starsPlain(n int) string {
+	return strings.Repeat("★", n) + strings.Repeat("☆", 3-n)
+}
+
+// starsStyled écrit un score en couleur : étoiles gagnées en jaune.
+func starsStyled(n int) string {
+	return sWarn.Render(strings.Repeat("★", n)) + sDim.Render(strings.Repeat("☆", 3-n))
+}
+
 // bar dessine une barre de progression.
 func bar(done, total, width int) string {
 	if total == 0 || width < 1 {

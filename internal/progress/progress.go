@@ -12,7 +12,10 @@ import (
 // FileName est le nom du fichier de progression dans le dossier de données.
 const FileName = "progress.json"
 
-const version = 1
+const version = 2
+
+// MaxStars est le meilleur score d'une leçon.
+const MaxStars = 3
 
 // Lesson est l'état d'une leçon. XP et CompletedAt préparent un futur
 // classement.
@@ -21,6 +24,8 @@ type Lesson struct {
 	CompletedAt *time.Time `json:"completed_at,omitempty"`
 	XP          int        `json:"xp"`
 	HintsUsed   int        `json:"hints_used"`
+	// Stars est le meilleur score obtenu (1 à 3), selon les indices utilisés.
+	Stars int `json:"stars,omitempty"`
 }
 
 // State est la progression complète.
@@ -28,6 +33,10 @@ type State struct {
 	Version int                `json:"version"`
 	Current string             `json:"current,omitempty"`
 	Lessons map[string]*Lesson `json:"lessons"`
+	// Série : jours consécutifs avec au moins une leçon réussie.
+	Streak     int    `json:"streak"`
+	BestStreak int    `json:"best_streak"`
+	LastDay    string `json:"last_day,omitempty"` // AAAA-MM-JJ, heure locale
 
 	path string
 }
@@ -48,6 +57,13 @@ func Load(dir string) (*State, error) {
 	if s.Lessons == nil {
 		s.Lessons = map[string]*Lesson{}
 	}
+	// Version 1 : pas d'étoiles, on les déduit des indices utilisés.
+	for _, l := range s.Lessons {
+		if l.Completed && l.Stars == 0 {
+			l.Stars = StarsFor(l.HintsUsed)
+		}
+	}
+	s.Version = version
 	return s, nil
 }
 
@@ -91,16 +107,108 @@ func (s *State) Done(id string) bool {
 	return ok && l.Completed
 }
 
-// Complete marque une leçon terminée. Renvoie faux si elle l'était déjà
-// (l'XP n'est attribuée qu'une fois).
-func (s *State) Complete(id string, xp int, at time.Time) bool {
-	l := s.lesson(id)
-	if l.Completed {
-		return false
+// StarsFor donne le score d'une leçon réussie avec ce nombre d'indices :
+// ★★★ sans indice, ★★☆ avec un, ★☆☆ au-delà.
+func StarsFor(hints int) int {
+	switch {
+	case hints <= 0:
+		return 3
+	case hints == 1:
+		return 2
 	}
-	at = at.UTC().Truncate(time.Second)
-	l.Completed, l.CompletedAt, l.XP = true, &at, xp
-	return true
+	return 1
+}
+
+// xpFor est l'XP d'une leçon réussie avec ce score.
+func xpFor(base, stars int) int {
+	if xp := base * stars / MaxStars; xp > 0 {
+		return xp
+	}
+	return 1
+}
+
+// Reward décrit ce que rapporte une réussite.
+type Reward struct {
+	XP       int  // XP gagnée (0 si le score n'a pas progressé)
+	Stars    int  // score de cette tentative
+	First    bool // première réussite de la leçon
+	Improved bool // meilleur score qu'avant
+	Streak   int  // série après cette réussite
+	StreakUp bool // la série a progressé aujourd'hui
+	LevelUp  bool // un niveau a été franchi
+}
+
+// Complete enregistre une réussite avec ce score. L'XP n'est versée qu'une
+// fois par étoile : rejouer une leçon ne rapporte que l'amélioration.
+func (s *State) Complete(id string, baseXP, stars int, at time.Time) Reward {
+	levelBefore, _, _ := Level(s.TotalXP())
+	l := s.lesson(id)
+	r := Reward{Stars: stars, First: !l.Completed, Improved: stars > l.Stars}
+	if r.First {
+		t := at.UTC().Truncate(time.Second)
+		l.Completed, l.CompletedAt = true, &t
+	}
+	if r.Improved {
+		if xp := xpFor(baseXP, stars); xp > l.XP {
+			r.XP = xp - l.XP
+			l.XP = xp
+		}
+		l.Stars = stars
+	}
+	r.Streak, r.StreakUp = s.touchStreak(at)
+	levelAfter, _, _ := Level(s.TotalXP())
+	r.LevelUp = levelAfter > levelBefore
+	return r
+}
+
+func day(t time.Time) string { return t.Local().Format("2006-01-02") }
+
+// touchStreak met la série à jour pour une réussite à la date at.
+func (s *State) touchStreak(at time.Time) (int, bool) {
+	today := day(at)
+	switch s.LastDay {
+	case today:
+		return s.Streak, false
+	case day(at.AddDate(0, 0, -1)):
+		s.Streak++
+	default:
+		s.Streak = 1
+	}
+	s.LastDay = today
+	if s.Streak > s.BestStreak {
+		s.BestStreak = s.Streak
+	}
+	return s.Streak, true
+}
+
+// CurrentStreak renvoie la série encore active à la date now : elle tombe à
+// zéro si aucun jour n'a été joué hier ni aujourd'hui.
+func (s *State) CurrentStreak(now time.Time) int {
+	if s.LastDay == day(now) || s.LastDay == day(now.AddDate(0, 0, -1)) {
+		return s.Streak
+	}
+	return 0
+}
+
+// Stars renvoie le meilleur score d'une leçon (0 si pas encore réussie).
+func (s *State) Stars(id string) int {
+	if l, ok := s.Lessons[id]; ok && l.Completed {
+		return l.Stars
+	}
+	return 0
+}
+
+// Level renvoie le niveau atteint avec cette XP, l'XP acquise dans ce
+// niveau et l'XP nécessaire pour le suivant. Chaque niveau demande 100 XP de
+// plus que le précédent : 100, 200, 300…
+func Level(xp int) (level, into, need int) {
+	level, need = 1, 100
+	for xp >= need {
+		xp -= need
+		level++
+		need += 100
+	}
+	return level, xp, need
 }
 
 // UseHint compte un indice utilisé.

@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"golang.org/x/term"
@@ -319,14 +320,17 @@ func cmdList(args []string) error {
 	for _, m := range e.course.Modules {
 		fmt.Printf("Module %d · %s\n", m.Number, m.Title)
 		for _, l := range m.Lessons {
-			mark := "○"
-			if e.progress.Done(l.ID) {
-				mark = "✔"
+			mark := " ○ "
+			if n := e.progress.Stars(l.ID); n > 0 {
+				mark = strings.Repeat("★", n) + strings.Repeat("☆", progress.MaxStars-n)
 			}
 			fmt.Printf("  %s %d. %s  (%s, %d XP)\n", mark, l.Number, l.Title, l.ID, l.XP)
 		}
 	}
-	fmt.Printf("\nXP : %d\n", e.progress.TotalXP())
+	xp := e.progress.TotalXP()
+	level, into, need := progress.Level(xp)
+	fmt.Printf("\nNiveau %d (%d/%d) · %d XP · série 🔥 %d jour(s), record %d\n",
+		level, into, need, xp, e.progress.CurrentStreak(time.Now()), e.progress.BestStreak)
 	return nil
 }
 
