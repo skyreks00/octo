@@ -52,7 +52,9 @@ set -g pane-active-border-style "fg=colour244"
 	fmt.Fprintf(&b, "bind-key -n S-Up send-keys -t %s Up\n", TopPane)
 	fmt.Fprintf(&b, "bind-key -n S-Down send-keys -t %s Down\n", TopPane)
 	b.WriteString("bind-key -n F10 kill-server\n")
-	fmt.Fprintf(&b, "set-hook -g client-resized 'resize-pane -t %s -y %d'\n", TopPane, height)
+	for _, hook := range []string{"client-attached", "client-resized"} {
+		fmt.Fprintf(&b, "set-hook -g %s 'resize-pane -t %s -y %d'\n", hook, TopPane, height)
+	}
 	// Quitter l'interface ou le shell ferme tout.
 	b.WriteString("set-hook -g pane-exited 'kill-server'\n")
 	return b.String()
