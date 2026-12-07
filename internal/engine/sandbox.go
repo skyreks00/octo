@@ -1,0 +1,171 @@
+package engine
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+const (
+	setupTimeout = 15 * time.Second
+	gitTimeout   = 5 * time.Second
+)
+
+// Sandbox est le dossier jetable dans lequel le joueur fait une leçon.
+type Sandbox struct {
+	ws  *Workspace
+	ID  string
+	Dir string
+}
+
+// marker signale qu'un bac à sable a été entièrement mis en place. Il vit à
+// côté du dossier, jamais dedans, pour ne pas apparaître dans git status.
+func (s *Sandbox) marker() string { return s.Dir + ".ready" }
+
+// Ready indique si le bac à sable existe et que son setup a réussi.
+func (s *Sandbox) Ready() bool {
+	if _, err := os.Stat(s.marker()); err != nil {
+		return false
+	}
+	fi, err := os.Stat(s.Dir)
+	return err == nil && fi.IsDir()
+}
+
+// Reset efface le bac à sable puis rejoue les commandes de setup, une par
+// une, avec le bac à sable comme dossier courant.
+func (s *Sandbox) Reset(setup []string) error {
+	if err := s.Remove(); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(s.Dir, 0o755); err != nil {
+		return err
+	}
+	for _, cmd := range setup {
+		if out, err := s.Run(cmd); err != nil {
+			return fmt.Errorf("setup %q : %w\n%s", cmd, err, out)
+		}
+	}
+	return os.WriteFile(s.marker(), nil, 0o644)
+}
+
+// Ensure met le bac à sable en place seulement s'il n'est pas déjà prêt.
+func (s *Sandbox) Ensure(setup []string) error {
+	if s.Ready() {
+		return nil
+	}
+	return s.Reset(setup)
+}
+
+// Remove supprime le bac à sable, après avoir vérifié qu'il se trouve bien
+// sous la racine des bacs à sable.
+func (s *Sandbox) Remove() error {
+	rel, err := filepath.Rel(s.ws.SandboxRoot(), s.Dir)
+	if err != nil || rel == "." || strings.HasPrefix(rel, "..") || strings.ContainsRune(rel, filepath.Separator) {
+		return fmt.Errorf("refus de supprimer %q : hors des bacs à sable", s.Dir)
+	}
+	if err := os.Remove(s.marker()); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return os.RemoveAll(s.Dir)
+}
+
+// Run exécute une commande shell (sh -c) dans le bac à sable et renvoie sa
+// sortie combinée. Utilisé pour le setup et les solutions des leçons.
+func (s *Sandbox) Run(command string) (string, error) {
+	if _, err := os.Stat(s.Dir); err != nil {
+		return "", fmt.Errorf("bac à sable absent : %w", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), setupTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "sh", "-c", command)
+	cmd.Dir = s.Dir
+	cmd.Env = s.ws.commandEnv()
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
+// gitResult est le résultat brut d'une commande git.
+type gitResult struct {
+	stdout string
+	stderr string
+	code   int
+}
+
+// git lance git dans le bac à sable. Un code de sortie non nul n'est pas une
+// erreur : seuls les échecs de lancement (git absent, délai) en sont.
+func (s *Sandbox) git(args ...string) (gitResult, error) {
+	if _, err := os.Stat(s.Dir); err != nil {
+		return gitResult{}, fmt.Errorf("bac à sable absent : %w", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Dir = s.Dir
+	cmd.Env = s.ws.commandEnv()
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err := cmd.Run()
+	res := gitResult{stdout: stdout.String(), stderr: stderr.String()}
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) {
+		res.code = exitErr.ExitCode()
+		if ctx.Err() != nil {
+			return res, fmt.Errorf("git %s : délai dépassé", strings.Join(args, " "))
+		}
+		return res, nil
+	}
+	return res, err
+}
+
+// Git lance une commande git et renvoie stdout ; un code non nul devient une
+// erreur contenant stderr.
+func (s *Sandbox) Git(args ...string) (string, error) {
+	res, err := s.git(args...)
+	if err != nil {
+		return "", err
+	}
+	if res.code != 0 {
+		return res.stdout, fmt.Errorf("git %s : %s", strings.Join(args, " "), strings.TrimSpace(res.stderr))
+	}
+	return res.stdout, nil
+}
+
+// IsRepo indique si le bac à sable est lui-même la racine d'un dépôt git.
+func (s *Sandbox) IsRepo() bool {
+	out, err := s.Git("rev-parse", "--show-toplevel")
+	if err != nil {
+		return false
+	}
+	top := strings.TrimSpace(out)
+	if real, err := filepath.EvalSymlinks(top); err == nil {
+		top = real
+	}
+	dir := s.Dir
+	if real, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = real
+	}
+	return top == dir
+}
+
+// Graph renvoie le graphe des commits (git log --graph --oneline --all
+// --decorate), vide s'il n'y a pas encore de dépôt ou de commit.
+func (s *Sandbox) Graph(color bool, max int) string {
+	if !s.IsRepo() {
+		return ""
+	}
+	c := "--color=never"
+	if color {
+		c = "--color=always"
+	}
+	out, err := s.Git("log", "--graph", "--oneline", "--all", "--decorate", c, fmt.Sprintf("-n%d", max))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimRight(out, "\n")
+}
