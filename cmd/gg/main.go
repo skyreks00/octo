@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -37,6 +38,7 @@ Options de start :
   --lang fr|en   langue du cours (ou variable GG_LANG)
   --height N     hauteur du panneau du haut (défaut 14)
   --light        couleurs pour terminal à fond clair
+  --isolated     ne pas lire ta config git personnelle (alias, pager…)
 
 Dans gg : F1 indice · F2 leçon suivante · F3 leçons · F4 recommencer
           Maj+↑/↓ faire défiler le cours · F10 quitter
@@ -76,11 +78,12 @@ func main() {
 
 // common regroupe les options partagées par start et ui.
 type common struct {
-	lang   string
-	light  bool
-	height int
-	tmux   string
-	lesson string
+	lang     string
+	light    bool
+	height   int
+	tmux     string
+	lesson   string
+	isolated bool
 }
 
 func parseFlags(name string, args []string, withTmux bool) (*common, error) {
@@ -90,6 +93,7 @@ func parseFlags(name string, args []string, withTmux bool) (*common, error) {
 	fs.StringVar(&c.lang, "lang", os.Getenv("GG_LANG"), "langue du cours")
 	fs.BoolVar(&c.light, "light", os.Getenv("GG_THEME") == "light", "thème clair")
 	fs.IntVar(&c.height, "height", tmuxctl.DefaultHeight, "hauteur du panneau du haut")
+	fs.BoolVar(&c.isolated, "isolated", os.Getenv("GG_ISOLATED") == "1", "ignorer la config git personnelle")
 	if withTmux {
 		fs.StringVar(&c.tmux, "tmux", "", "binaire tmux (interne)")
 		fs.StringVar(&c.lesson, "lesson", "", "leçon à ouvrir (interne)")
@@ -156,6 +160,11 @@ func cmdStart(args []string) error {
 	}
 	e, err := load(opts.lang)
 	if err != nil {
+		return err
+	}
+	// Le shell du joueur lit sa config git (alias…) en lecture seule, sauf
+	// en mode isolé. Le moteur, lui, ne la lit jamais.
+	if err := e.ws.UseUserGitConfig(!opts.isolated); err != nil {
 		return err
 	}
 	id := e.progress.Resume(e.ids())
@@ -265,8 +274,8 @@ func cmdDoctor() error {
 	return nil
 }
 
-// isolationCheck vérifie que le shell du joueur verra l'identité du bac à
-// sable et pas sa vraie configuration git.
+// isolationCheck vérifie ce que verra le shell du joueur : l'identité du
+// bac à sable, et ses alias git personnels s'ils sont inclus.
 func isolationCheck(ws *engine.Workspace) doctor.Check {
 	c := doctor.Check{Name: "isolation"}
 	sb, err := ws.Sandbox("doctor")
@@ -278,13 +287,23 @@ func isolationCheck(ws *engine.Workspace) doctor.Check {
 		return c
 	}
 	defer sb.Remove()
-	out, err := sb.Run("git config --global user.name")
-	if err != nil || strings.TrimSpace(out) != engine.SandboxUserName {
-		c.Detail = fmt.Sprintf("config git du bac à sable non appliquée (%q)", strings.TrimSpace(out))
+	shell := func(script string) string {
+		cmd := exec.Command("sh", "-c", script)
+		cmd.Dir = sb.Dir
+		cmd.Env = append(tmuxctl.Env(), ws.ShellEnv(sb)...)
+		out, _ := cmd.Output()
+		return strings.TrimSpace(string(out))
+	}
+	if name := shell("git config user.name"); name != engine.SandboxUserName {
+		c.Detail = fmt.Sprintf("identité du bac à sable non appliquée (%q)", name)
 		return c
 	}
+	aliases := 0
+	if out := shell("git config --get-regexp '^alias[.]'"); out != "" {
+		aliases = len(strings.Split(out, "\n"))
+	}
 	c.OK = true
-	c.Detail = "config git isolée (" + ws.GitConfig() + ")"
+	c.Detail = fmt.Sprintf("ta config git n'est jamais modifiée ; %d alias git disponibles dans gg", aliases)
 	return c
 }
 

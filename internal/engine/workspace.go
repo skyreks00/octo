@@ -42,15 +42,21 @@ func DefaultDataDir() (string, error) {
 	return filepath.Join(home, ".local", "share", "gg"), nil
 }
 
-// OpenWorkspace prépare l'arborescence de données sous root. La configuration
-// git du bac à sable n'est écrite que si elle n'existe pas encore, pour
-// conserver ce que le joueur y a ajouté (alias, etc.).
+// OpenWorkspace prépare l'arborescence de données sous root.
+//
+// Deux configurations git cohabitent :
+//   - git/config, utilisée par le moteur : uniquement les réglages de gg,
+//     régénérée à chaque ouverture pour que la validation soit prévisible ;
+//   - git/shell.config, utilisée par le shell du joueur : elle inclut en
+//     lecture seule sa configuration personnelle (git/user.inc), puis impose
+//     git/config par-dessus. Elle n'est écrite que si elle n'existe pas, pour
+//     garder ce que le joueur y ajoute avec git config --global.
 func OpenWorkspace(root string) (*Workspace, error) {
 	abs, err := filepath.Abs(root)
 	if err != nil {
 		return nil, err
 	}
-	for _, d := range []string{abs, filepath.Join(abs, "git"), filepath.Join(abs, "home"), filepath.Join(abs, "sandboxes")} {
+	for _, d := range []string{abs, filepath.Join(abs, "git", "hooks"), filepath.Join(abs, "home"), filepath.Join(abs, "sandboxes")} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return nil, err
 		}
@@ -66,14 +72,21 @@ func OpenWorkspace(root string) (*Workspace, error) {
 			return nil, err
 		}
 	}
-	if err := writeIfMissing(w.GitConfig(), w.gitConfigContent()); err != nil {
+	if err := os.WriteFile(w.GitConfig(), []byte(w.gitConfigContent()), 0o644); err != nil {
+		return nil, err
+	}
+	if err := writeIfMissing(w.ShellGitConfig(), w.shellConfigContent()); err != nil {
 		return nil, err
 	}
 	return w, nil
 }
 
-// GitConfig est le fichier pointé par GIT_CONFIG_GLOBAL.
+// GitConfig est la configuration git du moteur (GIT_CONFIG_GLOBAL des
+// commandes de setup et de validation).
 func (w *Workspace) GitConfig() string { return filepath.Join(w.Root, "git", "config") }
+
+// ShellGitConfig est le GIT_CONFIG_GLOBAL du shell du joueur.
+func (w *Workspace) ShellGitConfig() string { return filepath.Join(w.Root, "git", "shell.config") }
 
 // SandboxRoot contient un dossier par leçon. C'est aussi la limite
 // (GIT_CEILING_DIRECTORIES) au-delà de laquelle git ne cherche pas de dépôt.
@@ -82,11 +95,14 @@ func (w *Workspace) SandboxRoot() string { return filepath.Join(w.Root, "sandbox
 func (w *Workspace) home() string           { return filepath.Join(w.Root, "home") }
 func (w *Workspace) excludesFile() string   { return filepath.Join(w.Root, "git", "ignore") }
 func (w *Workspace) attributesFile() string { return filepath.Join(w.Root, "git", "attributes") }
+func (w *Workspace) hooksDir() string       { return filepath.Join(w.Root, "git", "hooks") }
+func (w *Workspace) userInclude() string    { return filepath.Join(w.Root, "git", "user.inc") }
 
+// gitConfigContent contient les réglages imposés pour que les leçons se
+// comportent toujours de la même façon, quelle que soit la config du joueur.
 func (w *Workspace) gitConfigContent() string {
-	return fmt.Sprintf(`# Généré par gg : configuration git des bacs à sable.
-# Ta configuration git personnelle n'est jamais lue ni modifiée.
-# Tu peux ajouter tes réglages ici (git config --global ... dans gg).
+	return fmt.Sprintf(`# Généré par gg à chaque lancement : réglages imposés pendant les leçons.
+# Ne pas modifier : utilise git config --global dans gg (écrit dans shell.config).
 [user]
 	name = %s
 	email = %s
@@ -95,13 +111,60 @@ func (w *Workspace) gitConfigContent() string {
 [core]
 	excludesFile = %s
 	attributesFile = %s
+	hooksPath = %s
 [commit]
 	gpgSign = false
 [tag]
 	gpgSign = false
-[color]
-	ui = auto
-`, SandboxUserName, SandboxUserEmail, quoteConfig(w.excludesFile()), quoteConfig(w.attributesFile()))
+`, SandboxUserName, SandboxUserEmail, quoteConfig(w.excludesFile()), quoteConfig(w.attributesFile()), quoteConfig(w.hooksDir()))
+}
+
+func (w *Workspace) shellConfigContent() string {
+	return fmt.Sprintf(`# Généré par gg : configuration git du shell des leçons (GIT_CONFIG_GLOBAL).
+# 1. ta configuration personnelle, incluse en lecture seule (user.inc) ;
+# 2. les réglages imposés par gg pour les leçons (config) ;
+# 3. tes ajouts : git config --global ... tapé dans gg écrit à la fin de ce fichier.
+[include]
+	path = %s
+[include]
+	path = %s
+`, quoteConfig(w.userInclude()), quoteConfig(w.GitConfig()))
+}
+
+// UserGitConfigFiles renvoie les fichiers de configuration git personnels,
+// dans l'ordre où git les lit (le dernier l'emporte).
+func UserGitConfigFiles() []string {
+	if g := os.Getenv("GIT_CONFIG_GLOBAL"); g != "" {
+		return []string{g}
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil
+	}
+	xdg := os.Getenv("XDG_CONFIG_HOME")
+	if xdg == "" || !filepath.IsAbs(xdg) {
+		xdg = filepath.Join(home, ".config")
+	}
+	return []string{filepath.Join(xdg, "git", "config"), filepath.Join(home, ".gitconfig")}
+}
+
+// UseUserGitConfig choisit si le shell du joueur lit sa configuration git
+// personnelle (alias, pager, éditeur, couleurs…). Elle est seulement
+// incluse : gg ne la modifie jamais, et le moteur ne la lit pas.
+func (w *Workspace) UseUserGitConfig(on bool) error {
+	var b strings.Builder
+	b.WriteString("# Généré par gg à chaque lancement : ta configuration git personnelle,\n")
+	b.WriteString("# incluse en lecture seule. gg start --isolated pour s'en passer.\n")
+	if on {
+		for _, p := range UserGitConfigFiles() {
+			// Jamais nos propres fichiers (gg lancé depuis gg) : boucle.
+			if rel, err := filepath.Rel(w.Root, p); err == nil && !strings.HasPrefix(rel, "..") {
+				continue
+			}
+			fmt.Fprintf(&b, "[include]\n\tpath = %s\n", quoteConfig(p))
+		}
+	}
+	return os.WriteFile(w.userInclude(), []byte(b.String()), 0o644)
 }
 
 // quoteConfig met une valeur entre guillemets au format gitconfig.
@@ -130,7 +193,7 @@ func writeIfMissing(path, content string) error {
 // joueur. HOME n'est pas modifié pour que le shell garde sa configuration.
 func (w *Workspace) ShellEnv(s *Sandbox) []string {
 	return []string{
-		"GIT_CONFIG_GLOBAL=" + w.GitConfig(),
+		"GIT_CONFIG_GLOBAL=" + w.ShellGitConfig(),
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GIT_CEILING_DIRECTORIES=" + w.SandboxRoot(),
 		"GG_SANDBOX=" + s.Dir,

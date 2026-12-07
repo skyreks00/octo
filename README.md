@@ -35,7 +35,7 @@ Prérequis :
 
 | Outil | Version | Pourquoi |
 |-------|---------|----------|
-| git   | ≥ 2.32  | `GIT_CONFIG_GLOBAL`, pour isoler ta configuration |
+| git   | ≥ 2.32  | `GIT_CONFIG_GLOBAL`, pour protéger ta configuration |
 | tmux  | ≥ 3.0   | le découpage de l'écran |
 | Go    | ≥ 1.24  | compilation (version exigée par les bibliothèques Charm) |
 
@@ -59,13 +59,14 @@ Linux et macOS sont pris en charge. Sous Windows, utilise WSL.
 ## Lancement
 
 ```sh
-gg doctor   # vérifie git, tmux, ton shell et l'isolation de la config git
+gg doctor   # vérifie git, tmux, ton shell et la config git du bac à sable
 gg start    # lance le cours (ou simplement : gg)
 ```
 
 `gg start` reprend à la dernière leçon non terminée. Options :
 `--lang en`, `--height 18` (hauteur du panneau du haut, 14 par défaut),
-`--light` (terminal à fond clair).
+`--light` (terminal à fond clair), `--isolated` (sans ta config git
+personnelle).
 
 Les touches fonctionnent depuis ton shell, sans préfixe :
 
@@ -100,12 +101,27 @@ Module 1, « Les bases » :
 
 ## Isolation : ce que gg touche et ne touche pas
 
-- **Ta configuration git n'est jamais lue ni modifiée.** Le shell du bas
-  reçoit `GIT_CONFIG_GLOBAL=~/.local/share/gg/git/config` et
-  `GIT_CONFIG_NOSYSTEM=1`. Cette config contient une identité bidon
-  (`Apprenant gg <apprenant@gg.invalid>`). Un `git config --global` tapé dans
-  gg écrit donc dans ce fichier, pas dans ton `~/.gitconfig`. Un test
-  automatique le vérifie.
+- **Ton shell reste le tien** : gg lance ton `$SHELL -i` sans toucher à
+  `HOME`. Tes alias (par exemple ceux du plugin `git` d'oh-my-zsh), ton
+  prompt et tes plugins sont là.
+- **Ta configuration git est lue, jamais modifiée.** Le shell du bas reçoit
+  `GIT_CONFIG_GLOBAL=~/.local/share/gg/git/shell.config`. Ce fichier inclut
+  ta config (`~/.gitconfig`, `~/.config/git/config`) en lecture seule : tes
+  alias git, ton pager et ton éditeur fonctionnent. gg impose quand même
+  par-dessus quelques réglages, pour que les leçons se déroulent toujours
+  pareil :
+  - l'identité bidon `Apprenant gg <apprenant@gg.invalid>` ;
+  - la branche `main` ;
+  - pas de signature GPG ;
+  - pas de hooks ;
+  - pas de gitignore global.
+
+  Un `git config --global` tapé dans gg écrit dans `shell.config`, jamais
+  dans ton `~/.gitconfig`. Des tests automatiques le vérifient.
+  `gg start --isolated` (ou `GG_ISOLATED=1`) n'inclut pas ta config du tout.
+- **La validation ne dépend pas de ta config.** Le moteur utilise
+  uniquement `git/config` (les réglages de gg), pour que les objectifs se
+  cochent de façon fiable quelle que soit ta configuration.
 - **Tes réglages tmux et tes sessions ne sont pas touchés.** gg lance son
   propre serveur (`tmux -L gg`) avec une configuration générée. Lancé depuis
   tmux, il ne s'imbrique pas dans ta session.
@@ -120,13 +136,17 @@ Données (`$XDG_DATA_HOME/gg`, par défaut `~/.local/share/gg`, ou
 ```
 progress.json        progression (XP, date de complétion, indices utilisés)
 sandboxes/<leçon>/   un dépôt jetable par leçon
-git/config           config git des bacs à sable
+git/config           réglages imposés par gg (utilisés par le moteur)
+git/shell.config     config git du shell (inclut la tienne, puis git/config)
+git/user.inc         inclusion de ta config, régénérée à chaque lancement
 tmux.conf            config du serveur tmux dédié
 ```
 
-Limites connues : tes alias git personnels ne sont pas disponibles dans gg
-(c'est voulu). Si ton `.zshrc` ou ton `.bashrc` fait un `cd` au démarrage, le
-shell du bas ne sera pas dans le bac à sable.
+Limites connues : si ton `.zshrc` ou ton `.bashrc` fait un `cd` au
+démarrage, le shell du bas ne sera pas dans le bac à sable. `git config
+--global --list` n'affiche que les lignes d'inclusion : c'est normal, git ne
+suit pas les inclusions quand on lui désigne un fichier précis. `git config
+--list` montre la configuration effective.
 
 ## Ajouter une leçon
 
