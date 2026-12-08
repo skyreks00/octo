@@ -120,8 +120,10 @@ func (s *Sandbox) Remove() error {
 	if err != nil || rel == "." || strings.HasPrefix(rel, "..") || strings.ContainsRune(rel, filepath.Separator) {
 		return fmt.Errorf("refus de supprimer %q : hors des bacs à sable", s.Dir)
 	}
-	if err := os.Remove(s.marker()); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+	for _, f := range []string{s.marker(), s.CommandLog()} {
+		if err := os.Remove(f); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	if err := os.RemoveAll(s.Remotes()); err != nil {
 		return err

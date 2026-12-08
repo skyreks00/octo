@@ -93,6 +93,9 @@ func OpenWorkspace(root string) (*Workspace, error) {
 	if err := writeIfMissing(w.ShellGitConfig(), w.shellConfigContent()); err != nil {
 		return nil, err
 	}
+	if err := w.writeShellHooks(); err != nil {
+		return nil, err
+	}
 	return w, nil
 }
 
@@ -213,6 +216,7 @@ func (w *Workspace) ShellEnv(s *Sandbox) []string {
 		"GIT_CEILING_DIRECTORIES=" + w.SandboxRoot(),
 		"OCTO_SANDBOX=" + s.Dir,
 	}
+	env = append(env, w.hookEnv(s)...)
 	env = append(env, s.env()...)
 	return append(env, editorFallback()...)
 }

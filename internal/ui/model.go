@@ -82,6 +82,9 @@ type Model struct {
 	pet     pet            // Octo, la mascotte
 	okCount int            // objectifs validés à la dernière évaluation
 	near    bool           // un « presque » était affiché
+	typed   []engine.Typed // commandes tapées dans ce bac à sable
+	logOff  int64          // position de lecture du journal des commandes
+	logRead bool           // journal déjà lu depuis l'ouverture de la leçon
 
 	width, height int
 	vp            viewport.Model
@@ -98,6 +101,9 @@ type (
 		repo    *engine.Repo
 		fp      string
 		same    bool // bac à sable inchangé : résultats précédents valides
+		typed   []engine.Typed
+		logOff  int64
+		initial bool // première lecture du journal : pas de commentaire
 	}
 	readyMsg struct {
 		gen int
@@ -168,6 +174,7 @@ func (m *Model) open(i int, fresh bool) tea.Cmd {
 	m.fp, m.polls = "", 0
 	m.menu = false
 	m.okCount, m.near = 0, false
+	m.typed, m.logOff, m.logRead = nil, 0, false
 	m.say("octo_start")
 	l := m.lesson()
 	m.setContent(l.Explanation + m.see)
@@ -242,14 +249,20 @@ const forceEvery = 20
 // poll inspecte le bac à sable. Tant que son empreinte ne change pas, les
 // checks ne sont pas relancés : au repos, Octo ne lance aucun processus git.
 func (m *Model) poll() tea.Cmd {
-	gen, sb, specs, last := m.gen, m.sb, m.lesson().Checks(), m.fp
+	gen, sb, specs, last, off, initial := m.gen, m.sb, m.lesson().Checks(), m.fp, m.logOff, !m.logRead
 	force := m.results == nil || m.polls%forceEvery == 0
 	return func() tea.Msg {
-		fp := sb.Fingerprint()
-		if fp == last && !force {
-			return evalMsg{gen: gen, fp: fp, same: true}
+		// Le journal d'abord : une commande notée est finie, ses effets
+		// sont déjà visibles dans l'empreinte.
+		typed, off := sb.ReadCommands(off)
+		msg := evalMsg{gen: gen, typed: typed, logOff: off, initial: initial}
+		msg.fp = sb.Fingerprint()
+		if msg.fp == last && !force {
+			msg.same = true
+			return msg
 		}
-		return evalMsg{gen: gen, results: engine.Evaluate(sb, specs), repo: sb.Repo(graphMax), fp: fp}
+		msg.results, msg.repo = engine.Evaluate(sb, specs), sb.Repo(graphMax)
+		return msg
 	}
 }
 
@@ -325,9 +338,19 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.polls++
 		m.fp = msg.fp
+		before := m.repo
 		if !msg.same {
 			m.results, m.repo = msg.results, msg.repo
-			m.react()
+		}
+		m.logOff, m.logRead = msg.logOff, true
+		m.typed = append(m.typed, msg.typed...)
+		if !msg.initial {
+			if r := commentFor(m.lang, msg.typed, before, m.repo); r.key != "" {
+				m.say(r.key, r.args...)
+			}
+		}
+		if !msg.same {
+			m.react() // un objectif validé l'emporte sur le commentaire
 		}
 		next := tea.Tick(PollInterval, func(time.Time) tea.Msg { return tickMsg{msg.gen} })
 		if !m.solved && allOK(m.results) {

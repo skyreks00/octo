@@ -1,0 +1,82 @@
+package ui
+
+import (
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/swilmus/octo/internal/engine"
+)
+
+// typeCmd simule le joueur : la commande tourne dans le bac à sable, puis le
+// crochet du shell la note dans le journal.
+func typeCmd(t *testing.T, m *Model, cmd string) string {
+	t.Helper()
+	status := 0
+	if _, err := m.sb.Run(cmd); err != nil {
+		status = 1
+	}
+	f, err := os.OpenFile(m.sb.CommandLog(), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fmt.Fprintf(f, "%d\t%s\n", status, cmd)
+	f.Close()
+	m.pet.until = m.pet.until.AddDate(-1, 0, 0) // bulle précédente expirée
+	pollNow(m)
+	return m.pet.saying()
+}
+
+func TestOctoComments(t *testing.T) {
+	m, _ := newTestModel(t, 130, 30)
+	pollNow(m)
+	steps := []struct{ cmd, want string }{
+		{"git init -q -b main", "" /* leçon 1 réussie : Octo fête le succès */},
+		{"echo a > a.txt && git add a.txt", "" /* objectif validé ou index : l'un ou l'autre */},
+		{"git commit -qm un", "Premier commit"},
+		{"echo b > b.txt && git add b.txt && git commit -qm deux", "main."},
+		{"git branch idee", "Branche idee créée"},
+		{"git switch -qc autre", "Nouvelle branche autre"},
+		{"git switch -q --detach HEAD~1", "HEAD détachée"},
+		{"git switch -q main", "Te voilà sur main"},
+		{"git reset -q --hard HEAD~1", "recule"},
+		{"gti status", "Faute de frappe"},
+		{"git chekcout main", "git"},
+		{"ls", ""},
+	}
+	for _, s := range steps {
+		got := typeCmd(t, m, s.cmd)
+		if s.want != "" && !strings.Contains(got, s.want) {
+			t.Errorf("%q : Octo dit %q, attendu %q", s.cmd, got, s.want)
+		}
+		if s.cmd == "ls" && got != "" {
+			t.Errorf("ls commenté : %q", got)
+		}
+	}
+	if len(m.typed) != len(steps) {
+		t.Fatalf("%d commandes retenues, attendu %d", len(m.typed), len(steps))
+	}
+}
+
+func TestCommentForMerges(t *testing.T) {
+	c := func(h string, parents ...string) engine.Commit { return engine.Commit{Hash: h, Parents: parents} }
+	before := &engine.Repo{Head: "main", HeadHash: "B", Commits: []engine.Commit{c("B", "A"), c("F", "A"), c("G", "A"), c("A")}}
+	cmd := []engine.Typed{{Command: "git merge f g"}}
+	octo := &engine.Repo{Head: "main", HeadHash: "M", Commits: append([]engine.Commit{c("M", "B", "F", "G")}, before.Commits...)}
+	if r := commentFor("fr", cmd, before, octo); r.key != "cmt_octopus" || r.args[0] != 3 {
+		t.Fatalf("fusion octopus : %+v", r)
+	}
+	ff := &engine.Repo{Head: "main", HeadHash: "F", Commits: before.Commits}
+	before.Commits[1].Parents = []string{"B"}
+	if r := commentFor("fr", cmd, before, ff); r.key != "cmt_fast_forward" {
+		t.Fatalf("avance rapide : %+v", r)
+	}
+	conflict := &engine.Repo{Head: "main", HeadHash: "B", Commits: before.Commits, Op: "merge", Conflicts: 2}
+	if r := commentFor("fr", cmd, before, conflict); r.key != "cmt_conflict" {
+		t.Fatalf("conflit : %+v", r)
+	}
+	if r := commentFor("fr", []engine.Typed{{Command: "git init"}}, nil, &engine.Repo{}); r.key != "cmt_init" {
+		t.Fatalf("init : %+v", r)
+	}
+}
