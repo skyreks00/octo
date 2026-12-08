@@ -31,7 +31,8 @@ import (
 	"github.com/skyreks00/octo/lessons"
 )
 
-const version = "0.1.0"
+// version est remplacée à la compilation des versions publiées (-X main.version=…).
+var version = "0.1.0"
 
 const usage = `Octo : apprendre git dans le terminal
 

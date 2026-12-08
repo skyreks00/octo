@@ -1,0 +1,35 @@
+name: Release
+
+# Pousser un tag v* (git tag v0.1.0 && git push origin v0.1.0) publie les
+# binaires d'Octo : install.sh les télécharge, sans Go ni clé à fournir.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: tests
+        run: go vet ./... && go test ./...
+      - name: binaires
+        run: |
+          mkdir dist
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+            os=${target%/*} arch=${target#*/}
+            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath \
+              -ldflags "-s -w -X main.version=${GITHUB_REF_NAME#v}" \
+              -o "dist/octo-$os-$arch" ./cmd/octo
+          done
+          (cd dist && sha256sum octo-* > sha256sums.txt)
+      - name: publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "Octo $GITHUB_REF_NAME" --generate-notes

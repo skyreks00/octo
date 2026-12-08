@@ -37,30 +37,38 @@ marchent sans compte ni réseau ; le compte (facultatif) sert au classement et
 
 ## Installation
 
-Prérequis :
+Une commande, sans Go, sans `sudo` et sans aucune clé à fournir :
 
-| Outil | Version | Pourquoi |
-|-------|---------|----------|
-| git   | ≥ 2.32  | `GIT_CONFIG_GLOBAL`, pour protéger ta configuration |
-| tmux  | ≥ 3.0   | le découpage de l'écran |
-| Go    | ≥ 1.24  | compilation (version exigée par les bibliothèques Charm) |
+```sh
+curl -fsSL https://raw.githubusercontent.com/skyreks00/octo/main/install.sh | sh
+```
+
+Le script télécharge le binaire de la dernière version (Linux ou macOS, Intel ou
+ARM) dans `~/.local/bin`. Il faut aussi git (≥ 2.32) et tmux (≥ 3.0) :
 
 ```sh
 # Debian/Ubuntu : sudo apt install git tmux
 # Arch :          sudo pacman -S git tmux
 # Fedora :        sudo dnf install git tmux
 # macOS :         brew install git tmux
-go install github.com/skyreks00/octo/cmd/octo@latest
 ```
 
-Ou depuis les sources :
+Le classement, les groupes et la progression sur plusieurs ordinateurs
+marchent tout de suite : `octo login` connecte ton propre compte GitHub. Les
+valeurs du serveur intégrées à Octo sont publiques, il n'y a aucun secret à
+partager. Sous Windows, utilise WSL.
+
+Avec Go (≥ 1.24), ou depuis les sources :
 
 ```sh
-git clone https://github.com/skyreks00/octo && cd octo
-go build -o octo ./cmd/octo
+go install github.com/skyreks00/octo/cmd/octo@latest
+# ou
+git clone https://github.com/skyreks00/octo && cd octo && go build -o octo ./cmd/octo
 ```
 
-Linux et macOS sont pris en charge. Sous Windows, utilise WSL.
+Publier une version : `git tag v0.1.1 && git push origin v0.1.1`. Les
+binaires sont construits et publiés par GitHub Actions
+(`.github/workflows/release.yml`).
 
 ## Lancement
 
