@@ -24,7 +24,7 @@ func newSandbox(t *testing.T, setup ...string) *Sandbox {
 func intp(n int) *int       { return &n }
 func strp(s string) *string { return &s }
 
-// Un dépôt avec deux commits sur main et une branche feature fusionnée.
+// Un dépôt avec deux commits sur main et une branche feature restée au premier.
 var baseRepo = []string{
 	"git init -q",
 	"echo a > a.txt",

@@ -1,5 +1,6 @@
 // Serveur de développement : le vrai Worker sur Node, une base en mémoire et
-// un faux GitHub (tout jeton « dev-<pseudo> » est accepté).
+// un faux GitHub (tout jeton « dev-<pseudo> » est accepté ; DEV_LOGIN choisit
+// le pseudo de la connexion, alice par défaut).
 //   node dev.js [port]
 //   OCTO_BOARD_URL=http://127.0.0.1:8787 OCTO_GITHUB_WEB=http://127.0.0.1:8787 OCTO_GITHUB_CLIENT_ID=dev octo login
 import { createServer } from "node:http";

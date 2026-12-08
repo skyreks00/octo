@@ -31,7 +31,7 @@ func newFakeServer(t *testing.T) *fakeServer {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		if r.Header.Get("Authorization") != "Bearer tok" && r.Method != http.MethodGet {
+		if r.Header.Get("Authorization") != "Bearer tok" && r.Method != http.MethodGet && !strings.HasPrefix(r.URL.Path, "/login/") {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -43,6 +43,12 @@ func newFakeServer(t *testing.T) *fakeServer {
 			send(map[string]int{"updated": 1})
 		case r.URL.Path == "/v1/progress":
 			send(map[string]any{"progress": f.progress})
+		case r.URL.Path == "/login/device/code":
+			send(map[string]any{"device_code": "d", "user_code": "ABCD-1234", "verification_uri": "https://github.com/login/device", "interval": 1})
+		case r.URL.Path == "/login/oauth/access_token":
+			send(map[string]string{"access_token": "tok"})
+		case r.URL.Path == "/v1/me":
+			send(map[string]string{"login": "alice"})
 		case r.URL.Path == "/v1/board":
 			send(map[string]any{"n": 1, "puzzle": "p", "total": 1, "entries": []map[string]any{{"login": "bob", "secs": 75, "stars": 3}}})
 		case r.URL.Path == "/v1/groups" && r.Method == http.MethodPost:
@@ -79,6 +85,8 @@ func newFakeServer(t *testing.T) *fakeServer {
 	}))
 	t.Cleanup(srv.Close)
 	t.Setenv("OCTO_BOARD_URL", srv.URL)
+	t.Setenv("OCTO_GITHUB_WEB", srv.URL)
+	t.Setenv("OCTO_NO_BROWSER", "1")
 	t.Setenv("OCTO_GITHUB_CLIENT_ID", "test")
 	return f
 }
@@ -341,5 +349,32 @@ func TestOnlineCommands(t *testing.T) {
 	}
 	if out := capture(t, cmdLogout); !strings.Contains(out, "Déconnecté") {
 		t.Fatalf("octo logout :\n%s", out)
+	}
+}
+
+// octo login de bout en bout : code GitHub, jeton, vérification par le
+// serveur, connexion enregistrée, progression d'invité rattachée et envoyée.
+func TestLoginCommand(t *testing.T) {
+	f := newFakeServer(t)
+	board.SetPollUnitForTest(t, time.Millisecond)
+	dir := t.TempDir()
+	e := loadAt(t, dir)
+	e.progress.Complete("m1-l1-modele-mental", 10, 3, time.Now())
+	e.progress.Save()
+
+	out := capture(t, cmdLogin)
+	for _, want := range []string{"ABCD-1234", "https://github.com/login/device", "Connecté : @alice"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("octo login sans %q :\n%s", want, out)
+		}
+	}
+	if auth, _ := board.LoadAuth(dir); auth == nil || auth.User != "alice" || auth.Token != "tok" {
+		t.Fatalf("connexion non enregistrée : %+v", auth)
+	}
+	if !strings.Contains(string(f.progress), "m1-l1-modele-mental") {
+		t.Fatal("progression d'invité non envoyée au compte")
+	}
+	if e := loadAt(t, dir); !e.progress.Done("m1-l1-modele-mental") || e.auth == nil {
+		t.Fatal("progression du compte absente au lancement suivant")
 	}
 }

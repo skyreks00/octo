@@ -37,8 +37,8 @@ var (
 type Config struct {
 	ClientID string // OAuth App GitHub, device flow activé
 	API      string // URL du serveur du classement
-	Web      string // https://github.com
-	Agent    string // User-Agent
+	Web      string // adresse de GitHub (remplacée dans les tests)
+	Agent    string // en-tête User-Agent des requêtes
 	HTTP     *http.Client
 }
 

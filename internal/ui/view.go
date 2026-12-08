@@ -39,7 +39,7 @@ func (m *Model) showMascot() bool {
 func (m *Model) withPet(lines []string, width, h int) []string {
 	lines = fit(lines, width, h)
 	start := h - MascotHeight
-	need := 0 // largeur du texte à côté d'Octo (indice)
+	need := 0 // largeur du texte à côté d'Octo
 	for _, l := range lines[start:] {
 		need = max(need, ansi.StringWidth(strings.TrimRight(l, " ")))
 	}
