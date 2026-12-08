@@ -27,7 +27,7 @@ func TestSnapshotRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := dst.Repo(10)
-	if r.Head != "feature" || len(r.Commits) != 2 || r.Modified != 1 || r.Untracked != 2 {
+	if changes, _ := dst.Changes(); r.Head != "feature" || len(r.Commits) != 2 || r.Modified != 1 || len(changes) != 3 {
 		t.Fatalf("dépôt restauré : %+v", r)
 	}
 	if got, _ := dst.Git("rev-parse", "main^{tree}", "v1^{tree}"); got != mustGit(t, src, "rev-parse", "main^{tree}", "v1^{tree}") {

@@ -287,8 +287,8 @@ func TestDailyMode(t *testing.T) {
 	if !strings.Contains(m.content, "Vu dans le cours : module ") {
 		t.Fatalf("la leçon du cours doit être indiquée :\n%s", m.content)
 	}
-	if m.key(tea.KeyMsg{Type: tea.KeyF2}); !strings.Contains(m.flash, "octo start") {
-		t.Fatalf("F2 en mode défi : %q", m.flash)
+	if m.key(tea.KeyMsg{Type: tea.KeyF2}); !strings.Contains(m.flash.text, "octo start") {
+		t.Fatalf("F2 en mode défi : %q", m.flash.text)
 	}
 
 	// Un indice coûte une étoile, même après F4.
@@ -318,8 +318,8 @@ func TestDailyMode(t *testing.T) {
 			m.Update(p)
 		}
 	}
-	if published == nil || published.Secs != d.Secs || len(published.Proofs) == 0 || !d.Published || !strings.Contains(m.flash, "1er sur 1") {
-		t.Fatalf("publication : %+v, %+v, flash %q", published, d, m.flash)
+	if published == nil || published.Secs != d.Secs || len(published.Proofs) == 0 || !d.Published || !strings.Contains(m.flash.text, "1er sur 1") {
+		t.Fatalf("publication : %+v, %+v, flash %q", published, d, m.flash.text)
 	}
 
 	// Rejouer ne change rien au score.

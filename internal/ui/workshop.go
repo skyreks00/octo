@@ -56,8 +56,7 @@ type Workshop struct {
 	code     string // code donné à la publication
 	busy     bool
 
-	flash string
-	fID   int
+	flash flash
 
 	width, height int
 }
@@ -94,12 +93,7 @@ func NewWorkshop(cfg WorkshopConfig) *Workshop {
 // Init : rien à lancer, l'atelier attend les touches.
 func (w *Workshop) Init() tea.Cmd { return nil }
 
-func (w *Workshop) setFlash(s string) tea.Cmd {
-	w.fID++
-	w.flash = s
-	id := w.fID
-	return tea.Tick(5*time.Second, func(time.Time) tea.Msg { return flashOffMsg{id} })
-}
+func (w *Workshop) setFlash(s string) tea.Cmd { return w.flash.set(s, 5*time.Second) }
 
 // Update traite les messages.
 func (w *Workshop) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -110,9 +104,7 @@ func (w *Workshop) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			w.inputs[i].Width = max(10, w.width*3/5-4)
 		}
 	case flashOffMsg:
-		if msg.id == w.fID {
-			w.flash = ""
-		}
+		w.flash.expire(msg)
 	case wsDoneMsg:
 		w.busy = false
 		if msg.err != nil {
@@ -359,12 +351,8 @@ func (w *Workshop) View() string {
 }
 
 func (w *Workshop) footer() string {
-	if w.flash != "" {
-		style := sWarn
-		if strings.HasPrefix(w.flash, "✔") {
-			style = sOKBold
-		}
-		return " " + style.Render(w.flash)
+	if w.flash.text != "" {
+		return " " + w.flash.view()
 	}
 	if w.busy {
 		return " " + sDim.Render(tr(w.lang, "preparing"))

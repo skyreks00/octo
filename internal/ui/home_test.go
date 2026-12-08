@@ -121,8 +121,8 @@ func TestHomeMenu(t *testing.T) {
 	// Classement non configuré : un message, pas d'écran vide.
 	h.cursor = pos(h, itemBoard)
 	key(h, "enter")
-	if h.screen != screenMenu || !strings.Contains(h.flash, "pas configuré") {
-		t.Fatalf("classement non configuré : écran %d, %q", h.screen, h.flash)
+	if h.screen != screenMenu || !strings.Contains(h.flash.text, "pas configuré") {
+		t.Fatalf("classement non configuré : écran %d, %q", h.screen, h.flash.text)
 	}
 	// d lance le défi du jour.
 	key(h, "d")
@@ -156,8 +156,8 @@ func TestHomeLoginGroupsBoard(t *testing.T) {
 		key(h, string(r))
 	}
 	key(h, "enter")
-	if len(h.groups) != 1 || !strings.Contains(h.flash, "42-paris-abcd") {
-		t.Fatalf("groupe : %+v, %q", h.groups, h.flash)
+	if len(h.groups) != 1 || !strings.Contains(h.flash.text, "42-paris-abcd") {
+		t.Fatalf("groupe : %+v, %q", h.groups, h.flash.text)
 	}
 	// Classement général puis du groupe (Tab).
 	key(h, "esc")

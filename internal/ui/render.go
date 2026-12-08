@@ -5,13 +5,17 @@ import (
 	"io"
 	"regexp"
 	"strings"
+	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/glamour"
 	gansi "github.com/charmbracelet/glamour/ansi"
 	"github.com/charmbracelet/glamour/styles"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/muesli/termenv"
+
+	"github.com/swilmus/octo/internal/progress"
 )
 
 // Palette d'Octo : des couleurs exactes (hex), pour que le thème du
@@ -232,6 +236,20 @@ func spread(left, right string, width int) string {
 	return left + strings.Repeat(" ", gap) + right
 }
 
+// levelView : niveau, barre de progression vers le suivant, XP totale.
+func levelView(lang string, xp, width int) string {
+	level, into, need := progress.Level(xp)
+	return sTitle.Render(fmt.Sprintf(tr(lang, "level"), level)) + " " + bar(into, need, width) + sDim.Render(fmt.Sprintf(" %d XP", xp))
+}
+
+// flame : la série de jours, éteinte à zéro.
+func flame(n int) string {
+	if n > 0 {
+		return sWarn.Render(fmt.Sprintf("🔥%d", n))
+	}
+	return sDim.Render(fmt.Sprintf("🔥%d", n))
+}
+
 // starsPlain écrit un score sans couleur, par ex. ★★☆.
 func starsPlain(n int) string {
 	return strings.Repeat("★", n) + strings.Repeat("☆", 3-n)
@@ -249,4 +267,35 @@ func bar(done, total, width int) string {
 	}
 	n := done * width / total
 	return sOK.Render(strings.Repeat("▰", n)) + sDim.Render(strings.Repeat("▱", width-n))
+}
+
+// flash est le message temporaire du bas de l'écran.
+type flash struct {
+	text string
+	id   int
+}
+
+type flashOffMsg struct{ id int }
+
+// set affiche s pendant d.
+func (f *flash) set(s string, d time.Duration) tea.Cmd {
+	f.id++
+	f.text = s
+	id := f.id
+	return tea.Tick(d, func(time.Time) tea.Msg { return flashOffMsg{id} })
+}
+
+// expire efface le message si msg le concerne encore.
+func (f *flash) expire(msg flashOffMsg) {
+	if msg.id == f.id {
+		f.text = ""
+	}
+}
+
+// view : vert pour une réussite (✔), orange sinon.
+func (f *flash) view() string {
+	if strings.HasPrefix(f.text, "✔") {
+		return sOKBold.Render(f.text)
+	}
+	return sWarn.Render(f.text)
 }

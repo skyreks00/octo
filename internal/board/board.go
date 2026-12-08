@@ -9,6 +9,7 @@ package board
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -44,19 +45,12 @@ type Config struct {
 // DefaultConfig lit la configuration par défaut et ses variables d'environnement.
 func DefaultConfig(agent string) Config {
 	return Config{
-		ClientID: or(os.Getenv("OCTO_GITHUB_CLIENT_ID"), ClientID),
-		API:      strings.TrimRight(or(os.Getenv("OCTO_BOARD_URL"), URL), "/"),
-		Web:      or(os.Getenv("OCTO_GITHUB_WEB"), "https://github.com"),
+		ClientID: cmp.Or(os.Getenv("OCTO_GITHUB_CLIENT_ID"), ClientID),
+		API:      strings.TrimRight(cmp.Or(os.Getenv("OCTO_BOARD_URL"), URL), "/"),
+		Web:      cmp.Or(os.Getenv("OCTO_GITHUB_WEB"), "https://github.com"),
 		Agent:    agent,
 		HTTP:     &http.Client{Timeout: 15 * time.Second},
 	}
-}
-
-func or(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
 }
 
 // Erreurs remarquables.
@@ -65,6 +59,11 @@ var (
 	ErrUnauthorized  = errors.New("connexion GitHub expirée ou révoquée : relance octo login")
 	ErrAlreadyPlayed = errors.New("tu as déjà joué ce défi : un seul essai classé par jour")
 )
+
+// Timeout borne un appel au serveur ou à GitHub.
+func Timeout() (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.Background(), 20*time.Second)
+}
 
 // Check vérifie que le classement est configuré.
 func (c Config) Check() error {

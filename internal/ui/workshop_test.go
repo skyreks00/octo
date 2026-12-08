@@ -49,8 +49,8 @@ func TestWorkshopCreateThenPlay(t *testing.T) {
 		t.Fatalf("étape 1 attendue :\n%s", v)
 	}
 	press(t, w, tea.KeyMsg{Type: tea.KeyF2})
-	if w.step != stepStart || !strings.Contains(w.flash, "dépôt") {
-		t.Fatalf("F2 sans dépôt devrait être refusé : étape %d, %q", w.step, w.flash)
+	if w.step != stepStart || !strings.Contains(w.flash.text, "dépôt") {
+		t.Fatalf("F2 sans dépôt devrait être refusé : étape %d, %q", w.step, w.flash.text)
 	}
 	for _, c := range []string{"git init -q -b main", "echo a > a.txt && git add . && git commit -qm un", "git switch -qc idee", "echo b > b.txt && git add . && git commit -qm deux", "git switch -q main"} {
 		if out, err := sb.Run(c); err != nil {
@@ -59,14 +59,14 @@ func TestWorkshopCreateThenPlay(t *testing.T) {
 	}
 	press(t, w, tea.KeyMsg{Type: tea.KeyF2})
 	if w.step != stepSolve {
-		t.Fatalf("étape 2 attendue, flash %q", w.flash)
+		t.Fatalf("étape 2 attendue, flash %q", w.flash.text)
 	}
 	if _, err := sb.Run("git merge -q idee && git branch -q -d idee"); err != nil {
 		t.Fatal(err)
 	}
 	press(t, w, tea.KeyMsg{Type: tea.KeyF2})
 	if w.step != stepText || len(w.objs) == 0 {
-		t.Fatalf("étape 3 attendue, flash %q", w.flash)
+		t.Fatalf("étape 3 attendue, flash %q", w.flash.text)
 	}
 	typeText(w, "Range idee")
 	press(t, w, tea.KeyMsg{Type: tea.KeyEnter})
@@ -74,7 +74,7 @@ func TestWorkshopCreateThenPlay(t *testing.T) {
 	press(t, w, tea.KeyMsg{Type: tea.KeyEnter})
 	press(t, w, tea.KeyMsg{Type: tea.KeyEnter})
 	if w.step != stepDone || !strings.HasSuffix(w.saved, "range-idee.json") {
-		t.Fatalf("défi non enregistré : étape %d, %q, %q", w.step, w.saved, w.flash)
+		t.Fatalf("défi non enregistré : étape %d, %q, %q", w.step, w.saved, w.flash.text)
 	}
 	if v := ansi.Strip(w.View()); !strings.Contains(v, "octo login") {
 		t.Fatalf("sans connexion, l'atelier doit expliquer comment publier :\n%s", v)

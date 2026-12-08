@@ -248,27 +248,22 @@ type state struct {
 
 func readState(s *engine.Sandbox) (state, error) {
 	st := state{branches: map[string]string{}, tags: map[string]string{}}
-	out, err := s.Git("for-each-ref", "--format=%(refname) %(objectname)", "refs/heads", "refs/tags")
+	refs, err := s.Refs()
 	if err != nil {
 		return st, err
 	}
-	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
-		ref, hash, ok := strings.Cut(line, " ")
-		if !ok {
-			continue
-		}
-		if b, ok := strings.CutPrefix(ref, "refs/heads/"); ok {
-			st.branches[b] = hash
-		} else if t, ok := strings.CutPrefix(ref, "refs/tags/"); ok {
-			st.tags[t] = hash
+	for _, r := range refs {
+		switch r.Kind {
+		case "branch":
+			st.branches[r.Name] = r.Hash
+		case "tag":
+			st.tags[r.Name] = r.Hash
 		}
 	}
-	if out, err := s.Git("symbolic-ref", "-q", "--short", "HEAD"); err == nil {
-		st.head = strings.TrimSpace(out)
-	}
-	out, err = s.Git("status", "--porcelain")
-	st.clean = err == nil && strings.TrimSpace(out) == ""
-	return st, nil
+	st.head, _ = s.Head()
+	changes, err := s.Changes()
+	st.clean = err == nil && len(changes) == 0
+	return st, err
 }
 
 func one(s *engine.Sandbox, args ...string) string {
@@ -424,19 +419,15 @@ func Derive(lang string, check, final *engine.Sandbox) ([]Objective, error) {
 // deriveFiles : copie de travail pas propre à l'arrivée, on vérifie le
 // contenu des fichiers modifiés (et l'absence des supprimés).
 func deriveFiles(t map[string]string, final *engine.Sandbox, add func(string, engine.CheckSpec)) error {
-	out, err := final.Git("status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames")
+	changes, err := final.Changes()
 	if err != nil {
 		return err
 	}
-	n := 0
-	for _, entry := range strings.Split(out, "\x00") {
-		if len(entry) < 4 {
-			continue
-		}
-		p := entry[3:]
-		if n++; n > 6 {
-			return errors.New("trop de fichiers modifiés à l'arrivée (6 au plus) : commite ou range")
-		}
+	if len(changes) > 6 {
+		return errors.New("trop de fichiers modifiés à l'arrivée (6 au plus) : commite ou range")
+	}
+	for _, c := range changes {
+		p := c.Path
 		data, err := os.ReadFile(filepath.Join(final.Dir, filepath.FromSlash(p)))
 		if os.IsNotExist(err) {
 			add(fmt.Sprintf(t["gone"], p), engine.CheckSpec{Type: "file_exists", Path: p, Negate: true})

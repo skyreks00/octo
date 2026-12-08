@@ -49,13 +49,13 @@ func (s *Sandbox) Snapshot() (*Snapshot, error) {
 		return nil, errors.New("pas de dépôt git dans l'atelier")
 	}
 	snap := &Snapshot{Files: map[string]string{}}
-	if out, err := s.Git("symbolic-ref", "-q", "HEAD"); err == nil {
-		snap.Head = strings.TrimSpace(out)
-	} else if out, err := s.Git("rev-parse", "-q", "--verify", "HEAD"); err == nil {
-		snap.Head = strings.TrimSpace(out)
-	}
-	if _, err := s.Git("rev-parse", "-q", "--verify", "HEAD"); err != nil {
+	branch, hash := s.Head()
+	if hash == "" {
 		return nil, errors.New("il faut au moins un commit")
+	}
+	snap.Head = hash
+	if branch != "" {
+		snap.Head = "refs/heads/" + branch
 	}
 	tmp, err := os.CreateTemp("", "octo-bundle-*")
 	if err != nil {
@@ -72,22 +72,17 @@ func (s *Sandbox) Snapshot() (*Snapshot, error) {
 	if len(snap.Bundle) > MaxBundle {
 		return nil, fmt.Errorf("dépôt trop gros (%d Kio, %d au plus)", len(snap.Bundle)>>10, MaxBundle>>10)
 	}
-	out, err := s.Git("status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames")
+	changes, err := s.Changes()
 	if err != nil {
 		return nil, err
 	}
-	for _, entry := range splitZ(out) {
-		if len(entry) < 4 {
+	for _, c := range changes {
+		p := c.Path
+		info, err := os.Lstat(filepath.Join(s.Dir, p))
+		if errors.Is(err, os.ErrNotExist) {
+			snap.Deleted = append(snap.Deleted, p)
 			continue
 		}
-		x, y, p := entry[0], entry[1], entry[3:]
-		if x == 'D' || y == 'D' {
-			if _, err := os.Lstat(filepath.Join(s.Dir, p)); errors.Is(err, os.ErrNotExist) {
-				snap.Deleted = append(snap.Deleted, p)
-				continue
-			}
-		}
-		info, err := os.Lstat(filepath.Join(s.Dir, p))
 		if err != nil || !info.Mode().IsRegular() {
 			continue // liens symboliques et autres : ignorés
 		}

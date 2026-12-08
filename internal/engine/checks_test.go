@@ -287,7 +287,7 @@ func TestRepo(t *testing.T) {
 		"echo c > c.txt",
 		"git add c.txt",
 		"git commit -q -m 'Ajoute c'",
-		"git tag v1",
+		"git tag -a v1 -m v1",
 		"git switch -q main",
 		"git merge -q --no-edit feature",
 		"echo x > a.txt",
@@ -296,28 +296,25 @@ func TestRepo(t *testing.T) {
 		"git add s.txt",
 	)...)
 	r := sb.Repo(10)
-	if r == nil || r.Head != "main" || len(r.Commits) != 4 || r.More {
+	if r == nil || r.Head != "main" || len(r.Commits) != 4 {
 		t.Fatalf("dépôt mal lu : %+v", r)
 	}
-	if top := r.Commits[0]; len(top.Parents) != 2 || top.Hash != r.HeadHash || top.Refs[0] != (Ref{"main", "branch"}) {
+	if top := r.Commits[0]; len(top.Parents) != 2 || top.Hash != r.HeadHash {
 		t.Fatalf("commit de fusion : %+v", top)
 	}
-	if r.Staged != 1 || r.Modified != 1 || r.Untracked != 1 || r.Op != "" {
+	if r.Staged != 1 || r.Modified != 1 || r.Op != "" {
 		t.Fatalf("copie de travail : %+v", r)
 	}
-	if r := sb.Repo(2); len(r.Commits) != 2 || !r.More {
-		t.Fatalf("limite : %d commits, More=%v", len(r.Commits), r.More)
+	if r := sb.Repo(2); len(r.Commits) != 2 {
+		t.Fatalf("limite : %d commits", len(r.Commits))
 	}
-	var tags []string
-	for _, c := range r.Commits {
-		for _, ref := range c.Refs {
-			if ref.Kind == "tag" {
-				tags = append(tags, ref.Name)
-			}
-		}
+	kinds := map[string]string{}
+	for _, ref := range r.Refs {
+		kinds[ref.Kind+":"+ref.Name] = ref.Hash
 	}
-	if strings.Join(tags, ",") != "v1" {
-		t.Fatalf("tags : %v", tags)
+	feature := strings.TrimSpace(mustGit(t, sb, "rev-parse", "feature"))
+	if kinds["branch:main"] != r.HeadHash || kinds["branch:feature"] != feature || kinds["tag:v1"] != feature {
+		t.Fatalf("références (tag annoté → son commit) : %v", kinds)
 	}
 	if newSandbox(t).Repo(5) != nil {
 		t.Fatal("dépôt inventé dans un dossier vide")

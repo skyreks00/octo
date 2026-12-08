@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -370,13 +371,6 @@ func requireRepo(s *Sandbox) error {
 	return nil
 }
 
-func or(v, def string) string {
-	if v == "" {
-		return def
-	}
-	return v
-}
-
 func evalRepoInitialized(s *Sandbox, _ *CheckSpec) (bool, error) {
 	return s.IsRepo(), nil
 }
@@ -427,7 +421,7 @@ func evalCommitCount(s *Sandbox, c *CheckSpec) (bool, error) {
 	if err := requireRepo(s); err != nil {
 		return false, err
 	}
-	ref := or(c.Branch, "HEAD")
+	ref := cmp.Or(c.Branch, "HEAD")
 	res, err := s.git("rev-list", "--count", ref, "--")
 	if err != nil {
 		return false, err
@@ -446,7 +440,7 @@ func evalHeadMessage(s *Sandbox, c *CheckSpec) (bool, error) {
 	if err := requireRepo(s); err != nil {
 		return false, err
 	}
-	out, err := s.Git("log", "-1", "--format=%B", or(c.Branch, "HEAD"), "--")
+	out, err := s.Git("log", "-1", "--format=%B", cmp.Or(c.Branch, "HEAD"), "--")
 	if err != nil {
 		return false, err
 	}
@@ -623,7 +617,7 @@ func evalGraph(s *Sandbox, c *CheckSpec) (bool, error) {
 	if err := requireRepo(s); err != nil {
 		return false, err
 	}
-	args := []string{"log", "--graph", "--color=never", "--format=" + or(c.Format, "%s%d")}
+	args := []string{"log", "--graph", "--color=never", "--format=" + cmp.Or(c.Format, "%s%d")}
 	if c.Ref == "" {
 		args = append(args, "--all")
 	} else {
@@ -678,7 +672,7 @@ func evalAny(s *Sandbox, c *CheckSpec) (bool, error) {
 
 // --- dépôts distants ------------------------------------------------------
 
-func remoteOf(c *CheckSpec) string { return or(c.Remote, "origin") }
+func remoteOf(c *CheckSpec) string { return cmp.Or(c.Remote, "origin") }
 
 func evalRemoteExists(s *Sandbox, c *CheckSpec) (bool, error) {
 	if err := requireRepo(s); err != nil {

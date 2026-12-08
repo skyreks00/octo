@@ -3,6 +3,7 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"errors"
 	"flag"
 	"fmt"
@@ -138,7 +139,7 @@ func parseFlags(name string, args []string, withTmux bool) (*common, error) {
 	}
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.Usage = func() { fmt.Fprint(os.Stderr, usage) }
-	fs.StringVar(&c.lang, "lang", or(os.Getenv("OCTO_LANG"), st.Lang), "langue du cours")
+	fs.StringVar(&c.lang, "lang", cmp.Or(os.Getenv("OCTO_LANG"), st.Lang), "langue du cours")
 	fs.IntVar(&c.height, "height", st.Height, "hauteur du panneau du haut")
 	fs.BoolVar(&c.isolated, "isolated", isolated, "ignorer la config git personnelle")
 	if withTmux {
@@ -168,7 +169,9 @@ type env struct {
 	auth     *board.Auth // nil sans connexion
 }
 
+// load charge les données ; lang vide : OCTO_LANG, sinon la langue par défaut.
 func load(lang string) (*env, error) {
+	lang = cmp.Or(lang, os.Getenv("OCTO_LANG"))
 	dir, err := engine.DefaultDataDir()
 	if err != nil {
 		return nil, err
@@ -489,7 +492,7 @@ func cmdDoctor() error {
 	show(doctor.Shell(), false)
 
 	data := doctor.Check{Name: "données"}
-	e, err := load(os.Getenv("OCTO_LANG"))
+	e, err := load("")
 	if err != nil {
 		data.Detail = err.Error()
 		show(data, true)
@@ -605,11 +608,4 @@ func cmdReset(args []string) error {
 	}
 	fmt.Println("Progression et bacs à sable effacés.")
 	return nil
-}
-
-func or(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
 }

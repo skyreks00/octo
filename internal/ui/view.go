@@ -10,7 +10,6 @@ import (
 
 	"github.com/swilmus/octo/internal/daily"
 	"github.com/swilmus/octo/internal/engine"
-	"github.com/swilmus/octo/internal/progress"
 	"github.com/swilmus/octo/internal/settings"
 )
 
@@ -144,15 +143,7 @@ func (m *Model) header() string {
 	}
 	left := sTitle.Render(" Octo ") + sDim.Render(mod+" │ ") +
 		sTitle.Render(fmt.Sprintf(tr(m.lang, "lesson"), m.idx+1, len(m.ids), l.Title))
-	xp := m.cfg.Progress.TotalXP()
-	level, into, need := progress.Level(xp)
-	streak := m.cfg.Progress.CurrentStreak(time.Now())
-	flame := sDim.Render(fmt.Sprintf("🔥%d", streak))
-	if streak > 0 {
-		flame = sWarn.Render(fmt.Sprintf("🔥%d", streak))
-	}
-	right := flame + sDim.Render(" · ") + sTitle.Render(fmt.Sprintf(tr(m.lang, "level"), level)) + " " +
-		bar(into, need, 8) + sDim.Render(fmt.Sprintf(" %d XP ", xp))
+	right := flame(m.cfg.Progress.CurrentStreak(time.Now())) + sDim.Render(" · ") + levelView(m.lang, m.cfg.Progress.TotalXP(), 8) + " "
 	return spread(left, right, m.width)
 }
 
@@ -164,25 +155,17 @@ func (m *Model) dailyHeader() string {
 	if d.Solved() {
 		clock = sOKBold.Render(daily.Duration(d.Secs)) + " " + starsStyled(d.Stars)
 	}
-	streak := m.cfg.Progress.DailyStreak(c.Number)
-	flame := sDim.Render(fmt.Sprintf("🔥%d", streak))
-	if streak > 0 {
-		flame = sWarn.Render(fmt.Sprintf("🔥%d", streak))
-	}
+	streak := flame(m.cfg.Progress.DailyStreak(c.Number))
 	ranked := sDim.Render(tr(m.lang, "unranked"))
 	if d.Ranked() {
 		ranked = sOK.Render(tr(m.lang, "ranked"))
 	}
-	return spread(left, clock+sDim.Render(" · ")+ranked+sDim.Render(" · ")+flame+" ", m.width)
+	return spread(left, clock+sDim.Render(" · ")+ranked+sDim.Render(" · ")+streak+" ", m.width)
 }
 
 func (m *Model) footer() string {
-	if m.flash != "" {
-		style := sWarn
-		if strings.HasPrefix(m.flash, "✔") {
-			style = sOKBold
-		}
-		return " " + style.Render(m.flash)
+	if m.flash.text != "" {
+		return " " + m.flash.view()
 	}
 	k := func(key, label string) string { return sKey.Render(key) + " " + sDim.Render(tr(m.lang, label)) }
 	parts := []string{k("F1", "key_hint"), k("F2", "key_next"), k("F3", "key_menu"), k("F4", "key_reset"),

@@ -22,10 +22,6 @@ import (
 
 func boardConfig() board.Config { return board.DefaultConfig("octo/" + version) }
 
-func timeout() (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.Background(), 20*time.Second)
-}
-
 // ordinal écrit une place : 1er, 2e, 3e…
 func ordinal(n int) string {
 	if n == 1 {
@@ -63,7 +59,7 @@ func rankedSeed(e *env, n int) (seed uint32, started time.Time, note string) {
 	if err != nil {
 		return 0, started, "" // pas de classement : rien à signaler
 	}
-	ctx, cancel := timeout()
+	ctx, cancel := board.Timeout()
 	defer cancel()
 	a, err := cfg.Start(ctx, auth.Token, n)
 	if err != nil {
@@ -82,7 +78,7 @@ func publisher(e *env, c *daily.Challenge) func(*progress.Daily) (string, error)
 		return nil
 	}
 	return func(d *progress.Daily) (string, error) {
-		ctx, cancel := timeout()
+		ctx, cancel := board.Timeout()
 		defer cancel()
 		r, err := cfg.Finish(ctx, auth.Token, c.Number, d.Hints, d.Proofs)
 		if err != nil {
@@ -101,7 +97,7 @@ func publishPending(e *env, auth *board.Auth, cfg board.Config) {
 		if !d.Ranked() || !d.Solved() || d.Published || len(d.Proofs) == 0 {
 			continue
 		}
-		ctx, cancel := timeout()
+		ctx, cancel := board.Timeout()
 		_, err := cfg.Finish(ctx, auth.Token, n, d.Hints, d.Proofs)
 		cancel()
 		if err != nil && !strings.Contains(err.Error(), "déjà enregistré") {
@@ -119,7 +115,7 @@ func cmdLogin() error {
 	if err := cfg.Check(); err != nil {
 		return err
 	}
-	e, err := load(os.Getenv("OCTO_LANG"))
+	e, err := load("")
 	if err != nil {
 		return err
 	}
@@ -225,7 +221,7 @@ func syncProgress(e *env) error {
 }
 
 func cmdLogout() error {
-	e, err := load(os.Getenv("OCTO_LANG"))
+	e, err := load("")
 	if err != nil {
 		return err
 	}
@@ -249,7 +245,7 @@ func cmdBoard(args []string) error {
 	if err := cfg.Check(); err != nil {
 		return err
 	}
-	e, err := load(os.Getenv("OCTO_LANG"))
+	e, err := load("")
 	if err != nil {
 		return err
 	}
@@ -261,7 +257,7 @@ func cmdBoard(args []string) error {
 	if *n <= 0 {
 		*n = daily.Number(time.Now())
 	}
-	ctx, cancel := timeout()
+	ctx, cancel := board.Timeout()
 	defer cancel()
 	b, err := cfg.Board(ctx, token, *n, *group)
 	if err != nil {
@@ -327,7 +323,7 @@ const groupUsage = `Usage :
 `
 
 func cmdGroup(args []string) error {
-	e, err := load(os.Getenv("OCTO_LANG"))
+	e, err := load("")
 	if err != nil {
 		return err
 	}
@@ -335,7 +331,7 @@ func cmdGroup(args []string) error {
 	if err != nil {
 		return err
 	}
-	ctx, cancel := timeout()
+	ctx, cancel := board.Timeout()
 	defer cancel()
 	sub := "list"
 	if len(args) > 0 {

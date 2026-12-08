@@ -96,8 +96,7 @@ type Home struct {
 	screen        homeScreen
 	cursor        int
 	width, height int
-	flash         string
-	flashID       int
+	flash         flash
 
 	// Classement : onglet 0 = général, puis un onglet par groupe.
 	boardN   int
@@ -162,7 +161,7 @@ type (
 func NewHome(cfg HomeConfig) *Home {
 	in := textinput.New()
 	in.CharLimit = 40
-	h := &Home{cfg: cfg, lang: cfg.Course.Lang, boardN: cfg.Daily.Number, input: in, flash: cfg.Notice}
+	h := &Home{cfg: cfg, lang: cfg.Course.Lang, boardN: cfg.Daily.Number, input: in, flash: flash{text: cfg.Notice}}
 	h.dressPet()
 	if cfg.OpenSettings && cfg.Settings != nil {
 		h.screen = screenSettings
@@ -194,17 +193,13 @@ func (h *Home) token() string {
 	return h.cfg.Auth.Token
 }
 
-func ctx20() (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.Background(), 20*time.Second)
-}
-
 func (h *Home) loadGroups() tea.Cmd {
 	if !h.online() || h.cfg.Auth == nil {
 		return nil
 	}
 	cfg, token := h.cfg.Board, h.token()
 	return func() tea.Msg {
-		ctx, cancel := ctx20()
+		ctx, cancel := board.Timeout()
 		defer cancel()
 		gs, err := cfg.Groups(ctx, token)
 		return groupsMsg{gs, err}
@@ -220,19 +215,14 @@ func (h *Home) loadBoard() tea.Cmd {
 		code = h.groups[h.boardTab-1].Code
 	}
 	return func() tea.Msg {
-		ctx, cancel := ctx20()
+		ctx, cancel := board.Timeout()
 		defer cancel()
 		b, err := cfg.Board(ctx, token, n, code)
 		return boardMsg{gen, b, err}
 	}
 }
 
-func (h *Home) setFlash(s string) tea.Cmd {
-	h.flashID++
-	h.flash = s
-	id := h.flashID
-	return tea.Tick(5*time.Second, func(time.Time) tea.Msg { return flashOffMsg{id} })
-}
+func (h *Home) setFlash(s string) tea.Cmd { return h.flash.set(s, 5*time.Second) }
 
 // Update traite les messages.
 func (h *Home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -241,9 +231,7 @@ func (h *Home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		h.width, h.height = msg.Width, msg.Height
 		h.input.Width = min(40, max(10, msg.Width-30))
 	case flashOffMsg:
-		if msg.id == h.flashID {
-			h.flash = ""
-		}
+		h.flash.expire(msg)
 	case blinkMsg, petFrameMsg:
 		cmd, _ := h.pet.update(msg)
 		return h, cmd
@@ -366,7 +354,7 @@ func (h *Home) menuKey(k tea.KeyMsg) tea.Cmd {
 func (h *Home) choose(it menuItem) tea.Cmd {
 	needOnline := func() bool {
 		if !h.online() {
-			h.flash = tr(h.lang, "home_offline")
+			h.flash.text = tr(h.lang, "home_offline")
 			return false
 		}
 		return true
@@ -440,7 +428,7 @@ func (h *Home) waitLogin(dc *board.DeviceCode) tea.Cmd {
 		if err != nil {
 			return loginDoneMsg{err: err}
 		}
-		ctx2, cancel := ctx20()
+		ctx2, cancel := board.Timeout()
 		defer cancel()
 		user, err := cfg.Me(ctx2, token)
 		if err != nil {
@@ -495,7 +483,7 @@ func (h *Home) loadCommunity() tea.Cmd {
 		sort = "popular"
 	}
 	return func() tea.Msg {
-		ctx, cancel := ctx20()
+		ctx, cancel := board.Timeout()
 		defer cancel()
 		list, err := cfg.Challenges(ctx, sort, lang)
 		return communityMsg{list, err}
@@ -630,7 +618,7 @@ func (h *Home) groupAction(mode, value string) tea.Cmd {
 		return nil
 	}
 	return func() tea.Msg {
-		ctx, cancel := ctx20()
+		ctx, cancel := board.Timeout()
 		defer cancel()
 		switch mode {
 		case "create":
@@ -682,11 +670,8 @@ func (h *Home) View() string {
 	switch {
 	case h.inputMode != "":
 		footer = h.input.View()
-	case h.flash != "":
-		footer = sWarn.Render(h.flash)
-		if strings.HasPrefix(h.flash, "✔") {
-			footer = sOKBold.Render(h.flash)
-		}
+	case h.flash.text != "":
+		footer = h.flash.view()
 	}
 	lines = fit(lines, w, max(1, h.height-2))
 	lines = append(lines, "", footer)
@@ -719,18 +704,8 @@ func (h *Home) keys() string {
 }
 
 func (h *Home) headerView(w int) string {
-	p := h.cfg.Progress
-	xp := p.TotalXP()
-	level, into, need := progress.Level(xp)
 	left := sTitle.Render(" Octo ") + sDim.Render(tr(h.lang, "home_tagline"))
-	right := sTitle.Render(fmt.Sprintf(tr(h.lang, "level"), level)) + " " + bar(into, need, 8) + sDim.Render(fmt.Sprintf(" %d XP", xp))
-	if s := p.CurrentStreak(time.Now()); s > 0 {
-		right = sWarn.Render(fmt.Sprintf("🔥%d", s)) + sDim.Render(" · ") + right
-	}
-	if h.cfg.Auth != nil {
-		right = sOK.Render("@"+h.cfg.Auth.User) + sDim.Render(" · ") + right
-	}
-	return spread(left, right+" ", w)
+	return spread(left, h.statsView()+" ", w)
 }
 
 func (h *Home) menuView(w int) []string {
@@ -759,7 +734,7 @@ func (h *Home) menuView(w int) []string {
 		dailyDesc += sWarn.Render(tr(h.lang, "home_daily_todo"))
 	}
 	if s := p.DailyStreak(c.Number); s > 0 {
-		dailyDesc += sWarn.Render(fmt.Sprintf("  🔥%d", s))
+		dailyDesc += "  " + flame(s)
 	}
 	if h.cfg.Auth != nil && !d.Solved() {
 		dailyDesc += sDim.Render(" · " + tr(h.lang, "ranked"))
@@ -1044,11 +1019,9 @@ func (h *Home) headerBlock(w int) []string {
 // statsView : pseudo, série, niveau et XP.
 func (h *Home) statsView() string {
 	p := h.cfg.Progress
-	xp := p.TotalXP()
-	level, into, need := progress.Level(xp)
-	s := sTitle.Render(fmt.Sprintf(tr(h.lang, "level"), level)) + " " + bar(into, need, 10) + sDim.Render(fmt.Sprintf(" %d XP", xp))
+	s := levelView(h.lang, p.TotalXP(), 8)
 	if st := p.CurrentStreak(time.Now()); st > 0 {
-		s += sDim.Render(" · ") + sWarn.Render(fmt.Sprintf("🔥%d", st))
+		s += sDim.Render(" · ") + flame(st)
 	}
 	if h.cfg.Auth != nil {
 		s += sDim.Render(" · ") + sOK.Render("@"+h.cfg.Auth.User)

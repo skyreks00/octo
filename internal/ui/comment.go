@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"strings"
 
 	"github.com/swilmus/octo/internal/engine"
@@ -71,26 +72,11 @@ func gitCommand(words []string) (bool, string) {
 	return true, ""
 }
 
-func branches(r *engine.Repo) map[string]string {
+// refs indexe les références par « sorte:nom » (branch:main, tag:v1…).
+func refs(r *engine.Repo) map[string]string {
 	out := map[string]string{}
-	for _, c := range r.Commits {
-		for _, ref := range c.Refs {
-			if ref.Kind != "tag" {
-				out[ref.Kind+":"+ref.Name] = c.Hash
-			}
-		}
-	}
-	return out
-}
-
-func tags(r *engine.Repo) map[string]bool {
-	out := map[string]bool{}
-	for _, c := range r.Commits {
-		for _, ref := range c.Refs {
-			if ref.Kind == "tag" {
-				out[ref.Name] = true
-			}
-		}
+	for _, ref := range r.Refs {
+		out[ref.Kind+":"+ref.Name] = ref.Hash
 	}
 	return out
 }
@@ -165,7 +151,7 @@ func repoChange(lang, sub string, before, after *engine.Repo) remark {
 		return t("cmt_conflict_solved")
 	}
 
-	bb, ab := branches(before), branches(after)
+	bb, ab := refs(before), refs(after)
 	var created, deleted, movedRemote []string
 	for name, h := range ab {
 		old, ok := bb[name]
@@ -232,7 +218,7 @@ func repoChange(lang, sub string, before, after *engine.Repo) remark {
 	}
 	switch {
 	case len(created) > 0:
-		return t("cmt_branch_created", created[0], or(after.Head, "HEAD"))
+		return t("cmt_branch_created", created[0], cmp.Or(after.Head, "HEAD"))
 	case len(deleted) > 0:
 		return t("cmt_branch_deleted", deleted[0])
 	case len(movedRemote) > 0 && sub == "push":
@@ -240,9 +226,9 @@ func repoChange(lang, sub string, before, after *engine.Repo) remark {
 	case len(movedRemote) > 0:
 		return t("cmt_fetched", movedRemote[0])
 	}
-	for name := range tags(after) {
-		if !tags(before)[name] {
-			return t("cmt_tag", name)
+	for name := range ab {
+		if tag, ok := strings.CutPrefix(name, "tag:"); ok && bb[name] == "" {
+			return t("cmt_tag", tag)
 		}
 	}
 	switch {
@@ -258,11 +244,4 @@ func repoChange(lang, sub string, before, after *engine.Repo) remark {
 		return t("cmt_restored")
 	}
 	return remark{}
-}
-
-func or(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
 }

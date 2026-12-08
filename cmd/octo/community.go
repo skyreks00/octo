@@ -10,6 +10,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/swilmus/octo/internal/board"
 	"github.com/swilmus/octo/internal/community"
 	"github.com/swilmus/octo/internal/tmuxctl"
 	"github.com/swilmus/octo/internal/ui"
@@ -62,7 +63,7 @@ func fetchChallenge(e *env, ref string) (*community.Challenge, string, error) {
 		return nil, "", fmt.Errorf("code de défi invalide : %q", ref)
 	}
 	cfg := boardConfig()
-	ctx, cancel := timeout()
+	ctx, cancel := board.Timeout()
 	defer cancel()
 	raw, err := cfg.Challenge(ctx, ref)
 	if err != nil {
@@ -85,7 +86,7 @@ func solvedChallenge(e *env, c *community.Challenge) func() (string, error) {
 		return nil
 	}
 	return func() (string, error) {
-		ctx, cancel := timeout()
+		ctx, cancel := board.Timeout()
 		defer cancel()
 		return "", boardConfig().SolvedChallenge(ctx, e.auth.Token, c.Code)
 	}
@@ -100,7 +101,7 @@ func publish(e *env, c *community.Challenge) (string, error) {
 	if e.auth == nil {
 		return "", errors.New("pas connecté : octo login")
 	}
-	ctx, cancel := timeout()
+	ctx, cancel := board.Timeout()
 	defer cancel()
 	info, err := cfg.PublishChallenge(ctx, e.auth.Token, c)
 	if err != nil {
@@ -166,7 +167,7 @@ func cmdDefis(args []string) error {
 		if len(args) != 1 {
 			return errors.New("usage : octo defis publier <fichier.json>")
 		}
-		e, err := load(os.Getenv("OCTO_LANG"))
+		e, err := load("")
 		if err != nil {
 			return err
 		}
@@ -186,7 +187,7 @@ func cmdDefis(args []string) error {
 		if len(args) != 1 {
 			return errors.New("usage : octo defis supprimer <code>")
 		}
-		e, err := load(os.Getenv("OCTO_LANG"))
+		e, err := load("")
 		if err != nil {
 			return err
 		}
@@ -194,7 +195,7 @@ func cmdDefis(args []string) error {
 		if err != nil {
 			return err
 		}
-		ctx, cancel := timeout()
+		ctx, cancel := board.Timeout()
 		defer cancel()
 		if err := cfg.DeleteChallenge(ctx, auth.Token, args[0]); err != nil {
 			return err
@@ -214,7 +215,7 @@ func listChallenges(args []string) error {
 	if len(args) > 0 && (args[0] == "populaires" || args[0] == "popular") {
 		sort = "popular"
 	}
-	ctx, cancel := timeout()
+	ctx, cancel := board.Timeout()
 	defer cancel()
 	list, err := cfg.Challenges(ctx, sort, "")
 	if err != nil {

@@ -89,8 +89,7 @@ type Model struct {
 	menu       bool
 	menuCursor int
 
-	flash   string
-	flashID int
+	flash   flash
 	see     string         // défi du jour : la leçon qui l'enseigne
 	full    *lesson.Course // le cours entier (pour les succès), même en défi du jour
 	pet     pet            // Octo, la mascotte
@@ -125,7 +124,6 @@ type (
 		gen int
 		err error
 	}
-	flashOffMsg  struct{ id int }
 	publishedMsg struct {
 		text string
 		err  error
@@ -307,12 +305,7 @@ func (m *Model) poll() tea.Cmd {
 	}
 }
 
-func (m *Model) setFlash(s string) tea.Cmd {
-	m.flashID++
-	m.flash = s
-	id := m.flashID
-	return tea.Tick(4*time.Second, func(time.Time) tea.Msg { return flashOffMsg{id} })
-}
+func (m *Model) setFlash(s string) tea.Cmd { return m.flash.set(s, 4*time.Second) }
 
 func (m *Model) setContent(md string) {
 	m.content = md
@@ -432,9 +425,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.setFlash(msg.text)
 
 	case flashOffMsg:
-		if msg.id == m.flashID {
-			m.flash = ""
-		}
+		m.flash.expire(msg)
 		return m, nil
 
 	case blinkMsg, petFrameMsg:
@@ -480,11 +471,7 @@ func (m *Model) complete() tea.Cmd {
 	if m.cfg.Community != nil {
 		return m.completeCommunity()
 	}
-	l := m.lesson()
-	stars := progress.MaxStars
-	if !l.NoHints {
-		stars = progress.StarsFor(m.hints)
-	}
+	l, stars := m.lesson(), m.stars()
 	r := m.cfg.Progress.Complete(l.ID, l.XP, stars, time.Now())
 	_ = m.cfg.Progress.Save()
 
@@ -502,8 +489,29 @@ func (m *Model) complete() tea.Cmd {
 		tail = tr(m.lang, "recap_last")
 	}
 	m.showRecap(b.String(), tail, l.Solution)
+	return m.celebrate(fmt.Sprintf(tr(m.lang, "solved"), starsPlain(stars)), r)
+}
 
-	parts := []string{fmt.Sprintf(tr(m.lang, "solved"), starsPlain(stars))}
+// send envoie un résultat au serveur, en arrière-plan.
+func send(f func() (string, error)) tea.Cmd {
+	return func() tea.Msg {
+		text, err := f()
+		return publishedMsg{text, err}
+	}
+}
+
+// stars : le score de la leçon en cours, selon les indices utilisés.
+func (m *Model) stars() int {
+	if m.lesson().NoHints {
+		return progress.MaxStars
+	}
+	return progress.StarsFor(m.hints)
+}
+
+// celebrate affiche le bilan d'une réussite (titre, XP, série, niveau,
+// succès) et fait fêter Octo.
+func (m *Model) celebrate(title string, r progress.Reward) tea.Cmd {
+	parts := []string{title}
 	if r.XP > 0 {
 		parts = append(parts, fmt.Sprintf(tr(m.lang, "xp_gain"), r.XP))
 	}
@@ -521,8 +529,7 @@ func (m *Model) complete() tea.Cmd {
 // completeCommunity : défi de la communauté réussi. Il rapporte de l'XP
 // comme une leçon, et compte une réussite pour son auteur.
 func (m *Model) completeCommunity() tea.Cmd {
-	c, l := m.cfg.Community.Challenge, m.lesson()
-	stars := progress.StarsFor(m.hints)
+	c, l, stars := m.cfg.Community.Challenge, m.lesson(), m.stars()
 	r := m.cfg.Progress.Complete(l.ID, l.XP, stars, time.Now())
 	_ = m.cfg.Progress.Save()
 	head := fmt.Sprintf(tr(m.lang, "community_title"), starsPlain(stars))
@@ -531,22 +538,11 @@ func (m *Model) completeCommunity() tea.Cmd {
 		tail = fmt.Sprintf(tr(m.lang, "community_thanks"), c.Author) + tail
 	}
 	m.showRecap(head, tail, l.Solution)
-	parts := []string{fmt.Sprintf(tr(m.lang, "solved"), starsPlain(stars))}
-	if r.XP > 0 {
-		parts = append(parts, fmt.Sprintf(tr(m.lang, "xp_gain"), r.XP))
-	}
-	if r.StreakUp {
-		parts = append(parts, fmt.Sprintf(tr(m.lang, "streak_up"), r.Streak))
-	}
-	parts, party := m.rewards(r, parts)
-	cmds := []tea.Cmd{m.setFlash(strings.Join(parts, " · ")), party}
+	cmd := m.celebrate(fmt.Sprintf(tr(m.lang, "solved"), starsPlain(stars)), r)
 	if solved := m.cfg.Community.Solved; solved != nil {
-		cmds = append(cmds, func() tea.Msg {
-			text, err := solved()
-			return publishedMsg{text, err}
-		})
+		cmd = tea.Batch(cmd, send(solved))
 	}
-	return tea.Batch(cmds...)
+	return cmd
 }
 
 // showRecap affiche le récapitulatif de fin de leçon avec la comparaison
@@ -613,16 +609,7 @@ func (m *Model) completeDaily() tea.Cmd {
 	if !first {
 		return m.setFlash(tr(m.lang, "daily_kept"))
 	}
-	parts := []string{fmt.Sprintf(tr(m.lang, "daily_solved"), daily.Duration(d.Secs), starsPlain(d.Stars)), fmt.Sprintf(tr(m.lang, "xp_gain"), r.XP)}
-	if r.StreakUp {
-		parts = append(parts, fmt.Sprintf(tr(m.lang, "streak_up"), r.Streak))
-	}
-	if r.LevelUp {
-		level, _, _ := progress.Level(m.cfg.Progress.TotalXP())
-		parts = append(parts, fmt.Sprintf(tr(m.lang, "level_up"), level))
-	}
-	parts, party := m.rewards(r, parts)
-	cmd := tea.Batch(m.setFlash(strings.Join(parts, " · ")), party)
+	cmd := m.celebrate(fmt.Sprintf(tr(m.lang, "daily_solved"), daily.Duration(d.Secs), starsPlain(d.Stars)), r)
 	if !d.Ranked() {
 		return cmd
 	}
@@ -636,10 +623,7 @@ func (m *Model) completeDaily() tea.Cmd {
 	_ = m.cfg.Progress.Save()
 	if publish := m.cfg.Daily.Publish; publish != nil && !d.Published {
 		snapshot := *d
-		cmd = tea.Batch(cmd, func() tea.Msg {
-			text, err := publish(&snapshot)
-			return publishedMsg{text, err}
-		})
+		cmd = tea.Batch(cmd, send(func() (string, error) { return publish(&snapshot) }))
 	}
 	return cmd
 }
