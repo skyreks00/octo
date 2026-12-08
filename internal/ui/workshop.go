@@ -15,9 +15,8 @@ import (
 	"github.com/swilmus/octo/internal/tmuxctl"
 )
 
-// L'atelier : on crée un défi en jouant. 1. on prépare le dépôt de départ
-// dans le shell ; 2. on le résout ; 3. on donne un titre et un énoncé.
-// Octo enregistre les deux états et en déduit les objectifs.
+// L'atelier : 1. on prépare le dépôt de départ dans le shell ; 2. on le
+// résout ; 3. on donne un titre et un énoncé (voir internal/community).
 
 type WorkshopConfig struct {
 	Lang    string

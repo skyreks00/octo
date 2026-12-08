@@ -10,9 +10,9 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// Octo, la mascotte : une petite pieuvre (git sait même faire des
-// fusions « octopus »). Pixel art en aplats, sans contour, 12 × 10 pixels
-// dessinés avec des demi-blocs (▀ ▄ █) : 12 colonnes × 5 lignes.
+// Octo, la mascotte : une petite pieuvre en pixel art, en aplats sans
+// contour. 12 × 10 pixels dessinés avec des demi-blocs (▀ ▄ █) : 12 colonnes
+// × 5 lignes.
 //
 // Elle est symétrique : on dessine la moitié gauche, la droite est son
 // miroir. Palette : k corps, w blanc des yeux, d sombre, p joues.

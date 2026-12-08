@@ -296,8 +296,8 @@ var texts = map[string]map[string]string{
 	},
 }
 
-// Derive déduit les objectifs d'un défi : start est l'état de départ
-// (restauré dans le bac à sable check), final le dépôt résolu par l'auteur.
+// Derive déduit les objectifs d'un défi : check contient l'état de départ
+// restauré, final le dépôt résolu par l'auteur.
 // Seul ce qui a changé devient un objectif ; un objectif déjà vrai au
 // départ est fondu dans un autre, pour qu'aucune case ne soit cochée avant
 // d'avoir joué.
