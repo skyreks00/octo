@@ -460,9 +460,7 @@ func (m *Model) complete() tea.Cmd {
 	if m.cfg.Community != nil {
 		return m.completeCommunity()
 	}
-	l, stars := m.lesson(), m.stars()
-	r := m.cfg.Progress.Complete(l.ID, l.XP, stars, time.Now())
-	_ = m.cfg.Progress.Save()
+	l, stars, r := m.record()
 
 	var b strings.Builder
 	fmt.Fprintf(&b, tr(m.lang, "recap_title"), starsPlain(stars))
@@ -487,6 +485,14 @@ func send(f func() (string, error)) tea.Cmd {
 		text, err := f()
 		return publishedMsg{text, err}
 	}
+}
+
+// record enregistre la réussite de la leçon en cours avec son score.
+func (m *Model) record() (*lesson.Lesson, int, progress.Reward) {
+	l, stars := m.lesson(), m.stars()
+	r := m.cfg.Progress.Complete(l.ID, l.XP, stars, time.Now())
+	_ = m.cfg.Progress.Save()
+	return l, stars, r
 }
 
 // stars : le score de la leçon en cours, selon les indices utilisés.
@@ -518,9 +524,8 @@ func (m *Model) celebrate(title string, r progress.Reward) tea.Cmd {
 // completeCommunity : défi de la communauté réussi. Il rapporte de l'XP
 // comme une leçon, et compte une réussite pour son auteur.
 func (m *Model) completeCommunity() tea.Cmd {
-	c, l, stars := m.cfg.Community.Challenge, m.lesson(), m.stars()
-	r := m.cfg.Progress.Complete(l.ID, l.XP, stars, time.Now())
-	_ = m.cfg.Progress.Save()
+	c := m.cfg.Community.Challenge
+	l, stars, r := m.record()
 	head := fmt.Sprintf(tr(m.lang, "community_title"), starsPlain(stars))
 	tail := tr(m.lang, "community_tail")
 	if c.Author != "" {
@@ -730,15 +735,11 @@ func (m *Model) closeMenu() {
 }
 
 func (m *Model) menuKey(k tea.KeyMsg) tea.Cmd {
+	if d := vertical(k); d != 0 {
+		m.menuCursor = move(m.menuCursor, d, len(m.ids))
+		return nil
+	}
 	switch k.String() {
-	case "up", "k":
-		if m.menuCursor > 0 {
-			m.menuCursor--
-		}
-	case "down", "j":
-		if m.menuCursor < len(m.ids)-1 {
-			m.menuCursor++
-		}
 	case "home":
 		m.menuCursor = 0
 	case "end":

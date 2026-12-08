@@ -592,9 +592,20 @@ func cmdReset(args []string) error {
 	if err != nil {
 		return err
 	}
-	for _, p := range []string{ws.SandboxRoot(), filepath.Join(dir, progress.FileName)} {
+	for _, p := range []string{ws.SandboxRoot(), filepath.Join(dir, progress.FileName), filepath.Join(dir, "accounts")} {
 		if err := os.RemoveAll(p); err != nil {
 			return err
+		}
+	}
+	// Connecté : la copie du serveur est vidée aussi, sinon elle reviendrait
+	// au prochain lancement.
+	if e, err := load(""); err == nil {
+		if auth, cfg, err := login(e); err == nil {
+			ctx, cancel := board.Timeout()
+			defer cancel()
+			if err := cfg.PutProgress(ctx, auth.Token, e.progress); err != nil {
+				fmt.Fprintf(os.Stderr, "Progression du compte non effacée sur le serveur : %v\n", err)
+			}
 		}
 	}
 	fmt.Println("Progression et bacs à sable effacés.")

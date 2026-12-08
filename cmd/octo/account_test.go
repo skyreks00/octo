@@ -43,6 +43,19 @@ func newFakeServer(t *testing.T) *fakeServer {
 			send(map[string]int{"updated": 1})
 		case r.URL.Path == "/v1/progress":
 			send(map[string]any{"progress": f.progress})
+		case r.URL.Path == "/v1/board":
+			send(map[string]any{"n": 1, "puzzle": "p", "total": 1, "entries": []map[string]any{{"login": "bob", "secs": 75, "stars": 3}}})
+		case r.URL.Path == "/v1/groups" && r.Method == http.MethodPost:
+			send(map[string]any{"code": "promo-abcd", "name": "Promo", "members": 1})
+		case r.URL.Path == "/v1/groups":
+			send(map[string]any{"groups": []map[string]any{{"code": "promo-abcd", "name": "Promo", "members": 2}}})
+		case r.URL.Path == "/v1/groups/join" || r.URL.Path == "/v1/groups/leave":
+			send(map[string]any{"code": "promo-abcd", "name": "Promo", "members": 3})
+		case r.URL.Path == "/v1/challenges" && r.Method == http.MethodGet:
+			send(map[string]any{"challenges": []map[string]any{{"code": "range-abcd", "title": "Range", "author": "alice", "solves": 4}}})
+		case r.Method == http.MethodDelete:
+			delete(f.challenges, strings.TrimPrefix(r.URL.Path, "/v1/challenges/"))
+			send(map[string]bool{"deleted": true})
 		case r.URL.Path == "/v1/challenges" && r.Method == http.MethodPost:
 			var c map[string]any
 			json.Unmarshal(body, &c)
@@ -268,4 +281,65 @@ func capture(t *testing.T, f func() error) string {
 		t.Fatalf("%v\n%s", err, data)
 	}
 	return string(data)
+}
+
+// Les commandes en ligne de commande : classement, groupes, défis, reset.
+func TestOnlineCommands(t *testing.T) {
+	f := newFakeServer(t)
+	dir := t.TempDir()
+	e := loadAt(t, dir)
+	if err := cmdGroup(nil); err == nil || !strings.Contains(err.Error(), "octo login") {
+		t.Fatalf("groupes sans connexion : %v", err)
+	}
+	board.SaveAuth(dir, &board.Auth{User: "alice", Token: "tok"})
+
+	out := capture(t, func() error { return cmdBoard(nil) })
+	if !strings.Contains(out, "bob") || !strings.Contains(out, "1:15") {
+		t.Fatalf("octo board :\n%s", out)
+	}
+	for _, args := range [][]string{{"create", "Promo"}, {"list"}, {"join", "promo-abcd"}, {"leave", "promo-abcd"}} {
+		if out := capture(t, func() error { return cmdGroup(args) }); !strings.Contains(out, "promo-abcd") && !strings.Contains(out, "Promo") && !strings.Contains(out, "quitté") {
+			t.Errorf("octo group %v :\n%s", args, out)
+		}
+	}
+	if out := capture(t, func() error { return cmdDefis(nil) }); !strings.Contains(out, "range-abcd") || !strings.Contains(out, "@alice") {
+		t.Fatalf("octo defis :\n%s", out)
+	}
+
+	// Publier un défi enregistré, puis le retirer.
+	sb, _ := e.ws.Sandbox("atelier")
+	sb.Reset([]string{"git init -q -b main", "echo a > a && git add a && git commit -qm un"})
+	start, _ := sb.Snapshot()
+	c := &community.Challenge{Version: community.Version, Lang: "fr", Title: "Range", Statement: "Range.",
+		Start: start, Objectives: []community.Objective{{Text: "propre", Check: engine.CheckSpec{Type: "worktree_clean"}}}}
+	file := filepath.Join(dir, "defi.json")
+	c.Save(file)
+	if out := capture(t, func() error { return cmdDefis([]string{"publier", file}) }); !strings.Contains(out, "range-abcd") {
+		t.Fatalf("octo defis publier :\n%s", out)
+	}
+	if saved, _ := community.Load(file); saved.Code != "range-abcd" {
+		t.Fatal("le code n'a pas été gardé dans le fichier")
+	}
+	if out := capture(t, func() error { return cmdDefis([]string{"supprimer", "range-abcd"}) }); !strings.Contains(out, "retiré") || len(f.challenges) != 0 {
+		t.Fatalf("octo defis supprimer :\n%s", out)
+	}
+	if err := cmdDefis([]string{"inconnu"}); err == nil {
+		t.Fatal("sous-commande inconnue acceptée")
+	}
+
+	// reset efface aussi la progression du compte, ici et sur le serveur.
+	e = loadAt(t, dir)
+	e.progress.Complete("m1-l1-modele-mental", 10, 3, time.Now())
+	e.progress.Save()
+	syncProgress(e)
+	capture(t, func() error { return cmdReset([]string{"--yes"}) })
+	if e = loadAt(t, dir); e.progress.Done("m1-l1-modele-mental") {
+		t.Fatal("progression du compte gardée après reset")
+	}
+	if strings.Contains(string(f.progress), "m1-l1-modele-mental") {
+		t.Fatal("progression du compte gardée sur le serveur après reset")
+	}
+	if out := capture(t, cmdLogout); !strings.Contains(out, "Déconnecté") {
+		t.Fatalf("octo logout :\n%s", out)
+	}
 }

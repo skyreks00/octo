@@ -88,6 +88,19 @@ func (s *Sandbox) Ready(setup []string) bool {
 // Reset efface le bac à sable puis rejoue les commandes de setup, une par
 // une, avec le bac à sable comme dossier courant.
 func (s *Sandbox) Reset(setup []string) error {
+	if err := s.clear(); err != nil {
+		return err
+	}
+	for _, cmd := range setup {
+		if out, err := s.Run(cmd); err != nil {
+			return fmt.Errorf("setup %q : %w\n%s", cmd, err, out)
+		}
+	}
+	return os.WriteFile(s.marker(), []byte(setupHash(setup)+"\n"), 0o644)
+}
+
+// clear vide le bac à sable : dossier et serveur simulé recréés vides.
+func (s *Sandbox) clear() error {
 	if err := s.Remove(); err != nil {
 		return err
 	}
@@ -96,12 +109,15 @@ func (s *Sandbox) Reset(setup []string) error {
 			return err
 		}
 	}
-	for _, cmd := range setup {
-		if out, err := s.Run(cmd); err != nil {
-			return fmt.Errorf("setup %q : %w\n%s", cmd, err, out)
-		}
+	return nil
+}
+
+// writeFile écrit un fichier, en créant ses dossiers au besoin.
+func writeFile(path, content string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
 	}
-	return os.WriteFile(s.marker(), []byte(setupHash(setup)+"\n"), 0o644)
+	return os.WriteFile(path, []byte(content), 0o644)
 }
 
 // Ensure met le bac à sable en place seulement s'il n'est pas déjà prêt

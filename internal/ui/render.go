@@ -236,6 +236,34 @@ func spread(left, right string, width int) string {
 	return left + strings.Repeat(" ", gap) + right
 }
 
+// vertical traduit ↑ (ou k) en -1, ↓ (ou j) en +1, toute autre touche en 0.
+func vertical(k tea.KeyMsg) int {
+	switch k.String() {
+	case "up", "k":
+		return -1
+	case "down", "j":
+		return 1
+	}
+	return 0
+}
+
+// down est vertical, avec Tab pour descendre (menus en boucle).
+func down(k tea.KeyMsg) int {
+	if k.String() == "tab" {
+		return 1
+	}
+	return vertical(k)
+}
+
+// cycle avance de d dans une liste de n éléments, en boucle.
+func cycle(i, d, n int) int { return ((i+d)%n + n) % n }
+
+// move avance de d dans une liste de n éléments, sans en sortir.
+func move(i, d, n int) int { return max(0, min(n-1, i+d)) }
+
+// note est un message d'état sous un titre (chargement, erreur, liste vide).
+func note(style lipgloss.Style, text string) string { return style.Render("   " + text) }
+
 // levelView : niveau, barre de progression vers le suivant, XP totale.
 func levelView(lang string, xp, width int) string {
 	level, into, need := progress.Level(xp)

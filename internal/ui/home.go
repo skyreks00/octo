@@ -303,11 +303,11 @@ func (h *Home) items() []menuItem {
 
 func (h *Home) menuKey(k tea.KeyMsg) tea.Cmd {
 	items := h.items()
+	if d := down(k); d != 0 {
+		h.cursor = cycle(h.cursor, d, len(items))
+		return nil
+	}
 	switch k.String() {
-	case "up", "k":
-		h.cursor = (h.cursor + len(items) - 1) % len(items)
-	case "down", "j", "tab":
-		h.cursor = (h.cursor + 1) % len(items)
 	case "q", "esc":
 		h.action = HomeQuit
 		return tea.Quit
@@ -426,10 +426,10 @@ func (h *Home) boardKey(k tea.KeyMsg) tea.Cmd {
 	case "esc", "q", "backspace":
 		h.screen = screenMenu
 	case "tab", "down", "j":
-		h.boardTab = (h.boardTab + 1) % tabs
+		h.boardTab = cycle(h.boardTab, 1, tabs)
 		return h.loadBoard()
 	case "shift+tab", "up", "k":
-		h.boardTab = (h.boardTab + tabs - 1) % tabs
+		h.boardTab = cycle(h.boardTab, -1, tabs)
 		return h.loadBoard()
 	case "left", "h":
 		if h.boardN > 1 {
@@ -465,13 +465,13 @@ func (h *Home) loadCommunity() tea.Cmd {
 }
 
 func (h *Home) communityKey(k tea.KeyMsg) tea.Cmd {
+	if d := vertical(k); d != 0 {
+		h.comCur = move(h.comCur, d, len(h.comList))
+		return nil
+	}
 	switch k.String() {
 	case "esc", "q", "backspace":
 		h.screen = screenMenu
-	case "up", "k":
-		h.comCur = max(0, h.comCur-1)
-	case "down", "j":
-		h.comCur = min(max(0, len(h.comList)-1), h.comCur+1)
 	case "tab":
 		h.comPopular = !h.comPopular
 		return h.loadCommunity()
@@ -498,13 +498,11 @@ func (h *Home) communityView(w int) []string {
 	lines := []string{" " + sTitle.Render(tr(h.lang, "home_community")) + sDim.Render(" · "+title), ""}
 	switch {
 	case !h.online():
-		return append(lines, sDim.Render("   "+tr(h.lang, "home_not_configured")))
-	case h.loading:
-		return append(lines, sDim.Render("   "+tr(h.lang, "home_loading")))
-	case h.comErr != nil:
-		return append(lines, sWarn.Render("   "+h.comErr.Error()))
+		return append(lines, note(sDim, tr(h.lang, "home_not_configured")))
+	case h.loading || h.comErr != nil:
+		return append(lines, h.waiting(h.comErr))
 	case len(h.comList) == 0:
-		return append(lines, sDim.Render("   "+tr(h.lang, "home_community_empty")))
+		return append(lines, note(sDim, tr(h.lang, "home_community_empty")))
 	}
 	room := max(3, h.height-10)
 	first := max(0, h.comCur-room+1)
@@ -527,17 +525,13 @@ func (h *Home) communityView(w int) []string {
 }
 
 func (h *Home) groupsKey(k tea.KeyMsg) tea.Cmd {
+	if d := vertical(k); d != 0 {
+		h.groupCur = move(h.groupCur, d, len(h.groups))
+		return nil
+	}
 	switch k.String() {
 	case "esc", "q", "backspace":
 		h.screen = screenMenu
-	case "up", "k":
-		if h.groupCur > 0 {
-			h.groupCur--
-		}
-	case "down", "j":
-		if h.groupCur < len(h.groups)-1 {
-			h.groupCur++
-		}
 	case "n", "c":
 		return h.ask("create", tr(h.lang, "home_group_name"))
 	case "a":
@@ -786,16 +780,14 @@ func (h *Home) boardView(w int) []string {
 	}
 	lines := []string{" " + sTitle.Render(title), h.tabsView(), ""}
 	switch {
-	case h.loading:
-		return append(lines, sDim.Render("   "+tr(h.lang, "home_loading")))
-	case h.boardErr != nil:
-		return append(lines, sWarn.Render("   "+h.boardErr.Error()))
+	case h.loading || h.boardErr != nil:
+		return append(lines, h.waiting(h.boardErr))
 	case h.boardRes == nil:
 		return lines
 	}
 	b := h.boardRes
 	if len(b.Entries) == 0 {
-		lines = append(lines, sDim.Render("   "+tr(h.lang, "home_board_empty")))
+		lines = append(lines, note(sDim, tr(h.lang, "home_board_empty")))
 	}
 	row := func(en board.Entry, me bool) string {
 		mark := "   "
@@ -822,18 +814,26 @@ func (h *Home) boardView(w int) []string {
 		lines = append(lines, "", sDim.Render(fmt.Sprintf("   "+tr(h.lang, "home_board_total"), b.Total)))
 	}
 	if h.cfg.Auth == nil {
-		lines = append(lines, sDim.Render("   "+tr(h.lang, "home_board_login")))
+		lines = append(lines, note(sDim, tr(h.lang, "home_board_login")))
 	}
 	return lines
+}
+
+// waiting : « chargement… » pendant un chargement, sinon son erreur.
+func (h *Home) waiting(err error) string {
+	if h.loading {
+		return note(sDim, tr(h.lang, "home_loading"))
+	}
+	return note(sWarn, err.Error())
 }
 
 func (h *Home) groupsView(w int) []string {
 	lines := []string{" " + sTitle.Render(tr(h.lang, "home_groups")), ""}
 	if h.groupsErr != nil {
-		lines = append(lines, sWarn.Render("   "+h.groupsErr.Error()))
+		lines = append(lines, note(sWarn, h.groupsErr.Error()))
 	}
 	if len(h.groups) == 0 {
-		lines = append(lines, sDim.Render("   "+tr(h.lang, "home_groups_empty")))
+		lines = append(lines, note(sDim, tr(h.lang, "home_groups_empty")))
 	}
 	for i, g := range h.groups {
 		name := fmt.Sprintf("%-28s", ansi.Truncate(g.Name, 28, "…"))
@@ -843,16 +843,16 @@ func (h *Home) groupsView(w int) []string {
 		}
 		lines = append(lines, fmt.Sprintf("%s%s  %s  %s", mark, name, sCode.Render(g.Code), sDim.Render(fmt.Sprintf(tr(h.lang, "home_members"), g.Members))))
 	}
-	return append(lines, "", sDim.Render("   "+tr(h.lang, "home_groups_help")))
+	return append(lines, "", note(sDim, tr(h.lang, "home_groups_help")))
 }
 
 func (h *Home) loginView(w int) []string {
 	lines := []string{" " + sTitle.Render(tr(h.lang, "home_login")), ""}
 	switch {
 	case h.loginError != nil:
-		return append(lines, sWarn.Render("   "+h.loginError.Error()))
+		return append(lines, note(sWarn, h.loginError.Error()))
 	case h.loginCode == nil:
-		return append(lines, sDim.Render("   "+tr(h.lang, "home_loading")))
+		return append(lines, note(sDim, tr(h.lang, "home_loading")))
 	}
 	open := "   " + fmt.Sprintf(tr(h.lang, "home_login_open"), sCode.Render(h.loginCode.VerificationURI))
 	if h.loginOpen {
@@ -862,8 +862,8 @@ func (h *Home) loginView(w int) []string {
 		open,
 		"   "+fmt.Sprintf(tr(h.lang, "home_login_code"), sTitle.Render(h.loginCode.UserCode)),
 		"",
-		sDim.Render("   "+tr(h.lang, "home_login_privacy")),
-		sDim.Render("   "+tr(h.lang, "home_login_wait")),
+		note(sDim, tr(h.lang, "home_login_privacy")),
+		note(sDim, tr(h.lang, "home_login_wait")),
 	)
 }
 
@@ -1060,10 +1060,8 @@ func (h *Home) settingsKey(k tea.KeyMsg) tea.Cmd {
 	case "esc", "q", "backspace":
 		h.screen = screenMenu
 		return nil
-	case "up", "k":
-		h.setCur = (h.setCur + len(rows) - 1) % len(rows)
-	case "down", "j", "tab":
-		h.setCur = (h.setCur + 1) % len(rows)
+	case "up", "k", "down", "j", "tab":
+		h.setCur = cycle(h.setCur, down(k), len(rows))
 	case "left", "h", "-":
 		dir = -1
 	case "right", "l", "+", "enter", " ":
@@ -1098,7 +1096,7 @@ func (h *Home) settingsView(w int) []string {
 		}
 		lines = append(lines, mark+label+"   "+value)
 	}
-	return append(lines, "", sDim.Render("   "+tr(h.lang, "set_note")))
+	return append(lines, "", note(sDim, tr(h.lang, "set_note")))
 }
 
 // petMood choisit l'humeur d'Octo : endormie la nuit (jusqu'à un clic),
@@ -1175,13 +1173,13 @@ func (h *Home) profileKey(k tea.KeyMsg) tea.Cmd {
 	case "esc", "q", "backspace":
 		h.screen = screenMenu
 	case "up", "k":
-		h.achCur = (h.achCur + n - 2) % n
+		h.achCur = cycle(h.achCur, -2, n)
 	case "down", "j":
-		h.achCur = (h.achCur + 2) % n
+		h.achCur = cycle(h.achCur, 2, n)
 	case "left", "h":
-		h.achCur = (h.achCur + n - 1) % n
+		h.achCur = cycle(h.achCur, -1, n)
 	case "right", "l", "tab":
-		h.achCur = (h.achCur + 1) % n
+		h.achCur = cycle(h.achCur, 1, n)
 	}
 	return nil
 }

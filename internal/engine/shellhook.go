@@ -73,11 +73,7 @@ func (w *Workspace) writeShellHooks() error {
 		"octo.fish":                     fishRC,
 	}
 	for name, content := range files {
-		p := filepath.Join(w.shellDir(), name)
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			return err
-		}
-		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+		if err := writeFile(filepath.Join(w.shellDir(), name), content); err != nil {
 			return err
 		}
 	}

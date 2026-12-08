@@ -105,7 +105,7 @@ Les touches fonctionnent depuis ton shell, sans préfixe :
 Sur macOS, les touches F peuvent demander `fn` selon les réglages du clavier.
 
 Autres commandes : `octo list` (leçons et progression), `octo reset` (efface la
-progression et les bacs à sable), `octo version`.
+progression, celle du compte comprise, et les bacs à sable), `octo version`.
 
 ### Pendant une leçon
 

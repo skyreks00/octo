@@ -155,13 +155,8 @@ func (s *Sandbox) ResetSnapshot(snap *Snapshot) error {
 	if err := snap.Check(); err != nil {
 		return err
 	}
-	if err := s.Remove(); err != nil {
+	if err := s.clear(); err != nil {
 		return err
-	}
-	for _, d := range []string{s.Dir, s.Remotes()} {
-		if err := os.MkdirAll(d, 0o755); err != nil {
-			return err
-		}
 	}
 	bundle := s.Dir + ".bundle"
 	if err := os.WriteFile(bundle, snap.Bundle, 0o644); err != nil {
@@ -184,11 +179,7 @@ func (s *Sandbox) ResetSnapshot(snap *Snapshot) error {
 		}
 	}
 	for p, content := range snap.Files {
-		full := filepath.Join(s.Dir, filepath.FromSlash(p))
-		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
-			return err
-		}
-		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+		if err := writeFile(filepath.Join(s.Dir, filepath.FromSlash(p)), content); err != nil {
 			return err
 		}
 	}

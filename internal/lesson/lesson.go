@@ -252,14 +252,10 @@ func (l *Lesson) validateID() error {
 }
 
 func (l *Lesson) validateBody() error {
-	if strings.TrimSpace(l.Title) == "" {
-		return errors.New("title requis")
-	}
-	if strings.TrimSpace(l.Explanation) == "" {
-		return errors.New("explanation requis")
-	}
-	if strings.TrimSpace(l.Recap) == "" {
-		return errors.New("recap requis")
+	for _, f := range []struct{ name, value string }{{"title", l.Title}, {"explanation", l.Explanation}, {"recap", l.Recap}} {
+		if strings.TrimSpace(f.value) == "" {
+			return errors.New(f.name + " requis")
+		}
 	}
 	if l.XP == 0 {
 		l.XP = DefaultXP
