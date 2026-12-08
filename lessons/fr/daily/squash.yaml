@@ -1,0 +1,42 @@
+id: squash
+vars:
+  Msg: ["Ajoute le formulaire de contact", "Ajoute la page de connexion", "Ajoute le tableau de bord"]
+title: "Un historique présentable"
+explanation: |
+  Avant d'ouvrir ta pull request, l'historique fait peur : « wip », « fix », « encore »…
+
+  Il ne doit rester que deux commits : « Crée le projet » puis un seul « {{.Msg}} », avec le travail final.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'v0\n' > app.txt
+    git add . && git commit -qm "Crée le projet"
+    printf 'v1\n' > app.txt && git commit -qam "{{.Msg}}"
+    printf 'v2\n' > app.txt && git commit -qam "wip"
+    printf 'v3\n' > app.txt && git commit -qam "fix"
+    printf 'final\n' > app.txt && git commit -qam "encore"
+objectives:
+  - id: squashed
+    text: "Deux commits sur `main`, le dernier s'appelle « {{.Msg}} »"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 2 }
+        - { type: head_message_matches, branch: main, pattern: '^{{.Msg}}$' }
+  - id: content
+    text: "Le travail final est gardé, `git status` propre"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 2 }
+        - { type: command_output, args: [show, "main:app.txt"], equals: final }
+        - { type: worktree_clean }
+hints:
+  - "Le plus simple : `git reset --soft HEAD~4` recule `main` en gardant tout le travail indexé."
+  - "Puis `git commit -m \"{{.Msg}}\"`. Autre voie : `git rebase -i HEAD~4` en marquant `fixup` les trois derniers."
+solution:
+  - git reset -q --soft HEAD~4
+  - git commit -qm "{{.Msg}}"
+recap: |
+  `reset --soft` ou `rebase -i` (fixup) : deux façons de fondre des commits avant de les partager.

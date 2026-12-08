@@ -1,0 +1,49 @@
+id: rebase-conflit
+vars:
+  Branch: [feature/traduction, feature/textes, i18n]
+  Word: [Home, Welcome, Hello]
+title: "Rebase sous tension"
+explanation: |
+  `{{.Branch}}` traduit le titre en `titre={{.Word}}`. Pendant ce temps, `main` l'a renommé.
+
+  Rebase `{{.Branch}}` sur `main` en gardant **ta** traduction. Attention : pendant un rebase, `ours` et `theirs` sont inversés.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'titre=Accueil\nbouton=Envoyer\n' > textes.txt
+    git add . && git commit -qm "Ajoute les textes"
+    git switch -qc {{.Branch}}
+    printf 'titre={{.Word}}\nbouton=Envoyer\n' > textes.txt && git commit -qam "Traduit le titre"
+    git switch -q main
+    printf 'titre=Bienvenue\nbouton=Envoyer\n' > textes.txt && git commit -qam "Renomme le titre"
+    printf 'footer=2027\n' > footer.txt && git add . && git commit -qm "Ajoute le pied de page"
+    git switch -q {{.Branch}}
+objectives:
+  - id: rebased
+    text: "`{{.Branch}}` repose sur `main`, sans commit de fusion"
+    check:
+      type: all
+      checks:
+        - { type: branch_merged_into, branch: main, into: "{{.Branch}}" }
+        - { type: command_output, args: [rev-list, --merges, --count, "main..{{.Branch}}"], equals: "0" }
+  - id: mine
+    text: "`titre={{.Word}}` gardé, rebase terminé"
+    check:
+      type: all
+      checks:
+        - { type: branch_merged_into, branch: main, into: "{{.Branch}}" }
+        - { type: command_output, args: [show, "{{.Branch}}:textes.txt"], pattern: '(?m)^titre={{.Word}}$' }
+        - { type: command_output, args: [show, "{{.Branch}}:textes.txt"], pattern: '<<<<<<<|>>>>>>>|=======', negate: true }
+        - { type: file_exists, path: .git/rebase-merge, negate: true }
+        - { type: worktree_clean }
+hints:
+  - "`git rebase main`. Au conflit, ouvre `textes.txt` et garde `titre={{.Word}}` (ou `git checkout --theirs textes.txt` : en rebase, « theirs » = ton commit)."
+  - "`git add textes.txt` puis `git rebase --continue`."
+solution:
+  - git rebase main || true
+  - git checkout --theirs textes.txt
+  - git add textes.txt
+  - GIT_EDITOR=true git rebase --continue
+recap: |
+  En rebase, `--ours` est la branche de base et `--theirs` ton commit rejoué : l'inverse d'un merge.

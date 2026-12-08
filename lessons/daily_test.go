@@ -1,0 +1,196 @@
+package lessons_test
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/swilmus/gg/internal/daily"
+	"github.com/swilmus/gg/internal/engine"
+	"github.com/swilmus/gg/internal/lesson"
+	"github.com/swilmus/gg/lessons"
+)
+
+// Chaque défi du jour, avec plusieurs tirages de ses variables : setup →
+// objectifs pas tous validés → solution → tous validés.
+func TestDailySolutions(t *testing.T) {
+	ids, err := daily.Puzzles(lessons.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ws, err := engine.OpenWorkspace(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range ids {
+		for n := 1; n <= 3; n++ {
+			t.Run(fmt.Sprintf("%s/%d", id, n), func(t *testing.T) {
+				t.Parallel()
+				l, err := daily.Render(lessons.FS, lesson.BaseLang, id, n)
+				if err != nil {
+					t.Fatal(err)
+				}
+				sb, err := ws.Sandbox(fmt.Sprintf("jour-%s-%d", id, n))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := sb.Reset(l.Setup); err != nil {
+					t.Fatal(err)
+				}
+				for i, r := range engine.Evaluate(sb, l.Checks()) {
+					if r.OK {
+						t.Errorf("objectif %q validé dès le setup", l.Objectives[i].ID)
+					}
+				}
+				for _, cmd := range l.Solution {
+					if out, err := sb.Run(cmd); err != nil {
+						t.Fatalf("solution %q : %v\n%s", cmd, err, out)
+					}
+				}
+				for i, r := range engine.Evaluate(sb, l.Checks()) {
+					if !r.OK {
+						t.Errorf("objectif %q non validé après la solution (err : %v)", l.Objectives[i].ID, r.Err)
+					}
+				}
+			})
+		}
+	}
+}
+
+// Le défi du jour est le même pour tous : même numéro, même modèle, mêmes
+// variables. Toute la rotation passe avant qu'un modèle revienne.
+func TestDailyRotation(t *testing.T) {
+	ids, _ := daily.Puzzles(lessons.FS)
+	seen := map[string]bool{}
+	for n := 1; n <= len(ids); n++ {
+		a, err := daily.Load(lessons.FS, "fr", n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := daily.Load(lessons.FS, "en", n)
+		if a.Puzzle != b.Puzzle || a.Lesson.Title != b.Lesson.Title || strings.Join(a.Lesson.Setup, "") != strings.Join(b.Lesson.Setup, "") {
+			t.Fatalf("défi %d différent selon la langue", n)
+		}
+		if seen[a.Puzzle] {
+			t.Fatalf("défi %s répété avant la fin de la rotation", a.Puzzle)
+		}
+		seen[a.Puzzle] = true
+	}
+	// Les variables changent d'un tour à l'autre.
+	first, _ := daily.Load(lessons.FS, "fr", 1)
+	differs := false
+	for k := 1; k <= 5; k++ {
+		again, _ := daily.Load(lessons.FS, "fr", 1+k*len(ids))
+		if strings.Join(again.Lesson.Setup, "") != strings.Join(first.Lesson.Setup, "") {
+			differs = true
+		}
+	}
+	if !differs {
+		t.Fatal("les variables du défi ne changent jamais")
+	}
+}
+
+// Mêmes règles d'écriture que les leçons : court, sans éditeur supposé.
+func TestDailyTexts(t *testing.T) {
+	ids, _ := daily.Puzzles(lessons.FS)
+	editors := regexp.MustCompile(`(?i)\b(n?vim?|nano|emacs|vscode|sublime)\b|:wq|:q!`)
+	for _, id := range ids {
+		l, err := daily.Render(lessons.FS, "fr", id, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := len(strings.Fields(l.Explanation)); n > 70 {
+			t.Errorf("%s : énoncé de %d mots, trop long (70 max)", id, n)
+		}
+		texts := append([]string{l.Explanation, l.Recap}, l.Hints...)
+		for _, o := range l.Objectives {
+			texts = append(texts, o.Text)
+		}
+		for _, s := range texts {
+			if m := editors.FindString(s); m != "" {
+				t.Errorf("%s : consigne propre à un éditeur (%q)", id, m)
+			}
+			if strings.Contains(s, "<no value>") {
+				t.Errorf("%s : variable non remplacée", id)
+			}
+		}
+	}
+}
+
+// D'autres façons de faire : le défi juge l'état, pas les commandes.
+// Les variables sont celles du jour n = 1.
+func TestDailyAlternatives(t *testing.T) {
+	cases := []struct {
+		puzzle, name string
+		cmds         []string
+		failed       string // objectif attendu en échec ; "" = tout doit passer
+	}{
+		{"conflit-express", "garde main", []string{"git merge {{.Branch}} || true", "git checkout --ours horaires.txt", "git commit -qam fusion"}, "merged"},
+		{"conflit-express", "rebase au lieu de merge", []string{"git switch -q {{.Branch}}", "git rebase main || true", "printf 'lundi : fermé\\n%s : 8h-19h\\n' {{.Day}} > horaires.txt", "git add .", "GIT_EDITOR=true git rebase --continue", "git switch -q main", "git merge -q {{.Branch}}"}, ""},
+		{"commit-perdu", "reset de main", []string{"git reset -q --hard 'HEAD@{1}'", "git branch {{.Branch}}"}, "main"},
+		{"push-refuse", "pull en merge", []string{"git pull -q --no-rebase --no-edit", "git push -q"}, "linear"},
+		{"push-refuse", "fetch + rebase", []string{"git fetch -q", "git rebase -q origin/main", "git push -q"}, ""},
+		{"mauvaise-branche", "checkout -b puis reset", []string{"git checkout -qb {{.Branch}}", "git checkout -q main", "git reset -q --hard HEAD~2"}, ""},
+		{"mauvaise-branche", "branche vide", []string{"git branch {{.Branch}} HEAD~2", "git reset -q --hard HEAD~2"}, "branch"},
+		{"squash", "rebase -i fixup", []string{"GIT_SEQUENCE_EDITOR=\"sed '2,4s/^pick/fixup/' -i.bak\" git rebase -q -i HEAD~4"}, ""},
+		{"squash", "nouveau message", []string{"git reset -q --soft HEAD~4", "git commit -qm 'Ajoute tout'"}, "squashed"},
+		{"secret-commite", "nouveau commit au lieu d'amend", []string{"git rm -q --cached {{.Secret}}", "echo '{{.Secret}}' > .gitignore", "git add .gitignore", "git commit -qm 'Retire le secret'"}, "history"},
+		{"secret-commite", "secret effacé du disque", []string{"git rm -q {{.Secret}}", "echo '{{.Secret}}' > .gitignore", "git add .gitignore", "git commit -q --amend --no-edit"}, "local"},
+		{"cherry-pick", "merge de toute la branche", []string{"git merge -q --no-edit {{.Branch}}"}, "only"},
+		{"rebase-conflit", "ours en rebase", []string{"git rebase main || true", "git checkout --ours textes.txt", "git add textes.txt", "GIT_EDITOR=true git rebase --continue || true", "git rebase --skip || true"}, "mine"},
+		{"release", "tag léger, push --tags", []string{"git push -q", "git tag v{{.Version}}", "git push -q --tags"}, ""},
+		{"release", "tag non poussé", []string{"git push -q", "git tag v{{.Version}}"}, "pushed"},
+		{"branche-camille", "checkout --track", []string{"git fetch -q", "git checkout -q --track origin/{{.Branch}}", "echo ok > revue.txt", "git add .", "git commit -qm revue", "git push -q"}, ""},
+		{"branche-camille", "branche locale sans suivi", []string{"git fetch -q", "git switch -qc {{.Branch}} --no-track origin/{{.Branch}}", "echo ok > revue.txt", "git add .", "git commit -qm revue", "git push -q origin {{.Branch}}"}, "local"},
+		{"bisect", "log -S", []string{"git tag {{.Tag}} \"$(git log --reverse -S debug=true --format=%H -- app.conf | head -1)\""}, ""},
+	}
+	ws, err := engine.OpenWorkspace(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, tc := range cases {
+		t.Run(tc.puzzle+"/"+tc.name, func(t *testing.T) {
+			t.Parallel()
+			l, err := daily.Render(lessons.FS, "fr", tc.puzzle, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sb, err := ws.Sandbox(fmt.Sprintf("alt-jour-%d", i))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := sb.Reset(l.Setup); err != nil {
+				t.Fatal(err)
+			}
+			vars, err := daily.Values(lessons.FS, tc.puzzle, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, cmd := range tc.cmds {
+				if cmd, err = daily.Expand(cmd, vars); err != nil {
+					t.Fatal(err)
+				}
+				if out, err := sb.Run(cmd); err != nil {
+					t.Fatalf("%q : %v\n%s", cmd, err, out)
+				}
+			}
+			found := tc.failed == ""
+			for j, r := range engine.Evaluate(sb, l.Checks()) {
+				id := l.Objectives[j].ID
+				switch {
+				case tc.failed == "" && !r.OK:
+					t.Errorf("objectif %q non validé (err : %v)", id, r.Err)
+				case id == tc.failed:
+					found = true
+					if r.OK {
+						t.Errorf("objectif %q validé à tort", id)
+					}
+				}
+			}
+			if !found {
+				t.Fatalf("objectif %q inconnu", tc.failed)
+			}
+		})
+	}
+}

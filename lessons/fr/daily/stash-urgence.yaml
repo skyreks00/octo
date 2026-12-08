@@ -1,0 +1,49 @@
+id: stash-urgence
+vars:
+  Typo:
+    - { bad: Acceuil, good: Accueil }
+    - { bad: Bienvenu, good: Bienvenue }
+    - { bad: Contcat, good: Contact }
+title: "Urgence en plein travail"
+explanation: |
+  Tu es en plein travail sur `page.html` quand on te signale une faute en production : « {{.Typo.bad}} » au lieu de « {{.Typo.good}} ».
+
+  Commite **seulement** la correction sur `main`, puis retrouve ton travail en cours, toujours non commité.
+setup:
+  - |
+    set -e
+    git init -q
+    printf '<h1>{{.Typo.bad}}</h1>\n<p>Contenu</p>\n' > page.html
+    git add . && git commit -qm "Crée la page"
+    printf '<h1>{{.Typo.bad}}</h1>\n<p>Contenu</p>\n<section>brouillon</section>\n' > page.html
+objectives:
+  - id: fix
+    text: "Un commit corrige « {{.Typo.good}} », sans le brouillon"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 2 }
+        - { type: command_output, args: [show, "main:page.html"], pattern: '<h1>{{.Typo.good}}</h1>' }
+        - { type: command_output, args: [show, "main:page.html"], pattern: 'brouillon', negate: true }
+  - id: wip
+    text: "Ton brouillon est revenu, non commité, et le stash est vide"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 2 }
+        - { type: file_content_matches, path: page.html, pattern: 'brouillon' }
+        - { type: command_output, args: [for-each-ref, refs/stash], equals: "" }
+hints:
+  - "`git stash` met ton brouillon de côté : le fichier redevient propre. Corrige la faute et commite."
+  - "`git stash pop` ramène le brouillon. En cas de conflit, garde la correction et le brouillon, puis `git stash drop`."
+solution:
+  - git stash -q
+  - sed 's/{{.Typo.bad}}/{{.Typo.good}}/' page.html > p && mv p page.html
+  - git commit -qam "Corrige {{.Typo.good}}"
+  - git stash pop -q || true
+  - |-
+    printf '<h1>{{.Typo.good}}</h1>\n<p>Contenu</p>\n<section>brouillon</section>\n' > page.html
+  - git reset -q
+  - git stash drop -q || true
+recap: |
+  `stash` met le travail en cours de côté, `stash pop` le ramène. Pratique pour une urgence en plein milieu.

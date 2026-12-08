@@ -37,13 +37,42 @@ type State struct {
 	Streak     int    `json:"streak"`
 	BestStreak int    `json:"best_streak"`
 	LastDay    string `json:"last_day,omitempty"` // AAAA-MM-JJ, heure locale
+	// Daily garde le résultat de chaque défi du jour, par numéro.
+	Daily map[int]*Daily `json:"daily,omitempty"`
 
 	path string
 }
 
+// Daily est le résultat d'un défi du jour. Le chrono part de la première
+// ouverture du défi ; seule la première réussite compte.
+type Daily struct {
+	Puzzle    string     `json:"puzzle"`
+	StartedAt time.Time  `json:"started_at"`
+	SolvedAt  *time.Time `json:"solved_at,omitempty"`
+	Secs      int        `json:"secs,omitempty"`
+	Hints     int        `json:"hints"`
+	Stars     int        `json:"stars,omitempty"`
+	XP        int        `json:"xp,omitempty"`
+	Published bool       `json:"published,omitempty"`
+}
+
+// Solved indique si le défi est réussi.
+func (d *Daily) Solved() bool { return d != nil && d.SolvedAt != nil }
+
+// Elapsed renvoie le temps du défi : figé une fois réussi.
+func (d *Daily) Elapsed(now time.Time) int {
+	if d.Solved() {
+		return d.Secs
+	}
+	if s := int(now.Sub(d.StartedAt).Seconds()); s > 0 {
+		return s
+	}
+	return 0
+}
+
 // Load lit la progression ; un fichier absent donne une progression vide.
 func Load(dir string) (*State, error) {
-	s := &State{Version: version, Lessons: map[string]*Lesson{}, path: filepath.Join(dir, FileName)}
+	s := &State{Version: version, Lessons: map[string]*Lesson{}, Daily: map[int]*Daily{}, path: filepath.Join(dir, FileName)}
 	data, err := os.ReadFile(s.path)
 	if errors.Is(err, os.ErrNotExist) {
 		return s, nil
@@ -56,6 +85,9 @@ func Load(dir string) (*State, error) {
 	}
 	if s.Lessons == nil {
 		s.Lessons = map[string]*Lesson{}
+	}
+	if s.Daily == nil {
+		s.Daily = map[int]*Daily{}
 	}
 	// Version 1 : pas d'étoiles, on les déduit des indices utilisés.
 	for _, l := range s.Lessons {
@@ -214,7 +246,7 @@ func Level(xp int) (level, into, need int) {
 // UseHint compte un indice utilisé.
 func (s *State) UseHint(id string) { s.lesson(id).HintsUsed++ }
 
-// TotalXP additionne l'XP des leçons terminées.
+// TotalXP additionne l'XP des leçons terminées et des défis du jour.
 func (s *State) TotalXP() int {
 	total := 0
 	for _, l := range s.Lessons {
@@ -222,7 +254,61 @@ func (s *State) TotalXP() int {
 			total += l.XP
 		}
 	}
+	for _, d := range s.Daily {
+		total += d.XP
+	}
 	return total
+}
+
+// StartDaily renvoie le défi n, en démarrant son chrono à la première
+// ouverture. Si le modèle a changé (nouvelle version de gg), le défi repart.
+func (s *State) StartDaily(n int, puzzle string, now time.Time) *Daily {
+	d, ok := s.Daily[n]
+	if !ok || (d.Puzzle != puzzle && !d.Solved()) {
+		d = &Daily{Puzzle: puzzle, StartedAt: now.UTC().Truncate(time.Second)}
+		s.Daily[n] = d
+	}
+	return d
+}
+
+// DailyHint compte un indice utilisé sur le défi n, tant qu'il n'est pas réussi.
+func (s *State) DailyHint(n int) {
+	if d, ok := s.Daily[n]; ok && !d.Solved() {
+		d.Hints++
+	}
+}
+
+// SolveDaily enregistre la réussite du défi n. Seule la première compte :
+// rejouer le défi du jour ne change ni le temps ni le score.
+func (s *State) SolveDaily(n, baseXP int, now time.Time) (Reward, bool) {
+	d, ok := s.Daily[n]
+	if !ok || d.Solved() {
+		return Reward{}, false
+	}
+	levelBefore, _, _ := Level(s.TotalXP())
+	d.Secs = max(d.Elapsed(now), 1)
+	t := now.UTC().Truncate(time.Second)
+	d.SolvedAt = &t
+	d.Stars = StarsFor(d.Hints)
+	d.XP = xpFor(baseXP, d.Stars)
+	r := Reward{XP: d.XP, Stars: d.Stars, First: true, Improved: true}
+	r.Streak, r.StreakUp = s.touchStreak(now)
+	levelAfter, _, _ := Level(s.TotalXP())
+	r.LevelUp = levelAfter > levelBefore
+	return r, true
+}
+
+// DailyStreak compte les défis du jour réussis d'affilée jusqu'au défi n
+// (ou jusqu'à la veille, si celui du jour n'est pas encore fait).
+func (s *State) DailyStreak(n int) int {
+	if !s.Daily[n].Solved() {
+		n--
+	}
+	streak := 0
+	for ; n > 0 && s.Daily[n].Solved(); n-- {
+		streak++
+	}
+	return streak
 }
 
 // Resume choisit la leçon à reprendre parmi ids (dans l'ordre du cours) :

@@ -1,0 +1,41 @@
+id: mauvaise-branche
+vars:
+  Branch: [feature/login, feature/profil, feature/theme]
+  Page: [connexion, profil, reglages]
+title: "Pas sur la bonne branche"
+explanation: |
+  Tu as fait deux commits sur `main` alors qu'ils devaient aller sur une nouvelle branche `{{.Branch}}`.
+
+  Déplace-les : `{{.Branch}}` les contient, `main` revient à « Crée le site ».
+setup:
+  - |
+    set -e
+    git init -q
+    printf '<h1>Accueil</h1>\n' > index.html
+    git add . && git commit -qm "Crée le site"
+    printf '<h1>{{.Page}}</h1>\n' > {{.Page}}.html && git add . && git commit -qm "Ajoute la page {{.Page}}"
+    printf '<a href="{{.Page}}.html">{{.Page}}</a>\n' >> index.html && git commit -qam "Ajoute le lien vers {{.Page}}"
+objectives:
+  - id: branch
+    text: "`{{.Branch}}` contient les deux commits"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: "{{.Page}}.html", ref: "{{.Branch}}" }
+        - { type: head_message_matches, branch: "{{.Branch}}", pattern: '^Ajoute le lien vers {{.Page}}$' }
+  - id: main
+    text: "`main` n'a plus que « Crée le site », `git status` propre"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 1 }
+        - { type: branch_exists, branch: "{{.Branch}}" }
+        - { type: worktree_clean }
+hints:
+  - "Une branche créée maintenant garde les commits actuels : `git branch {{.Branch}}`."
+  - "Ensuite, sur `main` : `git reset --hard HEAD~2` (les commits restent sur `{{.Branch}}`)."
+solution:
+  - git branch {{.Branch}}
+  - git reset -q --hard HEAD~2
+recap: |
+  Une branche n'est qu'une étiquette : créer la bonne, puis reculer l'ancienne avec `reset`, suffit à déplacer des commits.

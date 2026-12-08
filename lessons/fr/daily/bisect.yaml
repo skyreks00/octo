@@ -1,0 +1,44 @@
+id: bisect
+vars:
+  Bad: [3, 5, 7]
+  Tag: [coupable, regression, bug]
+title: "Qui a cassé le build ?"
+explanation: |
+  `./test.sh` passait au premier commit et échoue sur `main`. Dix commits plus tard, impossible de dire lequel l'a cassé à l'œil.
+
+  Pose le tag `{{.Tag}}` sur le premier commit où `./test.sh` échoue, puis reviens sur `main`.
+setup:
+  - |
+    set -e
+    git init -q
+    printf '#!/bin/sh\nif grep -q "debug=true" app.conf; then echo "ÉCHEC : debug activé"; exit 1; fi\necho OK\n' > test.sh
+    chmod +x test.sh
+    printf 'debug=false\n' > app.conf
+    git add . && git commit -qm "Crée l'app"
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+      printf 'étape %s\n' "$i" >> journal.txt
+      if [ "$i" = {{.Bad}} ]; then printf 'debug=true\n' > app.conf; fi
+      git add . && git commit -qm "Étape $i"
+    done
+objectives:
+  - id: tag
+    text: "Tag `{{.Tag}}` sur le premier commit cassé"
+    check: { type: tag_exists, tag: "{{.Tag}}", message: '^Étape {{.Bad}}$' }
+  - id: back
+    text: "Plus de bisect en cours, retour sur `main`"
+    check:
+      type: all
+      checks:
+        - { type: tag_exists, tag: "{{.Tag}}" }
+        - { type: command_output, args: [for-each-ref, refs/bisect], equals: "" }
+        - { type: current_branch, branch: main }
+hints:
+  - "`git bisect start`, `git bisect bad` (ici c'est cassé), `git bisect good <hash du 1er commit>`, puis `./test.sh` et `good`/`bad` à chaque étape."
+  - "En automatique : `git bisect run ./test.sh`, puis `git tag {{.Tag}} refs/bisect/bad` et `git bisect reset`."
+solution:
+  - git bisect start HEAD "$(git rev-list --max-parents=0 HEAD)"
+  - git bisect run ./test.sh
+  - git tag {{.Tag}} refs/bisect/bad
+  - git bisect reset
+recap: |
+  `git bisect run` trouve le commit fautif tout seul ; `git log -S debug=true -- app.conf` aurait aussi marché ici.

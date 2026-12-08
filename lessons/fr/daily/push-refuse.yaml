@@ -1,0 +1,43 @@
+id: push-refuse
+vars:
+  Repo: [site, api, docs]
+  File: [CHANGELOG.md, NOTES.md, TODO.md]
+title: "Push refusé"
+explanation: |
+  Tu as un commit à publier sur `serveur:{{.Repo}}.git`, mais Camille a poussé avant toi : ton `git push` sera refusé.
+
+  Publie ton commit sur `main`, **sans commit de fusion**, en gardant celui de Camille.
+setup:
+  - |
+    set -e
+    git init -q --bare "$GG_REMOTES/{{.Repo}}.git"
+    git clone -q serveur:{{.Repo}}.git "$GG_REMOTES/camille" 2>/dev/null
+    (cd "$GG_REMOTES/camille" && git config user.name Camille && printf '# {{.Repo}}\n' > README.md && git add . && git commit -qm "Crée le dépôt" && git push -q origin main)
+    git clone -q serveur:{{.Repo}}.git .
+    printf 'Dernières nouvelles\n' > {{.File}} && git add . && git commit -qm "Ajoute {{.File}}"
+    cd "$GG_REMOTES/camille"
+    printf '# {{.Repo}}\n\nInstallation : make\n' > README.md && git commit -qam "Documente l'installation" && git push -q origin main
+objectives:
+  - id: pushed
+    text: "« Ajoute {{.File}} » publié sur le serveur"
+    check:
+      type: all
+      checks:
+        - { type: remote_synced, branch: main }
+        - { type: command_output, args: [log, --format=%s, main], pattern: '(?m)^Ajoute {{.File}}$' }
+  - id: linear
+    text: "Historique linéaire, avec le commit de Camille"
+    check:
+      type: all
+      checks:
+        - { type: remote_synced, branch: main }
+        - { type: command_output, args: [log, --format=%s, main], pattern: "(?m)^Documente l'installation$" }
+        - { type: command_output, args: [rev-list, --merges, --count, main], equals: "0" }
+hints:
+  - "Récupère d'abord le travail de Camille en replaçant ton commit par-dessus : `git pull --rebase`."
+  - "Puis `git push`. Si tu as déjà fait un `git pull` qui a créé une fusion : `git reset --hard origin/main` puis `git cherry-pick` de ton commit."
+solution:
+  - git pull -q --rebase
+  - git push -q
+recap: |
+  Push refusé = le serveur a des commits que tu n'as pas. `git pull --rebase` puis `git push`, et l'historique reste droit.

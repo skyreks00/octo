@@ -1,0 +1,40 @@
+id: cherry-pick
+vars:
+  Branch: [experimental, refonte, prototype]
+title: "Juste le correctif"
+explanation: |
+  `{{.Branch}}` contient trois commits. Un seul est prêt : « Corrige la division par zéro ».
+
+  Amène **seulement** ce correctif sur `main`, sans fusionner `{{.Branch}}`.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'def div(a, b):\n    return a / b\n' > calc.py
+    git add . && git commit -qm "Crée la calculatrice"
+    git switch -qc {{.Branch}}
+    printf 'THEME = "sombre"\n' > theme.py && git add . && git commit -qm "Essaie un thème sombre"
+    printf 'def div(a, b):\n    if b == 0:\n        return None\n    return a / b\n' > calc.py && git commit -qam "Corrige la division par zéro"
+    printf 'CACHE = True\n' > cache.py && git add . && git commit -qm "Essaie un cache"
+    git switch -q main
+objectives:
+  - id: fix
+    text: "Le correctif est sur `main`"
+    check: { type: command_output, args: [show, "main:calc.py"], pattern: 'b == 0' }
+  - id: only
+    text: "Rien d'autre : ni `theme.py` ni `cache.py`, `{{.Branch}}` non fusionnée"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "main:calc.py"], pattern: 'b == 0' }
+        - { type: file_tracked, path: theme.py, ref: main, negate: true }
+        - { type: file_tracked, path: cache.py, ref: main, negate: true }
+        - { type: branch_merged_into, branch: "{{.Branch}}", into: main, negate: true }
+        - { type: worktree_clean }
+hints:
+  - "`git log --oneline {{.Branch}}` pour trouver le hash de « Corrige la division par zéro »."
+  - "Sur `main` : `git cherry-pick <hash>` copie ce seul commit."
+solution:
+  - git cherry-pick "$(git log {{.Branch}} --grep='Corrige la division' --format=%H -1)"
+recap: |
+  `cherry-pick` copie un commit précis d'une branche à l'autre : parfait pour un correctif urgent.

@@ -1,0 +1,38 @@
+id: commit-perdu
+vars:
+  Feature: [recherche, panier, export]
+  Branch: [secours, sauvetage, recup]
+title: "Le commit perdu"
+explanation: |
+  Un `git reset --hard` de trop : le commit « Ajoute {{.Feature}}.js » a disparu de `main`, et un commit a été fait par-dessus.
+
+  Crée une branche `{{.Branch}}` sur le commit perdu, **sans toucher à `main`**.
+setup:
+  - |
+    set -e
+    git init -q
+    printf '# Projet\n' > README.md
+    git add . && git commit -qm "Crée le projet"
+    printf 'export function {{.Feature}}() {}\n' > {{.Feature}}.js
+    git add . && git commit -qm "Ajoute {{.Feature}}.js"
+    git reset -q --hard HEAD~1
+    printf '# Projet\n\nVersion 2\n' > README.md && git commit -qam "Met à jour le README"
+objectives:
+  - id: rescued
+    text: "La branche `{{.Branch}}` pointe sur « Ajoute {{.Feature}}.js »"
+    check: { type: head_message_matches, branch: "{{.Branch}}", pattern: '^Ajoute {{.Feature}}\.js$' }
+  - id: main
+    text: "`main` inchangée : « Met à jour le README » en dernier, pas de `{{.Feature}}.js`"
+    check:
+      type: all
+      checks:
+        - { type: branch_exists, branch: "{{.Branch}}" }
+        - { type: head_message_matches, branch: main, pattern: '^Met à jour le README$' }
+        - { type: file_tracked, path: "{{.Feature}}.js", ref: main, negate: true }
+hints:
+  - "`git reflog` liste tous les endroits où HEAD est passé, même les commits qui ne sont plus sur aucune branche."
+  - "Repère le hash de « Ajoute {{.Feature}}.js » dans `git reflog`, puis `git branch {{.Branch}} <hash>`."
+solution:
+  - git branch {{.Branch}} "$(git log -g --format=%H --grep='Ajoute {{.Feature}}' -1)"
+recap: |
+  Un commit n'est presque jamais perdu : `git reflog` garde sa trace environ 90 jours.

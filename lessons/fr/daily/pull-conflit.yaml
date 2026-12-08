@@ -1,0 +1,48 @@
+id: pull-conflit
+vars:
+  Repo: [boulangerie, fleuriste, librairie]
+  Mine: ["Livraison gratuite", "Paiement sans contact", "Click and collect"]
+title: "Conflit au pull"
+explanation: |
+  Toi et Camille avez modifié la même ligne de `README.md` dans `serveur:{{.Repo}}.git`. Elle a poussé avant toi.
+
+  Publie ton commit, **historique linéaire**, avec une ligne qui garde les deux : `Horaires : 8h-19h · {{.Mine}}`.
+setup:
+  - |
+    set -e
+    git init -q --bare "$GG_REMOTES/{{.Repo}}.git"
+    git clone -q serveur:{{.Repo}}.git "$GG_REMOTES/camille" 2>/dev/null
+    (cd "$GG_REMOTES/camille" && git config user.name Camille && printf '# {{.Repo}}\nHoraires : 8h-18h\n' > README.md && git add . && git commit -qm "Crée le README" && git push -q origin main)
+    git clone -q serveur:{{.Repo}}.git .
+    printf '# {{.Repo}}\nHoraires : 8h-18h · {{.Mine}}\n' > README.md && git commit -qam "Ajoute {{.Mine}}"
+    cd "$GG_REMOTES/camille"
+    printf '# {{.Repo}}\nHoraires : 8h-19h\n' > README.md && git commit -qam "Ferme à 19h" && git push -q origin main
+objectives:
+  - id: combined
+    text: "`main` poussée avec `Horaires : 8h-19h · {{.Mine}}`"
+    check:
+      type: all
+      checks:
+        - { type: remote_synced, branch: main }
+        - { type: command_output, args: [show, "main:README.md"], pattern: '(?m)^Horaires : 8h-19h · {{.Mine}}$' }
+  - id: linear
+    text: "Historique linéaire, rien en cours"
+    check:
+      type: all
+      checks:
+        - { type: remote_synced, branch: main }
+        - { type: command_output, args: [rev-list, --merges, --count, main], equals: "0" }
+        - { type: file_exists, path: .git/rebase-merge, negate: true }
+        - { type: worktree_clean }
+hints:
+  - "`git pull --rebase` : au conflit, écris la ligne `Horaires : 8h-19h · {{.Mine}}` sans marqueurs."
+  - "`git add README.md`, `git rebase --continue`, puis `git push`."
+solution:
+  - git pull -q --rebase || true
+  - |-
+    printf '# {{.Repo}}\nHoraires : 8h-19h · {{.Mine}}\n' > README.md
+  - git add README.md
+  - GIT_EDITOR=true git rebase --continue
+  - git push -q
+recap: |
+  Conflit au pull : on le résout comme les autres, puis `rebase --continue` et `push`.

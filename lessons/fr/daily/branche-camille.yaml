@@ -1,0 +1,46 @@
+id: branche-camille
+vars:
+  Branch: [feature/carte, feature/paiement, fix/panier]
+  Repo: [resto, boutique, appli]
+title: "Relire la branche de Camille"
+explanation: |
+  Camille vient de pousser `{{.Branch}}` sur `serveur:{{.Repo}}.git` et te demande une relecture. Ton clone ne la connaît pas encore.
+
+  Récupère sa branche en local (avec suivi), ajoute un fichier `revue.txt` avec tes remarques dans un commit, et pousse.
+setup:
+  - |
+    set -e
+    git init -q --bare "$GG_REMOTES/{{.Repo}}.git"
+    git clone -q serveur:{{.Repo}}.git "$GG_REMOTES/camille" 2>/dev/null
+    cd "$GG_REMOTES/camille"
+    git config user.name Camille
+    printf '# {{.Repo}}\n' > README.md && git add . && git commit -qm "Crée le projet" && git push -q origin main
+    cd - >/dev/null
+    git clone -q serveur:{{.Repo}}.git .
+    cd "$GG_REMOTES/camille"
+    git switch -qc {{.Branch}}
+    printf 'travail de Camille\n' > camille.txt && git add . && git commit -qm "Propose {{.Branch}}" && git push -q origin {{.Branch}}
+objectives:
+  - id: local
+    text: "`{{.Branch}}` en local, qui suit `origin/{{.Branch}}`"
+    check: { type: branch_tracks, branch: "{{.Branch}}" }
+  - id: review
+    text: "Un commit avec `revue.txt` sur `{{.Branch}}`, poussé"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: revue.txt, ref: "{{.Branch}}" }
+        - { type: file_tracked, path: camille.txt, ref: "{{.Branch}}" }
+        - { type: remote_synced, branch: "{{.Branch}}" }
+hints:
+  - "`git fetch` pour voir la nouvelle branche, puis `git switch {{.Branch}}` : git crée la branche locale et la fait suivre `origin/{{.Branch}}`."
+  - "Crée `revue.txt`, `git add`, `git commit`, puis `git push`."
+solution:
+  - git fetch -q
+  - git switch -q {{.Branch}}
+  - echo 'Relu, ok pour moi' > revue.txt
+  - git add revue.txt
+  - git commit -qm "Relit {{.Branch}}"
+  - git push -q
+recap: |
+  `git fetch` puis `git switch <branche>` : git crée la branche locale qui suit la distante, prête pour `git pull` et `git push`.

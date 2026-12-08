@@ -115,3 +115,49 @@ func TestMigrationV1(t *testing.T) {
 		t.Fatalf("migration : %+v", s.Lessons["a"])
 	}
 }
+
+func TestDaily(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := Load(dir)
+	t0 := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
+	d := s.StartDaily(3, "conflit", t0)
+	if s.StartDaily(3, "conflit", t0.Add(time.Hour)) != d {
+		t.Fatal("rouvrir le défi ne doit pas relancer le chrono")
+	}
+	if got := d.Elapsed(t0.Add(75 * time.Second)); got != 75 {
+		t.Fatalf("chrono = %d", got)
+	}
+	s.DailyHint(3)
+	r, ok := s.SolveDaily(3, 30, t0.Add(125*time.Second))
+	if !ok || r.Stars != 2 || r.XP != 20 || d.Secs != 125 || s.TotalXP() != 20 {
+		t.Fatalf("réussite : %+v, %+v", r, d)
+	}
+	if _, ok := s.SolveDaily(3, 30, t0.Add(time.Hour)); ok {
+		t.Fatal("seule la première réussite compte")
+	}
+	s.DailyHint(3)
+	if d.Hints != 1 || d.Elapsed(t0.Add(time.Hour)) != 125 {
+		t.Fatalf("score modifié après coup : %+v", d)
+	}
+	if s.DailyStreak(3) != 1 || s.DailyStreak(4) != 1 || s.DailyStreak(5) != 0 {
+		t.Fatal("série des défis")
+	}
+	s.StartDaily(4, "reflog", t0.AddDate(0, 0, 1))
+	s.SolveDaily(4, 30, t0.AddDate(0, 0, 1).Add(time.Minute))
+	if s.DailyStreak(4) != 2 {
+		t.Fatalf("série des défis = %d", s.DailyStreak(4))
+	}
+	if err := s.Save(); err != nil {
+		t.Fatal(err)
+	}
+	s2, err := Load(dir)
+	if err != nil || !s2.Daily[3].Solved() || s2.Daily[4].Secs != 60 || s2.TotalXP() != 50 {
+		t.Fatalf("défis mal relus (%v) : %+v", err, s2.Daily)
+	}
+	// Nouveau modèle pour un défi pas encore réussi : il repart de zéro.
+	s2.StartDaily(5, "a", t0)
+	s2.DailyHint(5)
+	if d := s2.StartDaily(5, "b", t0.Add(time.Hour)); d.Hints != 0 || d.Puzzle != "b" {
+		t.Fatalf("modèle changé : %+v", d)
+	}
+}

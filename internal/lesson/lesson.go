@@ -230,6 +230,26 @@ func (l *Lesson) validate() error {
 	if l.Module != mod {
 		return fmt.Errorf("module %d ne correspond pas à l'id (m%d)", l.Module, mod)
 	}
+	return l.validateBody()
+}
+
+// ParseChallenge lit et valide un défi hors cours (défi du jour) : mêmes
+// règles qu'une leçon, sans module ni numéro dans l'id.
+func ParseChallenge(data []byte) (*Lesson, error) {
+	var l Lesson
+	if err := decode(data, &l); err != nil {
+		return nil, err
+	}
+	if l.Module != 0 {
+		return nil, fmt.Errorf("défi %q : pas de module pour un défi", l.ID)
+	}
+	if err := l.validateBody(); err != nil {
+		return nil, fmt.Errorf("défi %q : %w", l.ID, err)
+	}
+	return &l, nil
+}
+
+func (l *Lesson) validateBody() error {
 	if strings.TrimSpace(l.Title) == "" {
 		return errors.New("title requis")
 	}
