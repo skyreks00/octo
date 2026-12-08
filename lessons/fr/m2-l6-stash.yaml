@@ -1,5 +1,5 @@
-id: m3-l2-stash
-module: 3
+id: m2-l6-stash
+module: 2
 title: "Mettre de côté avec git stash"
 xp: 20
 explanation: |
@@ -10,6 +10,7 @@ explanation: |
   ...              # corrige, commite
   git stash pop    # reprend le travail en cours
   git stash list   # ce qui est rangé
+  git stash pop stash@{1}  # un autre que le dernier
   ```
 
   **À toi :** `README.md` contient un travail en cours (ligne « WIP »). Commite d'abord la correction de la faute « Instalation » seule, puis retrouve ton travail en cours.

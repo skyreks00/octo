@@ -1,5 +1,5 @@
-id: m3-l7-defi
-module: 3
+id: m5-l6-defi
+module: 5
 title: "Défi : sauver l'historique"
 xp: 60
 no_hints: true
@@ -58,4 +58,4 @@ solution:
   - GIT_SEQUENCE_EDITOR="sed -e '2,3s/^pick/fixup/' -i.bak" git rebase -q -i HEAD~4
   - git cherry-pick "$(git log experimental --grep='Corrige le code' --format=%H -1)"
 recap: |
-  Module 3 terminé : `amend`, `stash`, `rebase -i`, `reflog`, `cherry-pick`, `bisect`. Avec ça, presque rien n'est irrattrapable.
+  Module 5 terminé : `rebase -i`, `cherry-pick`, `rebase --onto`, `merge --squash`. Tu sais remodeler un historique avant de le partager.

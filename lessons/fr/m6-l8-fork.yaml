@@ -1,0 +1,55 @@
+id: m6-l8-fork
+module: 6
+title: "Contribuer avec un fork"
+xp: 25
+explanation: |
+  Pour contribuer à un projet où tu ne peux pas pousser, on le **forke** : une copie à toi sur le serveur. Ton clone a alors deux remotes :
+
+  ```
+  origin    ton fork : tu y pousses
+  upstream  l'original : tu y récupères
+
+  git remote add upstream <url>
+  git fetch upstream && git merge upstream/main
+  ```
+
+  **À toi :** ton clone vient de ton fork (`serveur:fork.git`). Ajoute `upstream` (`serveur:outil.git`), récupère son correctif sur ton `main`, et pousse-le sur ton fork.
+setup:
+  - |
+    set -e
+    git init -q --bare "$GG_REMOTES/outil.git"
+    git clone -q serveur:outil.git "$GG_REMOTES/camille" 2>/dev/null
+    cd "$GG_REMOTES/camille"
+    git config user.name Camille
+    printf '# Outil\n' > README.md && git add . && git commit -qm "Crée l'outil" && git push -q origin main
+    git clone -q --bare "$GG_REMOTES/outil.git" "$GG_REMOTES/fork.git"
+    printf 'corrigé\n' > bug.txt && git add . && git commit -qm "Corrige un bug" && git push -q origin main
+    cd - >/dev/null
+    git clone -q serveur:fork.git .
+objectives:
+  - id: upstream
+    text: "Remote `upstream` ajouté, correctif sur ton `main`"
+    check:
+      type: all
+      checks:
+        - { type: remote_exists, remote: upstream }
+        - { type: command_output, args: [show, "main:bug.txt"], equals: "corrigé" }
+  - id: push
+    text: "Ton fork (`origin`) a le correctif"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "main:bug.txt"], equals: "corrigé" }
+        - { type: remote_synced, branch: main }
+hints:
+  - "`git remote add upstream serveur:outil.git`, puis `git fetch upstream`."
+  - "`git merge upstream/main`, puis `git push`."
+solution:
+  - git remote add upstream serveur:outil.git
+  - git fetch -q upstream
+  - git merge -q upstream/main
+  - git push -q
+recap: |
+  - Fork : `origin` = ta copie, `upstream` = l'original. `git remote -v` les liste.
+  - Sur GitHub, on ouvre ensuite une *pull request* depuis son fork.
+  - Avant une pull request, mets ta branche à jour avec `upstream/main`.

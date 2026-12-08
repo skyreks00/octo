@@ -252,6 +252,22 @@ func Level(xp int) (level, into, need int) {
 	return level, xp, need
 }
 
+// Rename reporte la progression des leçons renommées (ancien id → nouveau).
+// Une leçon déjà présente sous son nouvel id n'est pas écrasée.
+func (s *State) Rename(renamed map[string]string) {
+	for old, id := range renamed {
+		if l, ok := s.Lessons[old]; ok {
+			if _, exists := s.Lessons[id]; !exists {
+				s.Lessons[id] = l
+			}
+			delete(s.Lessons, old)
+		}
+		if s.Current == old {
+			s.Current = id
+		}
+	}
+}
+
 // UseHint compte un indice utilisé.
 func (s *State) UseHint(id string) { s.lesson(id).HintsUsed++ }
 

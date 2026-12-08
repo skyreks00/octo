@@ -1,0 +1,54 @@
+id: m2-l4-revert
+module: 2
+title: "Annuler un commit partagé (revert)"
+xp: 25
+explanation: |
+  Sur un historique déjà partagé, on ne réécrit pas : `git revert` ajoute un commit qui fait **l'inverse** d'un autre.
+
+  ```
+  git revert <hash>          annule un commit
+  git revert -m 1 <fusion>   annule une fusion entière
+  ```
+
+  `-m 1` : on garde le côté de la branche où la fusion a été faite (le parent 1).
+
+  **À toi :** sur `main` (déjà partagée), annule « Passe en mode debug », puis la fusion de `feature/pub`. Les deux commits restent dans l'historique.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'debug=false\n' > config.txt && printf '<h1>Site</h1>\n' > index.html
+    git add . && git commit -qm "Crée le site"
+    git switch -qc feature/pub
+    printf '<div>Pub</div>\n' > pub.html && git add . && git commit -qm "Ajoute une pub"
+    git switch -q main
+    git merge -q --no-ff -m "Fusionne feature/pub" feature/pub
+    git branch -q -d feature/pub
+    printf 'debug=true\n' > config.txt && git commit -qam "Passe en mode debug"
+    printf '<footer>2027</footer>\n' > footer.html && git add . && git commit -qm "Ajoute le pied de page"
+objectives:
+  - id: debug
+    text: "`debug=false` de nouveau, « Passe en mode debug » toujours dans l'historique"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "main:config.txt"], equals: "debug=false" }
+        - { type: command_output, args: [log, --format=%s, main], pattern: '(?m)^Passe en mode debug$' }
+        - { type: file_tracked, path: footer.html, ref: main }
+  - id: merge
+    text: "Plus de `pub.html`, la fusion toujours dans l'historique"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: pub.html, ref: main, negate: true }
+        - { type: command_output, args: [log, --merges, --format=%s, main], pattern: '(?m)^Fusionne feature/pub$' }
+        - { type: worktree_clean }
+hints:
+  - "`git log --oneline` pour les hash. `git revert <hash>` ouvre l'éditeur pour le message : enregistre et ferme (ou ajoute `--no-edit`)."
+  - "Pour la fusion : `git revert -m 1 <hash de « Fusionne feature/pub »>`."
+solution:
+  - git revert --no-edit "$(git log --grep='mode debug' --format=%H -1)"
+  - git revert --no-edit -m 1 "$(git log --merges --format=%H -1)"
+recap: |
+  - `reset` réécrit (commits locaux), `revert` ajoute (commits partagés).
+  - Une fusion annulée ne se refusionne pas telle quelle : il faudra d'abord annuler le revert.

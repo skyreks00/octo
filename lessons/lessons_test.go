@@ -141,33 +141,33 @@ func TestAlternativeSolutions(t *testing.T) {
 		{"défi : add explicite", "m1-l8-defi", []string{"git init -q", "printf 'node_modules\\n*.log\\n' > .gitignore", "git add index.html style.css .gitignore", "git commit -qm 'Premier commit'", "sed 's/colour/color/' style.css > s && mv s style.css", "git commit -qam 'Corrige le CSS'"}, ""},
 		{"défi : dépendances commitées", "m1-l8-defi", []string{"git init -q", "git add .", "git commit -qm 'Tout'", "printf 'node_modules/\\n*.log\\n' > .gitignore", "sed 's/colour/color/' style.css > s && mv s style.css", "git add .", "git commit -qm 'Corrige le CSS'"}, "ignore"},
 		{"défi : correction dans le 1er commit", "m1-l8-defi", []string{"git init -q", "printf 'node_modules/\\n*.log\\n' > .gitignore", "sed 's/colour/color/' style.css > s && mv s style.css", "git add .", "git commit -qm 'Corrige et crée le site'"}, "fix"},
-		{"checkout -b", "m2-l1-branches", []string{"git checkout -qb feature/menu", "git add menu.html", "git commit -qm 'Ajoute le menu'", "git checkout -q main"}, ""},
-		{"commit sur main", "m2-l1-branches", []string{"git add menu.html", "git commit -qm 'Ajoute le menu'", "git branch feature/menu"}, "commit"},
-		{"merge --no-ff", "m2-l2-merge", []string{"git merge -q --no-ff --no-edit correctif", "git branch -d correctif"}, ""},
-		{"branche gardée", "m2-l2-merge", []string{"git merge -q correctif"}, "deleted"},
-		{"theirs", "m2-l3-conflit", []string{"git merge couleur || true", "git checkout --theirs style.css", "git add style.css", "git commit -q --no-edit"}, ""},
-		{"ours", "m2-l3-conflit", []string{"git merge couleur || true", "git checkout --ours style.css", "git add style.css", "git commit -q --no-edit"}, "green"},
-		{"marqueurs commités", "m2-l3-conflit", []string{"git merge couleur || true", "git add style.css", "git commit -q --no-edit"}, "green"},
-		{"merge au lieu de rebase", "m2-l4-rebase", []string{"git merge -q --no-edit main"}, "linear"},
-		{"rebase --onto", "m2-l4-rebase", []string{"git rebase -q --onto main main~1 feature"}, ""},
-		{"commit en plus", "m3-l1-amend", []string{"git add style.css", "git commit -qm \"Ajoute la page d'accueil\""}, "file"},
-		{"apostrophe typographique", "m3-l1-amend", []string{"git add style.css", "git commit -q --amend -m 'Ajoute la page d’accueil'"}, ""},
-		{"faute gardée", "m3-l1-amend", []string{"git add style.css", "git commit -q --amend --no-edit"}, "message"},
-		{"amend en deux temps", "m3-l1-amend", []string{"git commit -q --amend -m \"Ajoute la page d'accueil\"", "git add style.css", "git commit -q --amend --no-edit"}, ""},
-		{"add -p sans stash", "m3-l2-stash", []string{"cp README.md wip.tmp", "printf '# Outil\\n\\n## Installation\\n\\nmake install\\n' > README.md", "git commit -qam 'Corrige une faute'", "sed 's/Instalation/Installation/' wip.tmp > README.md", "rm wip.tmp"}, ""},
-		{"WIP commité", "m3-l2-stash", []string{"sed 's/Instalation/Installation/' README.md > r && mv r README.md", "git commit -qam 'Corrige une faute'"}, "fix"},
-		{"stash oublié", "m3-l2-stash", []string{"git stash -q", "sed 's/Instalation/Installation/' README.md > r && mv r README.md", "git commit -qam 'Corrige'"}, "wip"},
-		{"rebase -i fixup", "m3-l3-squash", []string{"GIT_SEQUENCE_EDITOR=\"sed '2,4s/^pick/fixup/' -i.bak\" git rebase -q -i HEAD~4"}, ""},
-		{"squash avec message combiné", "m3-l3-squash", []string{"git reset -q --soft HEAD~3", "git commit -qm 'Ajoute le formulaire de contact et corrige'"}, "message"},
-		{"branche de sauvetage", "m3-l4-reflog", []string{"git branch sauvetage 'HEAD@{1}'"}, "back"},
-		{"reset par hash", "m3-l4-reflog", []string{"git reset -q --hard \"$(git rev-parse 'HEAD@{1}')\""}, ""},
-		{"merge de experimental", "m3-l5-cherry-pick", []string{"git merge -q --no-edit experimental"}, "only"},
-		{"cherry-pick -x", "m3-l5-cherry-pick", []string{"git cherry-pick -x experimental~1"}, ""},
-		{"bisect manuel", "m3-l6-bisect", []string{"git bisect start HEAD HEAD~8", "git bisect bad", "git tag coupable \"$(git log main --grep='note 4' --format=%H -1)\"", "git bisect reset"}, ""},
-		{"bisect non terminé", "m3-l6-bisect", []string{"git bisect start HEAD HEAD~8", "git bisect run ./test.sh", "git tag coupable refs/bisect/bad"}, "reset"},
-		{"newsletter avec fusion", "m2-l5-defi", []string{"git merge hotfix || true", "printf '<footer>© 2027 Boutique</footer>\\n' > footer.html", "git commit -qam fusion", "git merge -q --no-ff --no-edit feature/newsletter", "git branch -q -d feature/newsletter"}, "newsletter"},
-		{"tests récupérés par cherry-pick", "m3-l7-defi", []string{"git cherry-pick \"$(git log -g --format=%H --grep='Ajoute les tests' -1)\"", "GIT_SEQUENCE_EDITOR=\"sed -e '2,3s/^pick/fixup/' -i.bak\" git rebase -q -i HEAD~4", "git cherry-pick experimental"}, ""},
-		{"cache cherry-pické aussi", "m3-l7-defi", []string{"git cherry-pick \"$(git log -g --format=%H --grep='Ajoute les tests' -1)\"", "git cherry-pick experimental~1 experimental"}, "fix"},
+		{"checkout -b", "m3-l1-branches", []string{"git checkout -qb feature/menu", "git add menu.html", "git commit -qm 'Ajoute le menu'", "git checkout -q main"}, ""},
+		{"commit sur main", "m3-l1-branches", []string{"git add menu.html", "git commit -qm 'Ajoute le menu'", "git branch feature/menu"}, "commit"},
+		{"merge --no-ff", "m3-l5-merge", []string{"git merge -q --no-ff --no-edit correctif", "git branch -d correctif"}, ""},
+		{"branche gardée", "m3-l5-merge", []string{"git merge -q correctif"}, "deleted"},
+		{"theirs", "m3-l6-conflit", []string{"git merge couleur || true", "git checkout --theirs style.css", "git add style.css", "git commit -q --no-edit"}, ""},
+		{"ours", "m3-l6-conflit", []string{"git merge couleur || true", "git checkout --ours style.css", "git add style.css", "git commit -q --no-edit"}, "green"},
+		{"marqueurs commités", "m3-l6-conflit", []string{"git merge couleur || true", "git add style.css", "git commit -q --no-edit"}, "green"},
+		{"merge au lieu de rebase", "m3-l7-rebase", []string{"git merge -q --no-edit main"}, "linear"},
+		{"rebase --onto", "m3-l7-rebase", []string{"git rebase -q --onto main main~1 feature"}, ""},
+		{"commit en plus", "m2-l2-amend", []string{"git add style.css", "git commit -qm \"Ajoute la page d'accueil\""}, "file"},
+		{"apostrophe typographique", "m2-l2-amend", []string{"git add style.css", "git commit -q --amend -m 'Ajoute la page d’accueil'"}, ""},
+		{"faute gardée", "m2-l2-amend", []string{"git add style.css", "git commit -q --amend --no-edit"}, "message"},
+		{"amend en deux temps", "m2-l2-amend", []string{"git commit -q --amend -m \"Ajoute la page d'accueil\"", "git add style.css", "git commit -q --amend --no-edit"}, ""},
+		{"add -p sans stash", "m2-l6-stash", []string{"cp README.md wip.tmp", "printf '# Outil\\n\\n## Installation\\n\\nmake install\\n' > README.md", "git commit -qam 'Corrige une faute'", "sed 's/Instalation/Installation/' wip.tmp > README.md", "rm wip.tmp"}, ""},
+		{"WIP commité", "m2-l6-stash", []string{"sed 's/Instalation/Installation/' README.md > r && mv r README.md", "git commit -qam 'Corrige une faute'"}, "fix"},
+		{"stash oublié", "m2-l6-stash", []string{"git stash -q", "sed 's/Instalation/Installation/' README.md > r && mv r README.md", "git commit -qam 'Corrige'"}, "wip"},
+		{"rebase -i fixup", "m5-l1-squash", []string{"GIT_SEQUENCE_EDITOR=\"sed '2,4s/^pick/fixup/' -i.bak\" git rebase -q -i HEAD~4"}, ""},
+		{"squash avec message combiné", "m5-l1-squash", []string{"git reset -q --soft HEAD~3", "git commit -qm 'Ajoute le formulaire de contact et corrige'"}, "message"},
+		{"branche de sauvetage", "m2-l5-reflog", []string{"git branch sauvetage 'HEAD@{1}'"}, "back"},
+		{"reset par hash", "m2-l5-reflog", []string{"git reset -q --hard \"$(git rev-parse 'HEAD@{1}')\""}, ""},
+		{"merge de experimental", "m5-l3-cherry-pick", []string{"git merge -q --no-edit experimental"}, "only"},
+		{"cherry-pick -x", "m5-l3-cherry-pick", []string{"git cherry-pick -x experimental~1"}, ""},
+		{"bisect manuel", "m7-l4-bisect", []string{"git bisect start HEAD HEAD~8", "git bisect bad", "git tag coupable \"$(git log main --grep='note 4' --format=%H -1)\"", "git bisect reset"}, ""},
+		{"bisect non terminé", "m7-l4-bisect", []string{"git bisect start HEAD HEAD~8", "git bisect run ./test.sh", "git tag coupable refs/bisect/bad"}, "reset"},
+		{"newsletter avec fusion", "m3-l8-defi", []string{"git merge hotfix || true", "printf '<footer>© 2027 Boutique</footer>\\n' > footer.html", "git commit -qam fusion", "git merge -q --no-ff --no-edit feature/newsletter", "git branch -q -d feature/newsletter"}, "newsletter"},
+		{"tests récupérés par cherry-pick", "m5-l6-defi", []string{"git cherry-pick \"$(git log -g --format=%H --grep='Ajoute les tests' -1)\"", "GIT_SEQUENCE_EDITOR=\"sed -e '2,3s/^pick/fixup/' -i.bak\" git rebase -q -i HEAD~4", "git cherry-pick experimental"}, ""},
+		{"cache cherry-pické aussi", "m5-l6-defi", []string{"git cherry-pick \"$(git log -g --format=%H --grep='Ajoute les tests' -1)\"", "git cherry-pick experimental~1 experimental"}, "fix"},
 		{"ordre inversé", "m4-l1-combiner", []string{"git merge multiplication || true", "printf 'def ajouter(a, b):\\n    return a + b\\n\\ndef multiplier(a, b):\\n    return a * b\\n\\ndef soustraire(a, b):\\n    return a - b\\n' > calc.py", "git commit -qam fusion"}, ""},
 		{"une seule fonction", "m4-l1-combiner", []string{"git merge multiplication || true", "git checkout --ours calc.py", "git commit -qam fusion"}, "both"},
 		{"ours et theirs inversés", "m4-l2-plusieurs-fichiers", []string{"git merge prod || true", "git checkout --ours config.txt", "git checkout --theirs README.md", "git commit -qam fusion"}, "files"},
@@ -178,18 +178,33 @@ func TestAlternativeSolutions(t *testing.T) {
 		{"-X ours", "m4-l5-abort", []string{"git merge --abort", "git merge -q --no-edit -X ours import"}, "theirs"},
 		{"stash apply", "m4-l6-stash", []string{"git stash apply || true", "printf 'couleur=vert\\n' > theme.txt", "git reset -q", "git stash drop -q"}, ""},
 		{"stash oublié", "m4-l6-stash", []string{"git stash pop || true", "printf 'couleur=vert\\n' > theme.txt", "git restore --staged theme.txt"}, "clean"},
-		{"clone dans un sous-dossier", "m5-l1-clone", []string{"git clone -q serveur:projet.git projet"}, "clone"},
-		{"push explicite", "m5-l2-push", []string{"git add contact.html", "git commit -qm 'Ajoute le contact'", "git push -q origin main", "git switch -qc feature/blog", "git push -q --set-upstream origin feature/blog"}, ""},
-		{"push sans -u", "m5-l2-push", []string{"git add contact.html", "git commit -qm 'Ajoute le contact'", "git push -q", "git switch -qc feature/blog", "git push -q origin feature/blog"}, "branch"},
-		{"fetch et merge", "m5-l3-pull", []string{"git fetch -q", "git merge -q origin/main", "git switch -qc docs --track origin/docs"}, ""},
-		{"fetch seul", "m5-l3-pull", []string{"git fetch -q"}, "main"},
-		{"pull en merge", "m5-l4-rejet", []string{"git pull -q --no-rebase --no-edit", "git push -q"}, "linear"},
-		{"pull en merge avec conflit", "m5-l5-pull-conflit", []string{"git pull -q --no-rebase --no-edit || true", "printf '# Boulangerie\\nHoraires : 8h-18h\\n' > README.md", "git commit -qam fusion", "git push -q"}, "linear"},
-		{"push sans résoudre", "m5-l5-pull-conflit", []string{"git pull -q --rebase -X theirs", "git push -q"}, "combined"},
-		{"syntaxe refspec vide", "m5-l6-branches", []string{"git merge -q origin/feature/recherche", "git push -q", "git push -q origin :feature/recherche", "git branch -q -D feature/recherche"}, ""},
-		{"branche distante gardée", "m5-l6-branches", []string{"git merge -q feature/recherche", "git push -q", "git branch -q -d feature/recherche"}, "cleaned"},
-		{"pull en merge", "m5-l7-defi", []string{"git pull -q --no-rebase --no-edit || true", "printf 'prix : 10 € TVA 20 %% + port 5 €\\n' > prix.txt", "git commit -qam fusion", "git merge -q --no-edit origin/feature/paiement", "git push -q", "git push -q origin --delete feature/paiement", "git switch -qc feature/avis", "printf 'avis\\n' > avis.html", "git add avis.html", "git commit -qm avis", "git push -qu origin feature/avis"}, ""},
-		{"paiement non supprimé", "m5-l7-defi", []string{"git pull -q --rebase -X theirs", "git merge -q --no-edit origin/feature/paiement", "git push -q"}, "paiement"},
+		{"clone dans un sous-dossier", "m6-l1-clone", []string{"git clone -q serveur:projet.git projet"}, "clone"},
+		{"push explicite", "m6-l2-push", []string{"git add contact.html", "git commit -qm 'Ajoute le contact'", "git push -q origin main", "git switch -qc feature/blog", "git push -q --set-upstream origin feature/blog"}, ""},
+		{"push sans -u", "m6-l2-push", []string{"git add contact.html", "git commit -qm 'Ajoute le contact'", "git push -q", "git switch -qc feature/blog", "git push -q origin feature/blog"}, "branch"},
+		{"fetch et merge", "m6-l3-pull", []string{"git fetch -q", "git merge -q origin/main", "git switch -qc docs --track origin/docs"}, ""},
+		{"fetch seul", "m6-l3-pull", []string{"git fetch -q"}, "main"},
+		{"pull en merge", "m6-l4-rejet", []string{"git pull -q --no-rebase --no-edit", "git push -q"}, "linear"},
+		{"pull en merge avec conflit", "m6-l5-pull-conflit", []string{"git pull -q --no-rebase --no-edit || true", "printf '# Boulangerie\\nHoraires : 8h-18h\\n' > README.md", "git commit -qam fusion", "git push -q"}, "linear"},
+		{"push sans résoudre", "m6-l5-pull-conflit", []string{"git pull -q --rebase -X theirs", "git push -q"}, "combined"},
+		{"syntaxe refspec vide", "m6-l6-branches", []string{"git merge -q origin/feature/recherche", "git push -q", "git push -q origin :feature/recherche", "git branch -q -D feature/recherche"}, ""},
+		{"branche distante gardée", "m6-l6-branches", []string{"git merge -q feature/recherche", "git push -q", "git branch -q -d feature/recherche"}, "cleaned"},
+		{"pull en merge", "m6-l10-defi", []string{"git pull -q --no-rebase --no-edit || true", "printf 'prix : 10 € TVA 20 %% + port 5 €\\n' > prix.txt", "git commit -qam fusion", "git merge -q --no-edit origin/feature/paiement", "git push -q", "git push -q origin --delete feature/paiement", "git switch -qc feature/avis", "printf 'avis\\n' > avis.html", "git add avis.html", "git commit -qm avis", "git push -qu origin feature/avis"}, ""},
+		{"checkout à l'ancienne", "m2-l1-restore", []string{"git checkout -- menu.txt", "git reset -q prix.txt", "git checkout v1 -- recette.txt"}, ""},
+		{"restore qui jette prix", "m2-l1-restore", []string{"git restore menu.txt", "git restore --staged prix.txt", "git restore prix.txt", "git restore --source=v1 recette.txt"}, "prix"},
+		{"soft d'un coup", "m2-l3-reset", []string{"git reset -q --soft HEAD~3", "git commit -qm 'Ajoute le panier'"}, "gone"},
+		{"reset au lieu de revert", "m2-l4-revert", []string{"git reset -q --hard HEAD~2"}, "debug"},
+		{"mauvais ordre", "m2-l7-defi", []string{"git restore notes.txt", "git revert --no-edit HEAD", "git reset -q --hard 'HEAD@{1}'"}, "facture"},
+		{"hash copiés", "m3-l3-references", []string{"git tag v1 \"$(git log --grep='Étape 1' --format=%h -1)\"", "git tag invite \"$(git log --all --grep='invité' --format=%h -1)\""}, ""},
+		{"checkout du tag", "m3-l4-head-detache", []string{"git checkout -q v1", "printf 'prix=10\\n' > prix.txt", "git commit -qam fix", "git checkout -qb correctif-v1", "git checkout -q main"}, ""},
+		{"branches inversées", "m5-l4-rebase-onto", []string{"git rebase -q --onto main feature/pages feature/api"}, "own"},
+		{"inversées puis réparées", "m5-l4-rebase-onto", []string{"git rebase -q --onto main feature/pages feature/api", "git rebase -q --onto main feature/pages~2 feature/pages"}, ""},
+		{"fusion classique", "m5-l5-merge-squash", []string{"git merge -q --no-ff --no-edit feature/recherche"}, "one"},
+		{"--force", "m6-l7-force-with-lease", []string{"sed 's/Conexion/Connexion/' login.html > l && mv l login.html", "git commit -q -a --amend --no-edit", "git push -q --force"}, ""},
+		{"nouveau commit", "m6-l7-force-with-lease", []string{"sed 's/Conexion/Connexion/' login.html > l && mv l login.html", "git commit -qam fix", "git push -q"}, "amend"},
+		{"tag léger", "m6-l9-tags", []string{"git tag v1.0", "git push -q origin v1.0", "git push -q origin --delete tmp", "git tag -d tmp"}, "tag"},
+		{"branche non fusionnée supprimée", "m8-l3-branches", []string{"git branch -q -D feature/menu feature/footer fix/logo feature/chat", "git branch -m fix/tpyo fix/typo"}, "merged"},
+		{"rm à la main", "m8-l2-clean", []string{"git add notes.md", "git commit -qm notes", "rm -rf build cache.tmp session.tmp"}, ""},
+		{"paiement non supprimé", "m6-l10-defi", []string{"git pull -q --rebase -X theirs", "git merge -q --no-edit origin/feature/paiement", "git push -q"}, "paiement"},
 	}
 	ws, err := engine.OpenWorkspace(t.TempDir())
 	if err != nil {
@@ -281,6 +296,23 @@ func TestNoEditorSpecificInstructions(t *testing.T) {
 					t.Errorf("%s/%s : consigne propre à un éditeur (%q)", lang, l.ID, m)
 				}
 			}
+		}
+	}
+}
+
+// Les leçons renommées pointent vers des leçons qui existent, et aucun
+// ancien id n'est réutilisé (la progression serait mal reportée).
+func TestRenamedLessons(t *testing.T) {
+	c, err := lesson.Load(lessons.FS, lesson.BaseLang)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for old, id := range lessons.Renamed {
+		if c.Index(id) < 0 {
+			t.Errorf("%s → %s : leçon inexistante", old, id)
+		}
+		if c.Index(old) >= 0 {
+			t.Errorf("%s : ancien id encore utilisé", old)
 		}
 	}
 }

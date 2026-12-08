@@ -1,0 +1,53 @@
+id: m8-l1-add-p
+module: 8
+title: "Découper son travail (add -p)"
+xp: 25
+explanation: |
+  Deux changements dans un même fichier peuvent aller dans deux commits. `git add -p` propose chaque bloc modifié et attend ta réponse :
+
+  ```
+  y  stager ce bloc        n  passer
+  s  découper le bloc      q  quitter
+  ```
+
+  `git diff --staged` montre ensuite ce qui partira.
+
+  **À toi :** `calc.py` contient un correctif (en haut) et une nouvelle fonction (en bas). Fais deux commits : « Corrige total » avec le correctif seul, puis « Ajoute mediane ».
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'def total(valeurs):\n    return calcule(valeurs) - 1\n\n\ndef calcule(valeurs):\n    return sum(valeurs)\n\n\ndef compte(valeurs):\n    return len(valeurs)\n' > calc.py
+    git add . && git commit -qm "Crée calc.py"
+    printf 'def total(valeurs):\n    return calcule(valeurs)\n\n\ndef calcule(valeurs):\n    return sum(valeurs)\n\n\ndef compte(valeurs):\n    return len(valeurs)\n\n\ndef mediane(valeurs):\n    return sorted(valeurs)[len(valeurs) // 2]\n' > calc.py
+objectives:
+  - id: fix
+    text: "Un commit « Corrige total » avec le correctif seul"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 3 }
+        - { type: head_message_matches, branch: "main~1", pattern: '^Corrige total$' }
+        - { type: command_output, args: [show, "main~1:calc.py"], pattern: 'mediane', negate: true }
+        - { type: command_output, args: [show, "main~1:calc.py"], pattern: '(?m)return calcule\(valeurs\)$' }
+  - id: feature
+    text: "Puis « Ajoute mediane », `git status` propre"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 3 }
+        - { type: head_message_matches, branch: main, pattern: '^Ajoute mediane$' }
+        - { type: command_output, args: [show, "main:calc.py"], pattern: 'def mediane' }
+        - { type: worktree_clean }
+hints:
+  - "`git add -p calc.py` : `y` pour le premier bloc (le correctif), `n` pour le second."
+  - "`git commit -m \"Corrige total\"`, puis `git commit -am \"Ajoute mediane\"`."
+solution:
+  - cp calc.py complet.tmp
+  - sed -n '1,10p' complet.tmp > calc.py
+  - git commit -qam "Corrige total"
+  - mv complet.tmp calc.py
+  - git commit -qam "Ajoute mediane"
+recap: |
+  - `git add -p` : un commit = une intention, même dans un seul fichier. Marche aussi avec `restore -p` et `stash -p`.
+  - `git diff --staged` avant de commiter : tu vois exactement ce qui part.

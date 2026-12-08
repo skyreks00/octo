@@ -1,0 +1,43 @@
+id: m3-l2-sous-le-capot
+module: 3
+title: "Sous le capot : branches et HEAD"
+xp: 20
+explanation: |
+  Une branche n'est qu'un **fichier qui contient un hash**. `HEAD` est un fichier qui dit sur quelle branche tu es :
+
+  ```
+  $ cat .git/refs/heads/main
+  3f2a9c1e…
+  $ cat .git/HEAD
+  ref: refs/heads/main
+  ```
+
+  **À toi, sans `git branch` ni `git switch` :** crée la branche `copie` sur le commit actuel en écrivant son fichier, puis fais-en la branche courante en modifiant `.git/HEAD`.
+setup:
+  - |
+    set -e
+    git init -q
+    for i in 1 2 3; do printf 'v%s\n' "$i" > app.txt; git add . ; git commit -qm "Version $i"; done
+objectives:
+  - id: branch
+    text: "La branche `copie` existe, sur « Version 3 »"
+    check:
+      type: all
+      checks:
+        - { type: branch_exists, branch: copie }
+        - { type: head_message_matches, branch: copie, pattern: '^Version 3$' }
+  - id: head
+    text: "`copie` est la branche courante"
+    check: { type: current_branch, branch: copie }
+hints:
+  - "`git rev-parse HEAD` affiche le hash du commit actuel. `>` écrit la sortie d'une commande dans un fichier."
+  - "`git rev-parse HEAD > .git/refs/heads/copie`, puis `echo 'ref: refs/heads/copie' > .git/HEAD`."
+solution:
+  - git rev-parse HEAD > .git/refs/heads/copie
+  - |-
+    echo 'ref: refs/heads/copie' > .git/HEAD
+recap: |
+  - Créer une branche = écrire un fichier de 41 octets : c'est instantané.
+  - Branche = pointeur vers un commit, rangé dans `.git/refs/heads/`. Tag = pareil dans `.git/refs/tags/`.
+  - `HEAD` = « où je suis » : une branche, ou directement un commit (HEAD détaché, leçon 4).
+  - Dans la vraie vie, passe par `git branch` et `git switch` : ils vérifient tout pour toi.

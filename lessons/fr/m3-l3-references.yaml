@@ -1,0 +1,46 @@
+id: m3-l3-references
+module: 3
+title: "Se repérer : HEAD~, ^ et hash courts"
+xp: 20
+explanation: |
+  Pas besoin de copier des hash : on désigne un commit **par rapport à un autre**.
+
+  ```
+  HEAD~1, main~1   le parent
+  main~3           3 crans en arrière
+  fusion^2         le 2e parent d'une fusion
+  a1b2c3d          7 caractères d'un hash suffisent
+  ```
+
+  `git log --oneline --graph` pour voir les crans.
+
+  **À toi :** sans copier de hash, pose le tag `v1` sur `main~3`, et le tag `invite` sur le 2e parent de la fusion « Fusionne invite ».
+setup:
+  - |
+    set -e
+    git init -q
+    printf '0\n' > app.txt && git add . && git commit -qm "Crée l'app"
+    printf '1\n' > app.txt && git commit -qam "Étape 1"
+    git switch -qc invite
+    printf 'invité\n' > invite.txt && git add . && git commit -qm "Travail de l'invité"
+    git switch -q main
+    printf '2\n' > app.txt && git commit -qam "Étape 2"
+    git merge -q --no-ff -m "Fusionne invite" invite
+    git branch -q -d invite
+    printf '3\n' > app.txt && git commit -qam "Étape 3"
+objectives:
+  - id: v1
+    text: "Tag `v1` sur `main~3`"
+    check: { type: tag_exists, tag: v1, message: '^Étape 1$' }
+  - id: invite
+    text: "Tag `invite` sur le 2e parent de la fusion"
+    check: { type: tag_exists, tag: invite, message: "^Travail de l'invité$" }
+hints:
+  - "`git tag v1 main~3`. La fusion est le parent de `main` : `main~1`."
+  - "Son 2e parent : `main~1^2`, donc `git tag invite main~1^2`."
+solution:
+  - git tag v1 main~3
+  - git tag invite "main~1^2"
+recap: |
+  - `~N` remonte N parents (toujours le 1er), `^2` prend le 2e parent d'une fusion. Ça se combine : `main~1^2~3`.
+  - Ça marche partout : `git show HEAD~2`, `git diff main~3 main`, `git reset HEAD~1`…

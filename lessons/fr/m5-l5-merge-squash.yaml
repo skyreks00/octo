@@ -1,0 +1,50 @@
+id: m5-l5-merge-squash
+module: 5
+title: "Intégrer en un seul commit (merge --squash)"
+xp: 20
+explanation: |
+  Une branche au brouillon (« wip », « fix »…) peut arriver sur `main` en **un seul commit**, sans commit de fusion : c'est le « Squash and merge » des forges.
+
+  ```
+  git merge --squash feature/recherche
+  git commit -m "Ajoute la recherche"
+  ```
+
+  Le premier prépare tout le travail dans l'index, le second commite.
+
+  **À toi :** intègre `feature/recherche` dans `main` en un seul commit « Ajoute la recherche ».
+setup:
+  - |
+    set -e
+    git init -q
+    printf '# App\n' > README.md && git add . && git commit -qm "Crée l'app"
+    git switch -qc feature/recherche
+    printf 'v1\n' > recherche.js && git add . && git commit -qm "wip"
+    printf 'v2\n' > recherche.js && git commit -qam "fix"
+    printf 'final\n' > recherche.js && git commit -qam "encore un fix"
+    git switch -q main
+objectives:
+  - id: one
+    text: "Un seul nouveau commit « Ajoute la recherche » sur `main`, sans fusion"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 2 }
+        - { type: head_message_matches, branch: main, pattern: '^Ajoute la recherche$' }
+        - { type: command_output, args: [rev-list, --merges, --count, main], equals: "0" }
+  - id: content
+    text: "Avec le travail final de la branche, `git status` propre"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 2 }
+        - { type: command_output, args: [show, "main:recherche.js"], equals: "final" }
+        - { type: worktree_clean }
+hints:
+  - "`git merge --squash feature/recherche`, puis `git commit -m \"Ajoute la recherche\"`."
+solution:
+  - git merge -q --squash feature/recherche
+  - git commit -qm "Ajoute la recherche"
+recap: |
+  - `merge --squash` : un commit propre par fonctionnalité, pas de fusion dans l'historique.
+  - La branche n'est pas marquée comme fusionnée : supprime-la avec `git branch -D`.

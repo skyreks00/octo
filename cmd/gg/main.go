@@ -164,6 +164,7 @@ func load(lang string) (*env, error) {
 	if err != nil {
 		return nil, fmt.Errorf("progression illisible (%s) : %w", filepath.Join(dir, progress.FileName), err)
 	}
+	prog.Rename(lessons.Renamed)
 	return &env{dataDir: dir, ws: ws, course: course, progress: prog}, nil
 }
 

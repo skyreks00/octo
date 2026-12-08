@@ -1,0 +1,45 @@
+id: m7-l3-pickaxe
+module: 7
+title: "Retrouver ce qui a disparu (log -S)"
+xp: 25
+explanation: |
+  Une fonction a disparu et `blame` ne montre que ce qui existe encore. La « pioche » de `git log` cherche les commits qui ont **ajouté ou retiré** un texte :
+
+  ```
+  git log --oneline -S "def calculer_tva"
+  git log --oneline -G "tva\("     même idée, en regex
+  ```
+
+  **À toi :** `calculer_tva` a disparu de `utils.py`. Trouve le commit qui l'a retirée et annule-le, **sans réécrire** l'historique.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'def calculer_tva(x):\n    return x * 1.2\n\n\ndef aide():\n    return "aide"\n' > utils.py
+    printf 'v1\n' > app.py
+    git add . && git commit -qm "Crée utils.py"
+    printf 'v2\n' > app.py && git commit -qam "Améliore l'app"
+    printf 'def aide():\n    return "aide"\n' > utils.py && git commit -qam "Nettoie utils.py"
+    printf 'v3\n' > app.py && git commit -qam "Ajoute le menu"
+    printf 'v4\n' > app.py && git commit -qam "Ajoute la recherche"
+objectives:
+  - id: back
+    text: "`calculer_tva` est de retour dans `utils.py`"
+    check: { type: command_output, args: [show, "main:utils.py"], equals: "def calculer_tva(x):\n    return x * 1.2\n\n\ndef aide():\n    return \"aide\"" }
+  - id: history
+    text: "Par un nouveau commit : le reste est intact"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 6 }
+        - { type: command_output, args: [show, "main:app.py"], equals: "v4" }
+        - { type: command_output, args: [log, --format=%s, main], pattern: '(?m)^Nettoie utils.py$' }
+        - { type: worktree_clean }
+hints:
+  - "`git log --oneline -S \"def calculer_tva\"` liste deux commits : celui qui l'a créée et celui qui l'a retirée."
+  - "`git revert <hash de « Nettoie utils.py »>`."
+solution:
+  - git revert --no-edit "$(git log -S 'def calculer_tva' --format=%H -1)"
+recap: |
+  - `git log -S <texte>` trouve quand un texte est apparu ou a disparu ; `-G <regex>` aussi quand il a changé.
+  - Combine avec `-p` pour voir le diff de chaque commit trouvé.

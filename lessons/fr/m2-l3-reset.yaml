@@ -1,0 +1,54 @@
+id: m2-l3-reset
+module: 2
+title: "Défaire des commits (reset)"
+xp: 25
+explanation: |
+  `git reset <commit>` recule la branche courante (`HEAD~1` = le commit d'avant, `HEAD~2` = deux avant). Le mode décide du sort du travail :
+
+  ```
+  git reset --soft HEAD~2   travail gardé, stagé
+  git reset HEAD~2          gardé, non stagé (mixed)
+  git reset --hard HEAD~2   travail effacé !
+  ```
+
+  **À toi :**
+  1. « Essai raté » doit disparaître, avec son travail.
+  2. « wip 1 » et « wip 2 » doivent devenir **un seul** commit « Ajoute le panier ».
+setup:
+  - |
+    set -e
+    git init -q
+    printf '# Boutique\n' > README.md && git add . && git commit -qm "Crée la boutique"
+    printf 'panier v1\n' > panier.txt && git add . && git commit -qm "wip 1"
+    printf 'panier v2\n' > panier.txt && git commit -qam "wip 2"
+    printf 'essai\n' > essai.txt && git add . && git commit -qm "Essai raté"
+objectives:
+  - id: gone
+    text: "« Essai raté » a disparu, `essai.txt` aussi"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [log, --format=%s, main], pattern: '(?m)^Essai raté$', negate: true }
+        - { type: file_tracked, path: essai.txt, ref: main, negate: true }
+        - { type: file_exists, path: essai.txt, negate: true }
+  - id: squashed
+    text: "Un seul commit « Ajoute le panier » avec `panier v2`, `git status` propre"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 2 }
+        - { type: head_message_matches, branch: main, pattern: '^Ajoute le panier$' }
+        - { type: command_output, args: [show, "main:panier.txt"], equals: "panier v2" }
+        - { type: file_tracked, path: essai.txt, ref: main, negate: true }
+        - { type: worktree_clean }
+hints:
+  - "Dans l'ordre : d'abord `git reset --hard HEAD~1` (efface l'essai), puis `git reset --soft HEAD~2`."
+  - "Après le `--soft`, le travail des deux wip est stagé : `git commit -m \"Ajoute le panier\"`."
+solution:
+  - git reset -q --hard HEAD~1
+  - git reset -q --soft HEAD~2
+  - git commit -qm "Ajoute le panier"
+recap: |
+  - Seulement sur des commits pas encore partagés.
+  - `--soft` garde tout stagé (idéal pour refaire des commits), `--mixed` (par défaut) garde sur le disque, `--hard` efface.
+  - Un `--hard` de trop ? Le reflog (leçon 5) le rattrape.

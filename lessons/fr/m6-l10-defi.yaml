@@ -1,5 +1,5 @@
-id: m5-l7-defi
-module: 5
+id: m6-l10-defi
+module: 6
 title: "Défi : une journée en équipe"
 xp: 70
 no_hints: true
@@ -70,4 +70,4 @@ solution:
   - git commit -qm "Ajoute la page des avis"
   - git push -qu origin feature/avis
 recap: |
-  Module 5 terminé : cloner, pousser, récupérer, intégrer avant de pousser, résoudre un conflit au pull, nettoyer les branches. Tu es prêt pour un vrai projet d'équipe.
+  Module 6 terminé : cloner, pousser, récupérer, intégrer avant de pousser, résoudre un conflit au pull, nettoyer les branches. Tu es prêt pour un vrai projet d'équipe.

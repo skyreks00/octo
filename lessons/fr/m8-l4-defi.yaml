@@ -1,0 +1,60 @@
+id: m8-l4-defi
+module: 8
+title: "Défi : la boîte à outils"
+xp: 50
+no_hints: true
+explanation: |
+  **Défi sans indice.** Avant de partir en vacances, range ton dépôt :
+
+  1. `app.js` contient un correctif (en haut) et un essai (en bas) : commite **seulement** le correctif, en « Corrige le titre ». L'essai reste non commité.
+  2. Supprime les fichiers non suivis (`*.log`, `tmp/`).
+  3. Supprime les branches déjà fusionnées et renomme `feature/serach` en `feature/search`.
+
+  F4 remet tout à zéro.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'titre = "Acceuil"\n\n\n\n\n\n\nexport default titre\n' > app.js
+    git add . && git commit -qm "Crée l'app"
+    git switch -qc feature/vieille && printf 'x\n' > vieille.txt && git add . && git commit -qm "Ancienne fonction"
+    git switch -q main && git merge -q --no-ff --no-edit feature/vieille
+    git switch -qc feature/serach && printf 'recherche\n' > recherche.js && git add . && git commit -qm "Commence la recherche"
+    git switch -q main
+    printf 'titre = "Accueil"\n\n\n\n\n\n\nexport default titre\nessai()\n' > app.js
+    printf 'erreur\n' > debug.log && mkdir -p tmp && printf 'x' > tmp/cache
+objectives:
+  - id: commit
+    text: "« Corrige le titre » avec le correctif seul, l'essai toujours là, non commité"
+    check:
+      type: all
+      checks:
+        - { type: head_message_matches, branch: main, pattern: '^Corrige le titre$' }
+        - { type: command_output, args: [show, "main:app.js"], pattern: 'Accueil' }
+        - { type: command_output, args: [show, "main:app.js"], pattern: 'essai', negate: true }
+        - { type: file_content_matches, path: app.js, pattern: 'essai\(\)' }
+  - id: clean
+    text: "Plus aucun fichier non suivi"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [ls-files, --others, --exclude-standard], equals: "" }
+        - { type: head_message_matches, branch: main, pattern: '^Corrige le titre$' }
+  - id: branches
+    text: "Branches fusionnées supprimées, `feature/search` renommée"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [for-each-ref, --merged=main, "--format=%(refname:short)", refs/heads/], equals: main }
+        - { type: branch_exists, branch: feature/search }
+        - { type: branch_exists, branch: feature/serach, negate: true }
+solution:
+  - cp app.js complet.tmp
+  - sed '$d' complet.tmp > app.js
+  - git commit -qam "Corrige le titre"
+  - mv complet.tmp app.js
+  - git clean -q -f -d
+  - git branch -q -d feature/vieille
+  - git branch -m feature/serach feature/search
+recap: |
+  Module 8 terminé : `add -p`, `clean`, `branch --merged`, `-d`, `-m`. Et c'est la fin du cours : bravo ! Le défi du jour t'attend chaque matin (`gg daily`).

@@ -1,5 +1,5 @@
-id: m2-l5-defi
-module: 2
+id: m3-l8-defi
+module: 3
 title: "Défi : une journée de branches"
 xp: 50
 no_hints: true
@@ -66,4 +66,4 @@ solution:
   - git merge -q --ff-only feature/newsletter
   - git branch -q -d feature/newsletter
 recap: |
-  Module 2 terminé : créer, fusionner, résoudre, rebaser. Le module 4 va beaucoup plus loin sur les conflits.
+  Module 3 terminé : créer, comprendre, fusionner, résoudre, rebaser. Le module 4 va beaucoup plus loin sur les conflits.

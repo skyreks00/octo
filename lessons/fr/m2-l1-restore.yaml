@@ -1,0 +1,54 @@
+id: m2-l1-restore
+module: 2
+title: "Annuler une modification (restore)"
+xp: 15
+explanation: |
+  `git restore` remet un fichier dans un état connu, à chaque étage :
+
+  ```
+  git restore f              annule les modifs du disque
+  git restore --staged f     retire de l'index, garde
+  git restore --source=v1 f  version d'un commit/tag
+  ```
+
+  Attention : `git restore f` jette tes modifications, sans retour possible.
+
+  **À toi :**
+  1. `menu.txt` a été modifié par erreur : annule.
+  2. `prix.txt` a été stagé trop tôt : retire-le de l'index, **garde** la modification.
+  3. Remets `recette.txt` tel qu'il était dans le tag `v1`.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'entrée\nplat\n' > menu.txt
+    printf 'prix=10\n' > prix.txt
+    printf 'farine 200g\n' > recette.txt
+    git add . && git commit -qm "Crée la carte" && git tag v1
+    printf 'farine 500g\nsel\n' > recette.txt && git commit -qam "Modifie la recette"
+    printf 'n importe quoi\n' > menu.txt
+    printf 'prix=12\n' > prix.txt && git add prix.txt
+objectives:
+  - id: menu
+    text: "`menu.txt` revient à sa version commitée"
+    check: { type: command_output, args: [diff, HEAD, --, menu.txt], equals: "" }
+  - id: prix
+    text: "`prix.txt` n'est plus stagé, mais garde `prix=12`"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [diff, --cached, --name-only, --, prix.txt], equals: "" }
+        - { type: file_content_matches, path: prix.txt, pattern: 'prix=12' }
+  - id: recette
+    text: "`recette.txt` identique à celui de `v1`"
+    check: { type: command_output, args: [diff, v1, --, recette.txt], equals: "" }
+hints:
+  - "`git status` dit pour chaque fichier comment l'annuler."
+  - "`git restore menu.txt`, `git restore --staged prix.txt`, `git restore --source=v1 recette.txt`."
+solution:
+  - git restore menu.txt
+  - git restore --staged prix.txt
+  - git restore --source=v1 recette.txt
+recap: |
+  - `git restore <f>` : disque ← index. `--staged` : index ← HEAD. `--source=<commit>` : n'importe quelle version, même d'une autre branche.
+  - L'ancienne forme `git checkout -- <f>` fait la même chose.

@@ -1,5 +1,5 @@
-id: m3-l4-reflog
-module: 3
+id: m2-l5-reflog
+module: 2
 title: "Récupérer des commits perdus (reflog)"
 xp: 25
 explanation: |

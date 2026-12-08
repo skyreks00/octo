@@ -1,5 +1,5 @@
-id: m3-l6-bisect
-module: 3
+id: m7-l4-bisect
+module: 7
 title: "Trouver le commit fautif (bisect)"
 xp: 30
 explanation: |

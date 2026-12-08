@@ -1,0 +1,53 @@
+id: m6-l9-tags
+module: 6
+title: "Publier une version (tags)"
+xp: 25
+explanation: |
+  Une version se marque d'un tag **annoté** (auteur, date, message). Les tags ne partent pas avec `git push` :
+
+  ```
+  git tag -a v1.0 -m "Version 1.0"
+  git push origin v1.0          un tag
+  git push origin --delete tmp  supprime sur le serveur
+  git tag -d tmp                supprime en local
+  ```
+
+  **À toi :**
+  1. Pose un tag annoté `v1.0` sur « Prépare la 1.0 » (le dernier commit) et publie-le.
+  2. Un tag `tmp` est parti sur le serveur par erreur : supprime-le partout.
+setup:
+  - |
+    set -e
+    git init -q --bare "$GG_REMOTES/outil.git"
+    git clone -q serveur:outil.git . 2>/dev/null
+    printf 'essai\n' > essai.txt && git add . && git commit -qm "Essaie un truc" && git tag tmp
+    printf '1.0\n' > VERSION && git add . && git commit -qm "Prépare la 1.0"
+    git push -q origin main --tags
+objectives:
+  - id: tag
+    text: "Tag annoté `v1.0` sur « Prépare la 1.0 », publié"
+    check:
+      type: all
+      checks:
+        - { type: tag_exists, tag: v1.0, message: '^Prépare la 1\.0$' }
+        - { type: command_output, args: [cat-file, -t, v1.0], equals: "tag" }
+        - { type: command_output, args: [ls-remote, --tags, origin], pattern: 'refs/tags/v1\.0' }
+  - id: tmp
+    text: "Plus de tag `tmp`, ni en local ni sur le serveur"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [ls-remote, --tags, origin], pattern: 'refs/tags/v1\.0' }
+        - { type: command_output, args: [ls-remote, --tags, origin], pattern: '(?m)refs/tags/tmp$', negate: true }
+        - { type: tag_exists, tag: tmp, negate: true }
+hints:
+  - "`git tag -a v1.0 -m \"Version 1.0\"`, puis `git push origin v1.0`."
+  - "`git push origin --delete tmp` et `git tag -d tmp`."
+solution:
+  - git tag -a v1.0 -m "Version 1.0"
+  - git push -q origin v1.0
+  - git push -q origin --delete tmp
+  - git tag -d tmp >/dev/null
+recap: |
+  - `git tag -a` pour une version, `git push origin <tag>` pour la publier (`--tags` envoie tout : prudence).
+  - Un tag mal placé et pas encore poussé se déplace avec `git tag -f <tag> <commit>`.

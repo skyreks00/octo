@@ -1,0 +1,53 @@
+id: m2-l7-defi
+module: 2
+title: "Défi : lundi matin"
+xp: 50
+no_hints: true
+explanation: |
+  **Défi sans indice.** Le week-end a été rude :
+
+  1. Un `git reset --hard` a fait perdre « Ajoute la facture » : ramène-le sur `main`.
+  2. « Active le mode debug » est déjà partagé : annule-le **sans réécrire** l'historique.
+  3. `notes.txt` a été modifié par erreur : annule la modification.
+
+  Termine avec un `git status` propre. Attention à l'ordre ! F4 remet tout à zéro.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'debug=false\n' > config.txt && printf 'à lire\n' > notes.txt
+    git add . && git commit -qm "Crée l'app"
+    printf 'debug=true\n' > config.txt && git commit -qam "Active le mode debug"
+    printf 'facture\n' > facture.txt && git add . && git commit -qm "Ajoute la facture"
+    git reset -q --hard HEAD~1
+    printf 'brouillon effacé\n' > notes.txt
+objectives:
+  - id: facture
+    text: "« Ajoute la facture » est de retour sur `main`"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: facture.txt, ref: main }
+        - { type: command_output, args: [log, --format=%s, main], pattern: '(?m)^Ajoute la facture$' }
+  - id: debug
+    text: "Le mode debug est annulé, sans réécriture"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "main:config.txt"], equals: "debug=false" }
+        - { type: command_output, args: [log, --format=%s, main], pattern: '(?m)^Active le mode debug$' }
+        - { type: file_tracked, path: facture.txt, ref: main }
+  - id: notes
+    text: "`notes.txt` intact, `git status` propre"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [diff, HEAD, --, notes.txt], equals: "" }
+        - { type: file_tracked, path: facture.txt, ref: main }
+        - { type: worktree_clean }
+solution:
+  - git restore notes.txt
+  - git reset -q --hard "HEAD@{1}"
+  - git revert --no-edit "$(git log --grep='mode debug' --format=%H -1)"
+recap: |
+  Module 2 terminé : `restore`, `amend`, `reset`, `revert`, `reflog`, `stash`. Tu sais annuler à chaque étage, sans paniquer.

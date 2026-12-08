@@ -169,3 +169,15 @@ func TestDaily(t *testing.T) {
 		t.Fatalf("défi réussi modifié : %+v", d)
 	}
 }
+
+func TestRename(t *testing.T) {
+	s, _ := Load(t.TempDir())
+	s.Complete("m3-l1-amend", 15, 3, time.Now())
+	s.Complete("m2-l1-branches", 15, 2, time.Now())
+	s.Complete("m3-l1-branches", 15, 1, time.Now()) // déjà là sous le nouvel id
+	s.Current = "m3-l1-amend"
+	s.Rename(map[string]string{"m3-l1-amend": "m2-l2-amend", "m2-l1-branches": "m3-l1-branches"})
+	if s.Stars("m2-l2-amend") != 3 || s.Stars("m3-l1-branches") != 1 || s.Done("m3-l1-amend") || s.Current != "m2-l2-amend" {
+		t.Fatalf("renommage : %+v, courant %s", s.Lessons, s.Current)
+	}
+}

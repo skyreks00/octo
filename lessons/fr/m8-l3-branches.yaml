@@ -1,0 +1,54 @@
+id: m8-l3-branches
+module: 8
+title: "Ranger ses branches"
+xp: 20
+explanation: |
+  Les branches s'accumulent. Quelques commandes pour faire le tri :
+
+  ```
+  git branch --merged       déjà fusionnées dans HEAD
+  git branch --no-merged    pas encore fusionnées
+  git branch -d nom         supprime (si fusionnée)
+  git branch -m ancien nouveau   renomme
+  ```
+
+  `-d` refuse de supprimer une branche non fusionnée : c'est une sécurité (`-D` force).
+
+  **À toi :** depuis `main`, supprime toutes les branches déjà fusionnées, garde `feature/chat` (pas fusionnée), et renomme `fix/tpyo` en `fix/typo`.
+setup:
+  - |
+    set -e
+    git init -q
+    printf '# App\n' > README.md && git add . && git commit -qm "Crée l'app"
+    for b in feature/menu feature/footer fix/logo; do
+      git switch -qc $b && printf '%s\n' "$b" > "$(echo $b | tr / -).txt" && git add . && git commit -qm "Travaille sur $b"
+      git switch -q main && git merge -q --no-edit --no-ff $b
+    done
+    git switch -qc feature/chat && printf 'chat\n' > chat.txt && git add . && git commit -qm "Commence le chat"
+    git switch -qc fix/tpyo main && printf 'typo\n' > typo.txt && git add . && git commit -qm "Corrige une faute"
+    git switch -q main
+objectives:
+  - id: merged
+    text: "Plus de branche déjà fusionnée (sauf `main`)"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [for-each-ref, --merged=main, "--format=%(refname:short)", refs/heads/], equals: main }
+        - { type: branch_exists, branch: feature/chat }
+  - id: rename
+    text: "`fix/tpyo` renommée en `fix/typo`"
+    check:
+      type: all
+      checks:
+        - { type: branch_exists, branch: fix/typo }
+        - { type: branch_exists, branch: fix/tpyo, negate: true }
+        - { type: head_message_matches, branch: fix/typo, pattern: '^Corrige une faute$' }
+hints:
+  - "`git branch --merged` les liste ; `git branch -d feature/menu feature/footer fix/logo`."
+  - "`git branch -m fix/tpyo fix/typo`."
+solution:
+  - git branch -q -d feature/menu feature/footer fix/logo
+  - git branch -m fix/tpyo fix/typo
+recap: |
+  - `--merged` / `--no-merged` pour trier, `-d` pour supprimer en sécurité, `-m` pour renommer.
+  - Sur le serveur : `git push origin --delete <branche>`, et `git fetch --prune` chez les autres.

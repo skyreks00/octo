@@ -1,5 +1,5 @@
-id: m3-l5-cherry-pick
-module: 3
+id: m5-l3-cherry-pick
+module: 5
 title: "Récupérer un seul commit (cherry-pick)"
 xp: 20
 explanation: |

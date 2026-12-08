@@ -1,0 +1,45 @@
+id: m8-l2-clean
+module: 8
+title: "Faire le ménage (git clean)"
+xp: 15
+explanation: |
+  `git clean` supprime les fichiers **non suivis**. C'est irréversible : on regarde toujours avant.
+
+  ```
+  git clean -n -d   liste, sans rien supprimer
+  git clean -f -d   supprime fichiers et dossiers
+  git clean -f -X   seulement les fichiers ignorés
+  ```
+
+  **À toi :** commite `notes.md`, puis supprime tout le reste du non-suivi (`build/`, `*.tmp`). Termine avec un `git status` propre.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'app\n' > app.txt && git add . && git commit -qm "Crée l'app"
+    mkdir -p build/cache && printf 'x' > build/app.bin && printf 'x' > build/cache/a.o
+    printf 'x' > cache.tmp && printf 'x' > session.tmp
+    printf 'à garder\n' > notes.md
+objectives:
+  - id: note
+    text: "`notes.md` commité"
+    check: { type: file_tracked, path: notes.md, ref: main }
+  - id: clean
+    text: "Plus de `build/` ni de `*.tmp`, `git status` propre"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: notes.md, ref: main }
+        - { type: file_exists, path: build, negate: true }
+        - { type: file_exists, path: cache.tmp, negate: true }
+        - { type: worktree_clean }
+hints:
+  - "`git add notes.md` et commite d'abord. Puis `git clean -n -d` pour voir."
+  - "`git clean -f -d`."
+solution:
+  - git add notes.md
+  - git commit -qm "Ajoute les notes"
+  - git clean -q -f -d
+recap: |
+  - `git clean -n` montre, `-f` supprime, `-d` inclut les dossiers, `-x` inclut les fichiers ignorés.
+  - `git clean -i` propose un menu pour choisir.

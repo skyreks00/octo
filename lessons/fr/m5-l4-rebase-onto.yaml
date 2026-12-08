@@ -1,0 +1,49 @@
+id: m5-l4-rebase-onto
+module: 5
+title: "Changer de base (rebase --onto)"
+xp: 30
+explanation: |
+  `feature/pages` a été créée à partir de `feature/api`, qui est abandonnée. Un simple `git rebase main` emporterait aussi les commits d'api. `--onto` choisit exactement quoi déplacer :
+
+  ```
+  git rebase --onto main feature/api feature/pages
+  ```
+
+  Lis-le ainsi : « prends les commits de `feature/pages` qui ne sont pas dans `feature/api`, et pose-les sur `main` ». L'ordre compte : nouvelle base, ancienne base, branche à déplacer.
+
+  **À toi :** `feature/pages` ne doit garder que ses deux commits, posés sur `main`.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'v1\n' > README.md && git add . && git commit -qm "Crée le projet"
+    git switch -qc feature/api
+    printf 'a1\n' > api.txt && git add . && git commit -qm "Commence l'api"
+    printf 'a1\na2\n' > api.txt && git commit -qam "Continue l'api"
+    git switch -qc feature/pages
+    printf 'p1\n' > pages.txt && git add . && git commit -qm "Commence les pages"
+    printf 'p1\np2\n' > pages.txt && git commit -qam "Continue les pages"
+objectives:
+  - id: own
+    text: "`feature/pages` ne contient plus rien de `feature/api`"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: api.txt, ref: feature/pages, negate: true }
+        - { type: command_output, args: [show, "feature/pages:pages.txt"], equals: "p1\np2" }
+  - id: base
+    text: "Ses deux commits reposent directement sur `main`"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: api.txt, ref: feature/pages, negate: true }
+        - { type: branch_merged_into, branch: main, into: feature/pages }
+        - { type: commit_count, branch: feature/pages, n: 3 }
+hints:
+  - "`git rebase --onto main feature/api feature/pages`. Inverser les deux branches déplacerait la mauvaise !"
+  - "Raté ? `git reflog` ou `git reset --hard ORIG_HEAD` annule le dernier rebase."
+solution:
+  - git rebase -q --onto main feature/api feature/pages
+recap: |
+  - `rebase --onto <nouvelle> <ancienne> <branche>` déplace une partie de branche.
+  - `<ancienne>` peut être un commit : `feature/pages~2` = « tout sauf ses 2 derniers commits ».

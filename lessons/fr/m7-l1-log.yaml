@@ -1,0 +1,48 @@
+id: m7-l1-log
+module: 7
+title: "Fouiller l'historique (git log)"
+xp: 20
+explanation: |
+  `git log` sait filtrer, et les filtres se combinent :
+
+  ```
+  git log --oneline --author=Camille
+  git log --oneline --grep=facture   dans les messages
+  git log --oneline -- style.css     touche ce fichier
+  git log --oneline --since=2.weeks
+  git show <hash>                    un commit en détail
+  ```
+
+  **À toi :** pose trois tags : `camille` sur le dernier commit de Camille, `facture` sur le commit dont le message parle de facture, et `css` sur le **premier** commit qui a touché `style.css`.
+setup:
+  - |
+    set -e
+    git init -q
+    c() { GIT_AUTHOR_NAME="$1" GIT_AUTHOR_EMAIL="dev@equipe.test" git commit -qm "$2"; }
+    printf 'app\n' > app.js && git add . && c Sami "Crée l'app"
+    printf 'h1 {}\n' > style.css && git add . && c Léa "Ajoute le style"
+    printf 'app v2\n' > app.js && git add . && c Camille "Ajoute le panier"
+    printf 'total\n' > facture.js && git add . && c Sami "Génère la facture en PDF"
+    printf 'h1 { color: red; }\n' > style.css && git add . && c Noé "Colore les titres"
+    printf 'app v3\n' > app.js && git add . && c Camille "Corrige le panier"
+    printf 'app v4\n' > app.js && git add . && c Noé "Ajoute la recherche"
+objectives:
+  - id: camille
+    text: "Tag `camille` sur le dernier commit de Camille"
+    check: { type: tag_exists, tag: camille, message: '^Corrige le panier$' }
+  - id: facture
+    text: "Tag `facture` sur le commit qui parle de facture"
+    check: { type: tag_exists, tag: facture, message: '^Génère la facture en PDF$' }
+  - id: css
+    text: "Tag `css` sur le premier commit qui a touché `style.css`"
+    check: { type: tag_exists, tag: css, message: '^Ajoute le style$' }
+hints:
+  - "`git log --oneline --author=Camille -1` donne le plus récent. `git tag camille <hash>`."
+  - "`git log --oneline --grep=facture`, puis `git log --oneline --reverse -- style.css` (le plus ancien en premier)."
+solution:
+  - git tag camille "$(git log --author=Camille --format=%H -1)"
+  - git tag facture "$(git log --grep=facture --format=%H -1)"
+  - git tag css "$(git log --reverse --format=%H -- style.css | head -1)"
+recap: |
+  - `--author`, `--grep`, `-- <fichier>`, `--since` : les filtres de `git log`.
+  - `-n 5` limite, `--reverse` inverse, `--stat` montre les fichiers touchés.

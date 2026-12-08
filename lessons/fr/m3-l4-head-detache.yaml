@@ -1,0 +1,52 @@
+id: m3-l4-head-detache
+module: 3
+title: "Voyager dans le passé (HEAD détaché)"
+xp: 20
+explanation: |
+  `git switch --detach <commit>` place `HEAD` directement sur un commit, sans branche : idéal pour explorer ou tester une ancienne version.
+
+  ```
+  git switch --detach v1    aller sur v1
+  git switch -c correctif   garder ce qu'on y a fait
+  git switch main           revenir
+  ```
+
+  En HEAD détaché, tes commits n'appartiennent à **aucune** branche : sans `switch -c`, ils se perdent.
+
+  **À toi :** la version `v1` a un bug dans `prix.txt`. Va sur `v1`, corrige (`prix=10`) dans un commit, garde-le dans une branche `correctif-v1`, et reviens sur `main`.
+setup:
+  - |
+    set -e
+    git init -q
+    printf '# Boutique\n' > README.md && git add . && git commit -qm "Crée la boutique"
+    printf 'prix=1O\n' > prix.txt && git add . && git commit -qm "Ajoute les prix" && git tag v1
+    printf 'nouveau\n' > nouveautes.txt && git add . && git commit -qm "Ajoute les nouveautés"
+objectives:
+  - id: fix
+    text: "La branche `correctif-v1` part de `v1` et corrige le prix"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "correctif-v1:prix.txt"], equals: "prix=10" }
+        - { type: commit_count, branch: correctif-v1, n: 3 }
+        - { type: file_tracked, path: nouveautes.txt, ref: correctif-v1, negate: true }
+  - id: main
+    text: "Retour sur `main`"
+    check:
+      type: all
+      checks:
+        - { type: current_branch, branch: main }
+        - { type: branch_exists, branch: correctif-v1 }
+hints:
+  - "`git switch --detach v1`, corrige `prix.txt` (un zéro, pas un O), puis `git commit -am \"Corrige le prix\"`."
+  - "`git switch -c correctif-v1` garde le commit, puis `git switch main`."
+solution:
+  - git switch -q --detach v1
+  - |-
+    printf 'prix=10\n' > prix.txt
+  - git commit -qam "Corrige le prix"
+  - git switch -qc correctif-v1
+  - git switch -q main
+recap: |
+  - HEAD détaché = sur un commit, pas sur une branche. `git status` le signale.
+  - Avant de partir, `git switch -c <nom>` garde le travail ; sinon, le reflog le retrouve.

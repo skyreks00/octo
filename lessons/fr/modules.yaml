@@ -1,10 +1,16 @@
 - number: 1
   title: "Les bases"
 - number: 2
-  title: "Branches"
+  title: "Annuler sans paniquer"
 - number: 3
-  title: "Réparer et réécrire l'historique"
+  title: "Branches"
 - number: 4
   title: "Conflits"
 - number: 5
-  title: "Travailler en équipe (remotes)"
+  title: "Réécrire l'historique"
+- number: 6
+  title: "Travailler en équipe"
+- number: 7
+  title: "Enquêter dans l'historique"
+- number: 8
+  title: "Boîte à outils"

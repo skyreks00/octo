@@ -1,10 +1,16 @@
 - number: 1
   title: "The basics"
 - number: 2
-  title: "Branches"
+  title: "Undo without panic"
 - number: 3
-  title: "Fixing and rewriting history"
+  title: "Branches"
 - number: 4
   title: "Conflicts"
 - number: 5
-  title: "Working as a team (remotes)"
+  title: "Rewriting history"
+- number: 6
+  title: "Working as a team"
+- number: 7
+  title: "Investigating history"
+- number: 8
+  title: "Toolbox"

@@ -1,0 +1,50 @@
+id: m5-l2-rebase-interactif
+module: 5
+title: "Supprimer, renommer, réordonner (rebase -i)"
+xp: 30
+explanation: |
+  Dans `git rebase -i`, chaque ligne est un commit et le mot devant dit quoi en faire ; l'ordre des lignes est l'ordre des commits :
+
+  ```
+  pick   garder tel quel
+  reword garder, mais changer le message
+  drop   supprimer le commit
+  ```
+
+  1. `git rebase -i HEAD~3` ouvre la liste dans ton éditeur ; 2. change les mots, enregistre et ferme ; 3. pour un `reword`, git rouvre ensuite le message.
+
+  **À toi :** supprime « Ajoute des logs de debug » et corrige le message « Corrige le pannier » en « Corrige le panier ».
+setup:
+  - |
+    set -e
+    git init -q
+    printf '# Boutique\n' > README.md && git add . && git commit -qm "Crée la boutique"
+    printf 'panier v1\n' > panier.js && git add . && git commit -qm "Ajoute le panier"
+    printf 'console.log(1)\n' > debug.js && git add . && git commit -qm "Ajoute des logs de debug"
+    printf 'panier v2\n' > panier.js && git commit -qam "Corrige le pannier"
+objectives:
+  - id: drop
+    text: "« Ajoute des logs de debug » a disparu (et `debug.js` avec)"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [log, --format=%s, main], pattern: '(?m)^Ajoute des logs de debug$', negate: true }
+        - { type: file_tracked, path: debug.js, ref: main, negate: true }
+  - id: reword
+    text: "Le message dit « Corrige le panier », rebase terminé"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [log, --format=%s, main], pattern: '(?m)^Corrige le panier$' }
+        - { type: command_output, args: [log, --format=%s, main], pattern: 'pannier', negate: true }
+        - { type: command_output, args: [show, "main:panier.js"], equals: "panier v2" }
+        - { type: file_exists, path: .git/rebase-merge, negate: true }
+hints:
+  - "`git rebase -i HEAD~3`. Les commits sont listés du plus ancien (en haut) au plus récent."
+  - "Mets `drop` devant « Ajoute des logs de debug » et `reword` devant « Corrige le pannier ». Enregistre, ferme, puis corrige le message qui s'ouvre."
+solution:
+  - |-
+    GIT_SEQUENCE_EDITOR="sed -i.bak -e 2s/^pick/drop/ -e 3s/^pick/reword/" GIT_EDITOR="sed -i.bak s/pannier/panier/" git rebase -q -i HEAD~3
+recap: |
+  - `rebase -i` : `pick`, `reword`, `edit`, `squash`, `fixup`, `drop`, et l'ordre des lignes.
+  - Ça réécrit les commits (nouveaux hash) : à faire avant de pousser.

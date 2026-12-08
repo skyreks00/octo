@@ -1,0 +1,49 @@
+id: m6-l7-force-with-lease
+module: 6
+title: "Corriger un commit déjà poussé"
+xp: 25
+explanation: |
+  Après un `amend` ou un `rebase` sur une branche déjà poussée, le serveur refuse un `git push` simple : l'historique a été réécrit. Il faut forcer, prudemment :
+
+  ```
+  git push --force-with-lease
+  ```
+
+  Contrairement à `--force`, il refuse si quelqu'un a poussé entre-temps sur la branche. Et on ne force jamais `main`.
+
+  **À toi :** le commit « Ajoute la page » de `feature/login`, déjà poussé, contient une faute (`Conexion`). Corrige-la **dans ce commit**, puis mets le serveur à jour.
+setup:
+  - |
+    set -e
+    git init -q --bare "$GG_REMOTES/site.git"
+    git clone -q serveur:site.git . 2>/dev/null
+    printf '# Site\n' > README.md && git add . && git commit -qm "Crée le site" && git push -q origin main
+    git switch -qc feature/login
+    printf '<h1>Conexion</h1>\n' > login.html && git add . && git commit -qm "Ajoute la page"
+    git push -q -u origin feature/login
+objectives:
+  - id: amend
+    text: "Toujours un seul commit « Ajoute la page », avec `Connexion`"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: feature/login, n: 2 }
+        - { type: head_message_matches, branch: feature/login, pattern: '^Ajoute la page$' }
+        - { type: command_output, args: [show, "feature/login:login.html"], equals: "<h1>Connexion</h1>" }
+  - id: push
+    text: "Le serveur a la version corrigée"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "feature/login:login.html"], equals: "<h1>Connexion</h1>" }
+        - { type: remote_synced, branch: feature/login }
+hints:
+  - "Corrige `login.html`, puis `git commit -a --amend --no-edit`."
+  - "`git push` est refusé : `git push --force-with-lease`."
+solution:
+  - sed 's/Conexion/Connexion/' login.html > l && mv l login.html
+  - git commit -q -a --amend --no-edit
+  - git push -q --force-with-lease
+recap: |
+  - Réécrire un commit poussé : seulement sur **ta** branche, avec `--force-with-lease`.
+  - Sur une branche partagée, préfère un nouveau commit ou un `revert`.

@@ -1,0 +1,54 @@
+id: m7-l2-blame
+module: 7
+title: "Qui a écrit cette ligne ? (blame)"
+xp: 20
+explanation: |
+  `git blame` montre, pour **chaque ligne**, le commit et l'auteur qui l'ont écrite en dernier :
+
+  ```
+  $ git blame config.ini
+  a1b2c3d (Léa   2026-12-01) debug=false
+  9f8e7d6 (Tom   2026-12-03) timeout=0
+  ```
+
+  Utile quand les messages de commit ne disent rien.
+
+  **À toi :** `timeout=0` bloque tout, et tous les commits s'appellent « Ajuste la config ». Pose le tag `coupable` sur celui qui a écrit cette ligne, puis remets `timeout=30` dans un nouveau commit.
+setup:
+  - |
+    set -e
+    git init -q
+    c() { GIT_AUTHOR_NAME="$1" GIT_AUTHOR_EMAIL="dev@equipe.test" git commit -qam "Ajuste la config"; }
+    printf 'debug=false\nlog=info\ntimeout=30\n' > config.ini
+    git add . && git commit -qm "Crée la config"
+    printf 'debug=true\nlog=info\ntimeout=30\n' > config.ini; c Sami
+    printf 'debug=true\nlog=info\ntimeout=0\n' > config.ini; c Tom
+    printf 'debug=false\nlog=info\ntimeout=0\n' > config.ini; c Léa
+    printf 'debug=false\nlog=warn\ntimeout=0\n' > config.ini; c Noé
+objectives:
+  - id: tag
+    text: "Tag `coupable` sur le commit qui a écrit `timeout=0`"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "coupable:config.ini"], equals: "debug=true\nlog=info\ntimeout=0" }
+        - { type: command_output, args: [show, "coupable~1:config.ini"], pattern: 'timeout=30' }
+  - id: fix
+    text: "`timeout=30` remis dans un nouveau commit"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 6 }
+        - { type: command_output, args: [show, "main:config.ini"], equals: "debug=false\nlog=warn\ntimeout=30" }
+        - { type: worktree_clean }
+hints:
+  - "`git blame config.ini` : le hash en début de ligne `timeout=0`. `git tag coupable <hash>`."
+  - "Corrige la ligne, puis `git commit -am \"Remet timeout à 30\"`."
+solution:
+  - git tag coupable "$(git blame -s -L 3,3 config.ini | cut -d' ' -f1)"
+  - |-
+    printf 'debug=false\nlog=warn\ntimeout=30\n' > config.ini
+  - git commit -qam "Remet timeout à 30"
+recap: |
+  - `git blame <f>` : qui, quand, quel commit, ligne par ligne. `-L 3,5` limite aux lignes 3 à 5.
+  - `git log -L 3,3:config.ini` raconte toute l'histoire d'une ligne.
