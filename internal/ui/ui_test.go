@@ -36,7 +36,7 @@ func newTestModel(t *testing.T, width, height int) (*Model, *progress.State) {
 	}
 	m := New(Config{Course: course, WS: ws, Progress: prog})
 	m.Update(tea.WindowSizeMsg{Width: width, Height: height})
-	m.Update(m.Init()())
+	initModel(m)
 	return m, prog
 }
 
@@ -265,7 +265,7 @@ func newDailyModel(t *testing.T, seed uint32, publish func(*progress.Daily) (str
 	}
 	m := New(Config{Course: course, WS: ws, Progress: prog, Daily: &Daily{Challenge: c, Publish: publish}})
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 16})
-	m.Update(m.Init()())
+	initModel(m)
 	return m, prog
 }
 
@@ -365,5 +365,36 @@ func runBatch(cmd tea.Cmd) []tea.Msg {
 		return []tea.Msg{msg}
 	case <-time.After(300 * time.Millisecond):
 		return nil // un minuteur
+	}
+}
+
+func TestMascotInCourse(t *testing.T) {
+	m, _ := newTestModel(t, 150, 14)
+	pollNow(m)
+	if !strings.ContainsAny(m.View(), "▀▄█") {
+		t.Fatalf("mascotte absente du cours :\n%s", plain(m))
+	}
+	if m.sb.Run("git init"); true {
+		pollNow(m)
+	}
+	if !m.solved || m.mascotLines()[2] == mascot(Mascots[0], "open")[2] {
+		t.Fatal("leçon réussie : la mascotte sourit")
+	}
+	narrow, _ := newTestModel(t, 120, 14)
+	if narrow.showMascot() {
+		t.Fatal("pas de mascotte quand la place manque")
+	}
+	m.cfg.Mascot = "none"
+	if m.showMascot() {
+		t.Fatal("mascotte masquée dans les réglages")
+	}
+}
+
+// initModel prépare le bac à sable comme au lancement (sans les minuteurs).
+func initModel(m *Model) {
+	for _, msg := range runBatch(m.Init()) {
+		if r, ok := msg.(readyMsg); ok {
+			m.Update(r)
+		}
 	}
 }

@@ -123,17 +123,14 @@ func parseFlags(name string, args []string, withTmux bool) (*common, error) {
 	if dir, err := engine.DefaultDataDir(); err == nil {
 		st = settings.Load(dir)
 	}
-	light, isolated := st.Light, st.Isolated
-	if v := os.Getenv("GG_THEME"); v != "" {
-		light = v == "light"
-	}
+	isolated := st.Isolated
 	if v := os.Getenv("GG_ISOLATED"); v != "" {
 		isolated = v == "1"
 	}
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.Usage = func() { fmt.Fprint(os.Stderr, usage) }
 	fs.StringVar(&c.lang, "lang", or(os.Getenv("GG_LANG"), st.Lang), "langue du cours")
-	fs.BoolVar(&c.light, "light", light, "thème clair")
+	fs.BoolVar(&c.light, "light", os.Getenv("GG_THEME") == "light", "thème clair")
 	fs.IntVar(&c.height, "height", st.Height, "hauteur du panneau du haut")
 	fs.BoolVar(&c.isolated, "isolated", isolated, "ignorer la config git personnelle")
 	if withTmux {
@@ -220,7 +217,7 @@ func cmdHome(args []string) error {
 	if err != nil {
 		return err
 	}
-	notice := ""
+	notice, reopen := "", false
 	for {
 		// Les réglages ont pu changer depuis l'accueil : on relit tout.
 		opts, err := parseFlags("home", args, false)
@@ -241,17 +238,18 @@ func cmdHome(args []string) error {
 		cfg := boardConfig()
 		auth, _ := board.LoadAuth(e.dataDir)
 		action, err := ui.RunHome(ui.HomeConfig{
-			Course:     e.course,
-			Progress:   e.progress,
-			Daily:      c,
-			Board:      cfg,
-			Auth:       auth,
-			SaveAuth:   func(a *board.Auth) error { return board.SaveAuth(e.dataDir, a) },
-			DeleteAuth: func() error { return board.DeleteAuth(e.dataDir) },
-			AfterLogin: func(a *board.Auth) { publishPending(e, a, cfg) },
-			Settings:   settings.Load(e.dataDir),
-			Notice:     notice,
-			Version:    version,
+			Course:       e.course,
+			Progress:     e.progress,
+			Daily:        c,
+			Board:        cfg,
+			Auth:         auth,
+			SaveAuth:     func(a *board.Auth) error { return board.SaveAuth(e.dataDir, a) },
+			DeleteAuth:   func() error { return board.DeleteAuth(e.dataDir) },
+			AfterLogin:   func(a *board.Auth) { publishPending(e, a, cfg) },
+			Settings:     settings.Load(e.dataDir),
+			OpenSettings: reopen,
+			Notice:       notice,
+			Version:      version,
 		})
 		if err != nil {
 			return err
@@ -259,6 +257,7 @@ func cmdHome(args []string) error {
 		var l *tmuxctl.Launch
 		switch action {
 		case ui.HomeReload:
+			reopen = true // on revient sur l'écran des réglages
 			continue
 		case ui.HomeCourse:
 			l, err = courseSession(e, opts, tmuxPath)
@@ -270,7 +269,7 @@ func cmdHome(args []string) error {
 		if err == nil {
 			err = l.Run()
 		}
-		notice = ""
+		notice, reopen = "", false
 		if err != nil {
 			notice = "✘ " + err.Error()
 		}
@@ -391,6 +390,7 @@ func cmdUI(args []string) error {
 		Shell:    tmuxctl.UserShell(),
 		Light:    opts.light,
 		Start:    opts.lesson,
+		Mascot:   settings.Load(e.dataDir).Mascot,
 	}
 	if opts.tmux != "" {
 		cfg.Tmux = &tmuxctl.Client{Tmux: opts.tmux}

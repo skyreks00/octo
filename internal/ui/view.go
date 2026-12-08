@@ -11,6 +11,7 @@ import (
 	"github.com/swilmus/gg/internal/daily"
 	"github.com/swilmus/gg/internal/engine"
 	"github.com/swilmus/gg/internal/progress"
+	"github.com/swilmus/gg/internal/settings"
 )
 
 // En dessous de cette largeur, l'interface passe sur une seule colonne.
@@ -25,7 +26,36 @@ func (m *Model) leftWidth() int {
 	return m.width * 3 / 5
 }
 
-func (m *Model) rightWidth() int { return m.width - m.leftWidth() - 3 }
+// La mascotte prend sa place sur la colonne des objectifs, jamais sur le cours.
+func (m *Model) rightWidth() int {
+	w := m.width - m.leftWidth() - 3
+	if m.showMascot() {
+		w -= MascotWidth + 2
+	}
+	return w
+}
+
+// showMascot : la mascotte a sa colonne à droite si la place le permet.
+func (m *Model) showMascot() bool {
+	room := m.width - m.width*3/5 - 3 - (MascotWidth + 2)
+	return m.cfg.Mascot != settings.NoMascot && m.twoColumns() && room >= 34 && m.bodyHeight() >= 6
+}
+
+// mascotLines dessine la mascotte : contente quand la leçon est réussie.
+func (m *Model) mascotLines() []string {
+	id := m.cfg.Mascot
+	if id == "" {
+		id = Mascots[0]
+	}
+	mood := "open"
+	switch {
+	case m.blink:
+		mood = "blink"
+	case m.solved:
+		mood = "happy"
+	}
+	return mascot(id, mood)
+}
 
 func (m *Model) bodyHeight() int {
 	if h := m.height - 2; h > 0 {
@@ -60,8 +90,16 @@ func (m *Model) View() string {
 		left := fit(strings.Split(m.vp.View(), "\n"), m.leftWidth(), m.bodyHeight())
 		right := fit(m.sideLines(m.rightWidth(), m.bodyHeight()), m.rightWidth(), m.bodyHeight())
 		sep := sDim.Render(" │ ")
+		var pet []string
+		if m.showMascot() {
+			pet = fit(m.mascotLines(), MascotWidth, m.bodyHeight())
+		}
 		for i := range left {
-			body = append(body, left[i]+sep+right[i])
+			line := left[i] + sep + right[i]
+			if pet != nil {
+				line += "  " + pet[i]
+			}
+			body = append(body, line)
 		}
 	default:
 		m.layout()

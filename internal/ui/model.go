@@ -36,6 +36,9 @@ type Config struct {
 	Start string
 	// Daily, s'il est donné, remplace le cours par le défi du jour.
 	Daily *Daily
+	// Mascot est la mascotte affichée à droite du cours ("" : celle par
+	// défaut, "none" : aucune).
+	Mascot string
 }
 
 // Daily configure le mode défi du jour.
@@ -73,6 +76,7 @@ type Model struct {
 	flash   string
 	flashID int
 	see     string // défi du jour : la leçon qui l'enseigne
+	blink   bool   // la mascotte cligne des yeux
 
 	width, height int
 	vp            viewport.Model
@@ -141,7 +145,7 @@ func (m *Model) daily() *progress.Daily {
 
 // Init prépare le bac à sable de la leçon courante sans l'effacer.
 func (m *Model) Init() tea.Cmd {
-	cmd := m.open(m.idx, false)
+	cmd := tea.Batch(m.open(m.idx, false), blinkLater(false))
 	if m.cfg.Daily != nil && m.cfg.Daily.Note != "" {
 		cmd = tea.Batch(cmd, m.setFlash(m.cfg.Daily.Note))
 	}
@@ -303,6 +307,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.flash = ""
 		}
 		return m, nil
+
+	case blinkMsg:
+		m.blink = msg.closed
+		return m, blinkLater(!msg.closed)
 
 	case tea.KeyMsg:
 		if m.menu {

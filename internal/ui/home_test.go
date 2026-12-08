@@ -180,19 +180,32 @@ func pollFast(t *testing.T) {
 }
 
 func TestMascot(t *testing.T) {
-	for mood, px := range mascotFrames {
-		if len(px) != 14 {
-			t.Fatalf("%s : %d lignes de pixels", mood, len(px))
-		}
-		for _, row := range px {
-			if len(row) != MascotWidth {
-				t.Fatalf("%s : ligne %q de %d pixels", mood, row, len(row))
+	for _, id := range Mascots {
+		for _, mood := range []string{"open", "blink", "happy"} {
+			px := mascotPixels(id, mood)
+			if len(px) != 12 {
+				t.Fatalf("%s/%s : %d lignes de pixels", id, mood, len(px))
+			}
+			for _, row := range px {
+				if len(row) != MascotWidth {
+					t.Fatalf("%s/%s : ligne %q", id, mood, row)
+				}
+			}
+			for _, l := range mascot(id, mood) {
+				if w := ansi.StringWidth(l); w != MascotWidth {
+					t.Fatalf("%s/%s : ligne rendue de %d colonnes", id, mood, w)
+				}
 			}
 		}
-		for _, l := range mascot(mood) {
-			if w := ansi.StringWidth(l); w != MascotWidth {
-				t.Fatalf("%s : ligne rendue de %d colonnes", mood, w)
-			}
+		open, blink, happy := mascotPixels(id, "open"), mascotPixels(id, "blink"), mascotPixels(id, "happy")
+		if strings.Join(open, "") == strings.Join(blink, "") || strings.Join(open, "") == strings.Join(happy, "") {
+			t.Fatalf("%s : les expressions doivent changer le visage", id)
+		}
+		if strings.Contains(strings.Join(blink, ""), "w") {
+			t.Fatalf("%s : yeux fermés, plus de blanc", id)
+		}
+		if MascotName(id) == "" {
+			t.Fatalf("%s : sans nom", id)
 		}
 	}
 }
@@ -200,7 +213,7 @@ func TestMascot(t *testing.T) {
 func TestHomeMascotAndSettings(t *testing.T) {
 	h, prog := newHome(t, board.Config{}, nil)
 	v := homeText(h)
-	if !strings.Contains(v, "Gigi") || !strings.ContainsAny(v, "▀▄█") {
+	if !strings.Contains(v, "moi c'est Octo") || !strings.ContainsAny(v, "▀▄█") {
 		t.Fatalf("mascotte absente de l'accueil :\n%s", v)
 	}
 	if h.mood() != "open" {
@@ -217,34 +230,43 @@ func TestHomeMascotAndSettings(t *testing.T) {
 		t.Fatal("défi réussi : la mascotte est contente et le dit")
 	}
 
-	// Réglages : masquer la mascotte, enregistré aussitôt.
+	// Réglages : pas de thème, choisir sa mascotte, enregistré aussitôt.
 	key(h, "r")
-	if h.screen != screenSettings || !strings.Contains(homeText(h), "Mascotte") {
-		t.Fatalf("écran des réglages :\n%s", homeText(h))
+	v = homeText(h)
+	if h.screen != screenSettings || !strings.Contains(v, "Octo") || strings.Contains(v, "Thème") {
+		t.Fatalf("écran des réglages :\n%s", v)
 	}
-	for range 4 {
+	for range 3 {
 		key(h, "down")
 	}
-	key(h, "enter")
-	if !h.cfg.Settings.HideMascot || settings.Load(filepath.Dir(h.cfg.Settings.Path())).HideMascot != true {
-		t.Fatal("réglage non enregistré")
+	key(h, "right")
+	saved := func() *settings.Settings { return settings.Load(filepath.Dir(h.cfg.Settings.Path())) }
+	if h.cfg.Settings.Mascot != "merge" || saved().Mascot != "merge" || !strings.Contains(homeText(h), "Merge") {
+		t.Fatalf("mascotte suivante : %q", h.cfg.Settings.Mascot)
 	}
-	if strings.ContainsAny(homeText(h), "▀▄█") {
-		t.Fatal("la mascotte masquée s'affiche encore")
+	for range 3 {
+		key(h, "right")
+	}
+	if saved().Mascot != settings.NoMascot || strings.ContainsAny(homeText(h), "▀▄█") {
+		t.Fatal("mascotte masquée")
 	}
 	// Hauteur : ← et → la font varier, dans ses bornes.
 	key(h, "up")
 	key(h, "up")
-	for range 30 {
+	for range 20 {
 		key(h, "right")
 	}
 	if h.cfg.Settings.Height != settings.MaxHeight {
 		t.Fatalf("hauteur %d", h.cfg.Settings.Height)
 	}
-	// La langue demande de tout recharger.
+	// La langue recharge tout, puis on revient sur les réglages.
 	h.setCur = 0
 	key(h, "enter")
 	if h.action != HomeReload || h.cfg.Settings.Lang != "en" {
 		t.Fatalf("changer de langue : action %d, %q", h.action, h.cfg.Settings.Lang)
+	}
+	h2 := NewHome(HomeConfig{Course: h.cfg.Course, Progress: prog, Daily: h.cfg.Daily, Settings: h.cfg.Settings, OpenSettings: true})
+	if h2.screen != screenSettings {
+		t.Fatal("après un changement de langue, on reste dans les réglages")
 	}
 }

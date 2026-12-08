@@ -22,11 +22,12 @@ const (
 
 // Settings sont les réglages du joueur.
 type Settings struct {
-	Lang       string `json:"lang,omitempty"`
-	Light      bool   `json:"light,omitempty"`
-	Height     int    `json:"height,omitempty"`
-	Isolated   bool   `json:"isolated,omitempty"`
-	HideMascot bool   `json:"hide_mascot,omitempty"`
+	Lang     string `json:"lang,omitempty"`
+	Height   int    `json:"height,omitempty"`
+	Isolated bool   `json:"isolated,omitempty"`
+	// Mascot est la mascotte choisie (vide : celle par défaut, "none" :
+	// aucune).
+	Mascot string `json:"mascot,omitempty"`
 
 	path string
 }
@@ -41,6 +42,9 @@ func Load(dir string) *Settings {
 	s.clamp()
 	return s
 }
+
+// NoMascot masque la mascotte.
+const NoMascot = "none"
 
 func (s *Settings) clamp() {
 	switch {

@@ -9,15 +9,15 @@ import (
 func TestRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	s := Load(dir)
-	if s.Height != DefaultHeight || s.Lang != "" || s.Light {
+	if s.Height != DefaultHeight || s.Lang != "" || s.Mascot != "" {
 		t.Fatalf("défauts : %+v", s)
 	}
-	s.Lang, s.Light, s.Height, s.HideMascot = "en", true, 99, true
+	s.Lang, s.Height, s.Mascot = "en", 99, NoMascot
 	if err := s.Save(); err != nil {
 		t.Fatal(err)
 	}
 	s2 := Load(dir)
-	if s2.Lang != "en" || !s2.Light || s2.Height != MaxHeight || !s2.HideMascot {
+	if s2.Lang != "en" || s2.Height != MaxHeight || s2.Mascot != NoMascot {
 		t.Fatalf("relu : %+v", s2)
 	}
 	os.WriteFile(filepath.Join(dir, FileName), []byte("{abîmé"), 0o644)

@@ -69,12 +69,14 @@ gg doctor   # vérifie git, tmux, ton shell et la config git du bac à sable
 ```
 
 L'écran d'accueil montre ta progression, ton niveau, ta série 🔥 et l'état
-du défi du jour, avec **Gigi**, la mascotte de gg : une petite boule en pixel
-art, avec une pousse en forme de branche git sur la tête. Elle cligne des yeux,
-sourit quand le défi du jour est réussi et te dit où tu en es.
+du défi du jour, avec une **mascotte** en pixel art : une pieuvre (git sait
+même faire des fusions « octopus »). Quatre sont au choix : Octo, Merge,
+Pixel et Kawaii. Elle cligne des yeux et sourit quand le défi du jour ou la
+leçon est réussi. Pendant les cours, elle a sa colonne à droite quand le
+terminal est assez large.
 
-**Réglages** (touche `r`) : langue, thème clair ou sombre, hauteur du panneau
-du cours, inclusion de ta config git, mascotte affichée ou masquée. Ils sont
+**Réglages** (touche `r`) : langue, hauteur du panneau du cours, inclusion de
+ta config git, choix de la mascotte (ou aucune). Ils sont
 enregistrés dans `settings.json`. Les options en ligne de commande et les
 variables d'environnement restent prioritaires. Quitter une session (F10) y ramène. Raccourcis : `c` reprend
 le cours, `d` lance le défi du jour. `gg start` et `gg daily` y vont
@@ -257,7 +259,7 @@ Données (`$XDG_DATA_HOME/gg`, par défaut `~/.local/share/gg`, ou
 ```
 progress.json        progression (leçons, défis du jour, XP, séries)
 auth.json            connexion GitHub du classement (après gg login, 0600)
-settings.json        réglages (langue, thème, hauteur, mascotte…)
+settings.json        réglages (langue, hauteur, config git, mascotte)
 sandboxes/<leçon>/   un dépôt jetable par leçon
 sandboxes/defi-du-jour/  le dépôt du défi du jour
 sandboxes/<leçon>.remotes/  le serveur simulé de la leçon (serveur:…)

@@ -43,6 +43,9 @@ type HomeConfig struct {
 	AfterLogin func(*board.Auth)
 	// Settings sont les réglages du joueur, enregistrés à chaque changement.
 	Settings *settings.Settings
+	// OpenSettings ouvre directement l'écran des réglages (après un
+	// changement de langue, qui recharge tout).
+	OpenSettings bool
 	// Notice s'affiche à l'ouverture (erreur de la session précédente…).
 	Notice  string
 	Version string
@@ -133,7 +136,11 @@ type (
 func NewHome(cfg HomeConfig) *Home {
 	in := textinput.New()
 	in.CharLimit = 40
-	return &Home{cfg: cfg, lang: cfg.Course.Lang, boardN: cfg.Daily.Number, input: in, flash: cfg.Notice}
+	h := &Home{cfg: cfg, lang: cfg.Course.Lang, boardN: cfg.Daily.Number, input: in, flash: cfg.Notice}
+	if cfg.OpenSettings && cfg.Settings != nil {
+		h.screen = screenSettings
+	}
+	return h
 }
 
 // RunHome affiche l'écran d'accueil et renvoie le choix du joueur.
@@ -778,8 +785,15 @@ func (h *Home) loginView(w int) []string {
 
 // showMascot indique si la mascotte a la place (et le droit) de s'afficher.
 func (h *Home) showMascot(w int) bool {
-	hide := h.cfg.Settings != nil && h.cfg.Settings.HideMascot
-	return !hide && w >= 64 && h.height >= 22
+	return h.mascotID() != settings.NoMascot && w >= 64 && h.height >= 22
+}
+
+// mascotID renvoie la mascotte choisie dans les réglages.
+func (h *Home) mascotID() string {
+	if h.cfg.Settings == nil || h.cfg.Settings.Mascot == "" {
+		return Mascots[0]
+	}
+	return h.cfg.Settings.Mascot
 }
 
 // roomy indique s'il reste de la place pour aérer le menu.
@@ -808,7 +822,7 @@ func (h *Home) speech() []string {
 	var lines []string
 	switch d := p.Daily[c.Number]; {
 	case len(p.Lessons) == 0 && len(p.Daily) == 0:
-		lines = append(lines, tr(h.lang, "gigi_hello"))
+		lines = append(lines, fmt.Sprintf(tr(h.lang, "gigi_hello"), MascotName(h.mascotID())))
 	case d.Solved():
 		lines = append(lines, fmt.Sprintf(tr(h.lang, "gigi_daily_done"), daily.Duration(d.Secs)))
 	default:
@@ -834,7 +848,7 @@ func (h *Home) headerBlock(w int) []string {
 	if !h.showMascot(w) {
 		return []string{h.headerView(w)}
 	}
-	art := mascot(h.mood())
+	art := mascot(h.mascotID(), h.mood())
 	right := []string{
 		sTitle.Render("gg ") + sDim.Render(strings.TrimPrefix(tr(h.lang, "home_tagline"), "· ")),
 		h.statsView(),
@@ -895,13 +909,22 @@ func (h *Home) settingRows() []settingRow {
 			}
 			return true
 		}},
-		{tr(h.lang, "set_theme"), onOff(st.Light, "set_light", "set_dark"), func(int) bool { st.Light = !st.Light; return false }},
 		{tr(h.lang, "set_height"), fmt.Sprintf(tr(h.lang, "set_lines"), st.Height), func(dir int) bool {
 			st.Height = min(settings.MaxHeight, max(settings.MinHeight, st.Height+dir))
 			return false
 		}},
 		{tr(h.lang, "set_gitconfig"), onOff(!st.Isolated, "set_included", "set_ignored"), func(int) bool { st.Isolated = !st.Isolated; return false }},
-		{tr(h.lang, "set_mascot"), onOff(!st.HideMascot, "set_shown", "set_hidden"), func(int) bool { st.HideMascot = !st.HideMascot; return false }},
+		{tr(h.lang, "set_mascot"), mascotLabel(h.lang, h.mascotID()), func(dir int) bool {
+			choices := append(append([]string{}, Mascots...), settings.NoMascot)
+			i := 0
+			for j, c := range choices {
+				if c == h.mascotID() {
+					i = j
+				}
+			}
+			st.Mascot = choices[(i+dir+len(choices))%len(choices)]
+			return false
+		}},
 	}
 }
 
@@ -951,4 +974,11 @@ func (h *Home) settingsView(w int) []string {
 		lines = append(lines, mark+label+"   "+value)
 	}
 	return append(lines, "", sDim.Render("   "+tr(h.lang, "set_note")))
+}
+
+func mascotLabel(lang, id string) string {
+	if id == settings.NoMascot {
+		return tr(lang, "set_hidden")
+	}
+	return MascotName(id)
 }
