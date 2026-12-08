@@ -539,34 +539,14 @@ func evalFileIgnored(s *Sandbox, c *CheckSpec) (bool, error) {
 	if err := requireRepo(s); err != nil {
 		return false, err
 	}
-	res, err := s.git("check-ignore", "-q", "--", c.Path)
-	if err != nil {
-		return false, err
-	}
-	switch res.code {
-	case 0:
-		return true, nil
-	case 1:
-		return false, nil
-	}
-	return false, fmt.Errorf("git check-ignore : %s", strings.TrimSpace(res.stderr))
+	return s.gitTest("check-ignore", "-q", "--", c.Path)
 }
 
 func evalBranchMerged(s *Sandbox, c *CheckSpec) (bool, error) {
 	if err := requireRepo(s); err != nil {
 		return false, err
 	}
-	res, err := s.git("merge-base", "--is-ancestor", c.Branch, c.Into)
-	if err != nil {
-		return false, err
-	}
-	switch res.code {
-	case 0:
-		return true, nil
-	case 1:
-		return false, nil
-	}
-	return false, fmt.Errorf("git merge-base : %s", strings.TrimSpace(res.stderr))
+	return s.gitTest("merge-base", "--is-ancestor", c.Branch, c.Into)
 }
 
 func evalTagExists(s *Sandbox, c *CheckSpec) (bool, error) {

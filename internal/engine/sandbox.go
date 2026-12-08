@@ -192,6 +192,19 @@ func (s *Sandbox) Git(args ...string) (string, error) {
 	return res.stdout, nil
 }
 
+// gitTest lance une commande git qui répond par son code de sortie : 0 pour
+// oui, 1 pour non, autre chose pour une erreur.
+func (s *Sandbox) gitTest(args ...string) (bool, error) {
+	res, err := s.git(args...)
+	switch {
+	case err != nil:
+		return false, err
+	case res.code == 0 || res.code == 1:
+		return res.code == 0, nil
+	}
+	return false, fmt.Errorf("git %s : %s", args[0], strings.TrimSpace(res.stderr))
+}
+
 // IsRepo indique si le bac à sable est lui-même la racine d'un dépôt git.
 func (s *Sandbox) IsRepo() bool {
 	if s.repo != nil {

@@ -4,7 +4,6 @@ package ui
 
 import (
 	"fmt"
-	"math/rand/v2"
 	"strings"
 	"time"
 
@@ -251,8 +250,7 @@ func (m *Model) say(key string, args ...any) {
 	if m.cfg.Mascot == settings.NoMascot {
 		return
 	}
-	variants := strings.Split(tr(m.lang, key), "|")
-	text := variants[rand.IntN(len(variants))]
+	text := variant(m.lang, key)
 	if len(args) > 0 {
 		text = fmt.Sprintf(text, args...)
 	}

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+
+	"github.com/swilmus/octo/internal/jsonfile"
 )
 
 // AuthFile est le fichier de connexion, lisible par le seul joueur.
@@ -35,30 +37,7 @@ func LoadAuth(dir string) (*Auth, error) {
 
 // SaveAuth enregistre la connexion (droits 0600).
 func SaveAuth(dir string, a *Auth) error {
-	data, err := json.MarshalIndent(a, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, ".auth-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if err := tmp.Chmod(0o600); err != nil {
-		tmp.Close()
-		return err
-	}
-	if _, err := tmp.Write(append(data, '\n')); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), filepath.Join(dir, AuthFile))
+	return jsonfile.Save(filepath.Join(dir, AuthFile), a, 0o600)
 }
 
 // DeleteAuth oublie la connexion.

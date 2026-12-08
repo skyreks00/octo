@@ -75,11 +75,11 @@ func main() {
 	case "home":
 		err = cmdHome(args)
 	case "start":
-		err = cmdStart(args)
+		err = start("start", args, courseSession)
 	case "ui":
 		err = cmdUI(args)
 	case "daily":
-		err = cmdDaily(args)
+		err = start("daily", args, dailySession)
 	case "board":
 		err = cmdBoard(args)
 	case "login":
@@ -89,7 +89,7 @@ func main() {
 	case "group", "groups":
 		err = cmdGroup(args)
 	case "creer", "create":
-		err = cmdCreate(args)
+		err = start("creer", args, workshopSession)
 	case "defis", "defi", "challenges":
 		err = cmdDefis(args)
 	case "doctor":
@@ -223,25 +223,16 @@ func (e *env) ids() []string {
 	return ids
 }
 
-func cmdStart(args []string) error {
-	opts, e, tmuxPath, err := prepare("start", args)
-	if err != nil {
-		return err
-	}
-	l, err := courseSession(e, opts, tmuxPath)
-	if err != nil {
-		return err
-	}
-	return l.Start()
-}
+// session prépare une session tmux (cours, défi…) pour un lancement.
+type session func(e *env, opts *common, tmuxPath string) (*tmuxctl.Launch, error)
 
-// cmdDaily lance le défi du jour, comme le cours mais avec un seul exercice.
-func cmdDaily(args []string) error {
-	opts, e, tmuxPath, err := prepare("daily", args)
+// start lance directement une session, sans passer par l'accueil.
+func start(name string, args []string, s session) error {
+	opts, e, tmuxPath, err := prepare(name, args)
 	if err != nil {
 		return err
 	}
-	l, err := dailySession(e, opts, tmuxPath)
+	l, err := s(e, opts, tmuxPath)
 	if err != nil {
 		return err
 	}

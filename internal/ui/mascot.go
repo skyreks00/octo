@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"math/rand/v2"
 	"os"
 	"strings"
 	"time"
@@ -258,9 +257,12 @@ func (p *pet) state(mood string) (string, int) {
 }
 
 // celebrate lance l'animation de fête (niveau, succès) avec une réplique.
-func (p *pet) celebrate(text string) tea.Cmd {
+func (p *pet) celebrate(text string) tea.Cmd { return p.animate(petAnimLength*2, text) }
+
+// animate fait sautiller Octo pendant frames images, avec une réplique.
+func (p *pet) animate(frames int, text string) tea.Cmd {
 	start := p.anim == 0
-	p.anim = petAnimLength * 2
+	p.anim = frames
 	p.talk(text)
 	if start {
 		return petFrameLater()
@@ -295,14 +297,7 @@ func (p *pet) saying() string {
 
 // poke lance l'animation du clic et une réplique au hasard.
 func (p *pet) poke(lang string) tea.Cmd {
-	start := p.anim == 0
-	p.anim = petAnimLength
-	lines := strings.Split(tr(lang, "octo_poke"), "|")
-	p.talk(lines[rand.IntN(len(lines))])
-	if start {
-		return petFrameLater()
-	}
-	return nil
+	return p.animate(petAnimLength, variant(lang, "octo_poke"))
 }
 
 // update traite les messages d'Octo ; ok est faux pour les autres messages.

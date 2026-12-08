@@ -8,6 +8,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+
+	"github.com/swilmus/octo/internal/jsonfile"
 )
 
 // FileName est le nom du fichier de réglages.
@@ -69,16 +71,5 @@ func (s *Settings) Save() error {
 		return errors.New("réglages sans fichier")
 	}
 	s.clamp()
-	data, err := json.MarshalIndent(s, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
-		return err
-	}
-	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, append(data, '\n'), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.path)
+	return jsonfile.Save(s.path, s, 0o644)
 }

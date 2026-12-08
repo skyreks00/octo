@@ -121,18 +121,6 @@ func runWorkshop(e *env, cfg ui.Config) error {
 	return err
 }
 
-func cmdCreate(args []string) error {
-	opts, e, tmuxPath, err := prepare("creer", args)
-	if err != nil {
-		return err
-	}
-	l, err := workshopSession(e, opts, tmuxPath)
-	if err != nil {
-		return err
-	}
-	return l.Start()
-}
-
 func cmdDefis(args []string) error {
 	sub := "liste"
 	if len(args) > 0 {
@@ -142,21 +130,15 @@ func cmdDefis(args []string) error {
 	case "liste", "list":
 		return listChallenges(args)
 	case "creer", "create":
-		return cmdCreate(args)
+		return start("creer", args, workshopSession)
 	case "jouer", "play":
 		if len(args) == 0 {
 			return errors.New("usage : octo defis jouer <code|fichier.json>")
 		}
-		ref, rest := args[0], args[1:]
-		opts, e, tmuxPath, err := prepare("defis", rest)
-		if err != nil {
-			return err
-		}
-		l, err := communitySession(e, opts, tmuxPath, ref)
-		if err != nil {
-			return err
-		}
-		return l.Start()
+		ref := args[0]
+		return start("defis", args[1:], func(e *env, opts *common, tmuxPath string) (*tmuxctl.Launch, error) {
+			return communitySession(e, opts, tmuxPath, ref)
+		})
 	case "publier", "publish":
 		if len(args) != 1 {
 			return errors.New("usage : octo defis publier <fichier.json>")

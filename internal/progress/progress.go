@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/swilmus/octo/internal/jsonfile"
 )
 
 // FileName est le nom du fichier de progression dans le dossier de données.
@@ -123,29 +125,7 @@ func Parse(data []byte) (*State, error) {
 }
 
 // Save écrit la progression de façon atomique (fichier temporaire + rename).
-func (s *State) Save() error {
-	data, err := json.MarshalIndent(s, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(s.path), ".progress-*")
-	if err != nil {
-		return err
-	}
-	if _, err := tmp.Write(append(data, '\n')); err != nil {
-		tmp.Close()
-		os.Remove(tmp.Name())
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		os.Remove(tmp.Name())
-		return err
-	}
-	return os.Rename(tmp.Name(), s.path)
-}
+func (s *State) Save() error { return jsonfile.Save(s.path, s, 0o644) }
 
 func (s *State) lesson(id string) *Lesson {
 	l, ok := s.Lessons[id]

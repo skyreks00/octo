@@ -20,6 +20,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/swilmus/octo/internal/engine"
+	"github.com/swilmus/octo/internal/jsonfile"
 	"github.com/swilmus/octo/internal/lesson"
 )
 
@@ -223,16 +224,7 @@ func Load(path string) (*Challenge, error) {
 }
 
 // Save enregistre un défi.
-func (c *Challenge) Save(path string) error {
-	data, err := json.MarshalIndent(c, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile(path, append(data, '\n'), 0o644)
-}
+func (c *Challenge) Save(path string) error { return jsonfile.Save(path, c, 0o644) }
 
 // Dir est le dossier des défis de la communauté (téléchargés ou créés).
 func Dir(dataDir string) string { return filepath.Join(dataDir, "communaute") }

@@ -1,5 +1,10 @@
 package ui
 
+import (
+	"math/rand/v2"
+	"strings"
+)
+
 // Textes de l'interface. Le français est la langue de référence ; une clé
 // absente d'une autre langue retombe sur le français.
 var texts = map[string]map[string]string{
@@ -555,6 +560,12 @@ var texts = map[string]map[string]string{
 		"near_no_upstream":       "`%[2]s` doesn't track a remote branch (`git push -u %[1]s %[2]s`).",
 		"near_upstream":          "`%[1]s` tracks %[2]s instead of %[3]s.",
 	},
+}
+
+// variant tire au hasard une des variantes du texte key (séparées par |).
+func variant(lang, key string) string {
+	v := strings.Split(tr(lang, key), "|")
+	return v[rand.IntN(len(v))]
 }
 
 func tr(lang, key string) string {
