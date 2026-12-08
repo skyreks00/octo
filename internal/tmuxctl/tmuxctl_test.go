@@ -12,10 +12,16 @@ import (
 )
 
 func TestConf(t *testing.T) {
-	if strings.Contains(Conf(14, "tmux-256color", false), "RGB") {
+	if strings.Contains(Conf(14, "tmux-256color", false, false), "RGB") {
 		t.Fatal("RGB forcé sur un terminal qui ne l'annonce pas")
 	}
-	conf := Conf(14, "tmux-256color", true)
+	if !strings.Contains(Conf(14, "tmux-256color", false, true), "smcup@") {
+		t.Fatal("keepScreen : tmux doit garder l'écran de gg")
+	}
+	conf := Conf(14, "tmux-256color", true, false)
+	if strings.Contains(conf, "smcup@") {
+		t.Fatal("lancement direct : tmux gère son écran")
+	}
 	if !strings.Contains(conf, ":RGB") {
 		t.Fatal("RGB absent pour un terminal 24 bits")
 	}
@@ -43,7 +49,7 @@ func TestCommands(t *testing.T) {
 		Cols:       120, Rows: 40,
 	}
 	cmds := l.Commands()
-	if len(cmds) != 3 {
+	if len(cmds) != 4 {
 		t.Fatalf("%d commandes", len(cmds))
 	}
 	for _, c := range cmds {
@@ -52,8 +58,12 @@ func TestCommands(t *testing.T) {
 		}
 	}
 	ns := strings.Join(cmds[0], " ")
-	if !strings.HasSuffix(ns, "new-session -d -s gg -c /d/sandboxes/l1 -x 120 -y 40 -- env GIT_CONFIG_NOSYSTEM=1 /bin/zsh -i") {
+	if !strings.HasSuffix(ns, "new-session -d -s gg -c /d/sandboxes/l1 -x 120 -y 40 -- sleep 86400") {
 		t.Errorf("new-session : %s", ns)
+	}
+	// Le shell démarre une fois les panneaux à leur taille.
+	if sh := strings.Join(cmds[2], " "); !strings.HasSuffix(sh, "respawn-pane -k -t gg:0.1 -c /d/sandboxes/l1 -- env GIT_CONFIG_NOSYSTEM=1 /bin/zsh -i") {
+		t.Errorf("shell : %s", sh)
 	}
 	// L'interface naît au-dessus du shell, directement à sa hauteur.
 	sp := strings.Join(cmds[1], " ")
@@ -92,7 +102,7 @@ func TestIntegration(t *testing.T) {
 		SandboxDir: dir,
 		Height:     10, Cols: 100, Rows: 40,
 	}
-	if err := os.WriteFile(l.ConfPath, []byte(Conf(l.Height, DefaultTerminal(), false)), 0o644); err != nil {
+	if err := os.WriteFile(l.ConfPath, []byte(Conf(l.Height, DefaultTerminal(), false, false)), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := l.Prepare(); err != nil {

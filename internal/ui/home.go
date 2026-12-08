@@ -142,10 +142,12 @@ func NewHome(cfg HomeConfig) *Home {
 	return h
 }
 
-// RunHome affiche l'écran d'accueil et renvoie le choix du joueur.
+// RunHome affiche l'écran d'accueil et renvoie le choix du joueur. L'écran
+// alternatif est tenu par l'appelant (HoldScreen) : il reste ouvert entre
+// l'accueil et le cours, sans retour au terminal du joueur.
 func RunHome(cfg HomeConfig) (HomeAction, error) {
 	h := NewHome(cfg)
-	if _, err := tea.NewProgram(h, tea.WithAltScreen(), tea.WithMouseCellMotion()).Run(); err != nil {
+	if _, err := tea.NewProgram(h, tea.WithMouseCellMotion()).Run(); err != nil {
 		return HomeQuit, err
 	}
 	return h.action, nil

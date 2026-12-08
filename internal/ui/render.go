@@ -68,6 +68,11 @@ func HoldScreen(w io.Writer) {
 	fmt.Fprint(w, seq+"\x1b[2J\x1b[H")
 }
 
+// ReleaseScreen rend au joueur son écran normal, en quittant gg.
+func ReleaseScreen(w io.Writer) {
+	fmt.Fprint(w, "\x1b[0m\x1b[2J\x1b[?1049l\x1b[?25h")
+}
+
 func strPtr(s lipgloss.Color) *string { v := string(s); return &v }
 
 // newMarkdown crée un rendu Glamour aux couleurs de gg : pas de détection

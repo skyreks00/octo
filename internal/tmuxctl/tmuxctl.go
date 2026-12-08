@@ -26,8 +26,10 @@ const (
 
 // Conf renvoie la configuration tmux générée. Elle est chargée avec -f par
 // le serveur dédié : le ~/.tmux.conf du joueur n'est pas lu. rgb indique un
-// terminal qui affiche les couleurs exactes (24 bits).
-func Conf(height int, terminal string, rgb bool) string {
+// terminal qui affiche les couleurs exactes (24 bits). keepScreen empêche
+// tmux de changer d'écran (écran alternatif) : gg le tient déjà, et le
+// terminal du joueur n'apparaît pas entre l'accueil et le cours.
+func Conf(height int, terminal string, rgb, keepScreen bool) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `# Généré par gg : serveur tmux dédié (tmux -L %s).
 # Ta propre configuration tmux n'est pas lue.
@@ -48,6 +50,9 @@ set -g pane-active-border-style "fg=#565F89"
 `, Socket, terminal)
 	if rgb {
 		b.WriteString("set -as terminal-features \",*:RGB\"\n")
+	}
+	if keepScreen {
+		b.WriteString("set -ga terminal-overrides \",*:smcup@:rmcup@\"\n")
 	}
 	// Raccourcis globaux sans préfixe : ils sont relayés à l'interface,
 	// quel que soit le panneau actif.
@@ -95,6 +100,9 @@ type Launch struct {
 	// "bg=#1A1B26") : pas d'éclair aux couleurs du terminal avant que
 	// l'interface ait dessiné sa première image.
 	TopStyle string
+	// KeepScreen : gg tient l'écran alternatif lui-même (lancement depuis
+	// l'accueil, qui reprend ensuite).
+	KeepScreen bool
 }
 
 // ShellCommand enveloppe le shell avec env pour lui passer ses variables,
@@ -104,11 +112,17 @@ func ShellCommand(shell []string, env []string) []string {
 	return append(cmd, shell...)
 }
 
+// socketOr renvoie le serveur tmux à utiliser : s, sinon GG_TMUX_SOCKET
+// (pour développer ou tester sans toucher au serveur gg du joueur), sinon
+// Socket.
 func socketOr(s string) string {
-	if s == "" {
-		return Socket
+	if s != "" {
+		return s
 	}
-	return s
+	if env := os.Getenv("GG_TMUX_SOCKET"); env != "" {
+		return env
+	}
+	return Socket
 }
 
 // base renvoie les arguments communs à toutes les commandes tmux.
@@ -132,11 +146,16 @@ func (l *Launch) Commands() [][]string {
 	if l.Cols > 0 && l.Rows > 0 {
 		newSession = append(newSession, "-x", fmt.Sprint(l.Cols), "-y", fmt.Sprint(l.Rows))
 	}
-	newSession = append(append(newSession, "--"), ShellCommand(l.Shell, l.ShellEnv)...)
+	// Une attente muette occupe la place du shell : le shell du joueur ne
+	// démarre qu'une fois les panneaux à leur taille (sinon il redessine son
+	// invite à chaque redimensionnement).
+	newSession = append(newSession, "--", "sleep", "86400")
 	split := append(with("split-window", "-v", "-b", "-l", fmt.Sprint(l.Height), "-t", Session+":0.0", "-c", l.SandboxDir, "--"), l.UI...)
+	shell := append(with("respawn-pane", "-k", "-t", ShellPane, "-c", l.SandboxDir, "--"), ShellCommand(l.Shell, l.ShellEnv)...)
 	return [][]string{
 		newSession,
 		split,
+		shell,
 		with("select-pane", "-t", ShellPane),
 	}
 }
@@ -209,7 +228,7 @@ func (l *Launch) Run() error {
 }
 
 func (l *Launch) create() error {
-	if err := os.WriteFile(l.ConfPath, []byte(Conf(l.Height, DefaultTerminal(), TrueColor())), 0o644); err != nil {
+	if err := os.WriteFile(l.ConfPath, []byte(Conf(l.Height, DefaultTerminal(), TrueColor(), l.KeepScreen)), 0o644); err != nil {
 		return err
 	}
 	return l.Prepare()

@@ -214,6 +214,10 @@ func cmdHome(args []string) error {
 	if err != nil {
 		return err
 	}
+	// gg tient l'écran alternatif du début à la fin : accueil, cours et
+	// retours s'enchaînent sans laisser voir le terminal du joueur.
+	ui.HoldScreen(os.Stdout)
+	defer ui.ReleaseScreen(os.Stdout)
 	notice, reopen := "", false
 	for {
 		// Les réglages ont pu changer depuis l'accueil : on relit tout.
@@ -251,9 +255,7 @@ func cmdHome(args []string) error {
 		if err != nil {
 			return err
 		}
-		if action == ui.HomeCourse || action == ui.HomeDaily {
-			ui.HoldScreen(os.Stdout) // pas d'éclair pendant que tmux démarre
-		}
+		ui.HoldScreen(os.Stdout) // pas d'éclair pendant que tmux démarre
 		var l *tmuxctl.Launch
 		switch action {
 		case ui.HomeReload:
@@ -267,8 +269,9 @@ func cmdHome(args []string) error {
 			return nil
 		}
 		if err == nil {
+			l.KeepScreen = true
 			err = l.Run()
-			ui.HoldScreen(os.Stdout) // ni au retour vers l'accueil
+			ui.HoldScreen(os.Stdout) // retour à l'accueil, sur le fond de gg
 		}
 		notice, reopen = "", false
 		if err != nil {
