@@ -14,8 +14,8 @@ import (
 	"github.com/muesli/termenv"
 )
 
-// Palette de gg : des couleurs exactes (hex), pour que le thème du
-// terminal du joueur ne les change pas. Les panneaux de gg ont aussi leur
+// Palette d'Octo : des couleurs exactes (hex), pour que le thème du
+// terminal du joueur ne les change pas. Les panneaux d'Octo ont aussi leur
 // propre fond (paint) ; seul le shell du bas garde le thème du joueur.
 var (
 	cBg     = lipgloss.Color("#1A1B26")
@@ -38,7 +38,7 @@ var (
 	sCursor = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#FFFFFF")).Background(cCursor)
 )
 
-// paint pose le fond et la couleur de texte de gg sur toute la vue : après
+// paint pose le fond et la couleur de texte d'Octo sur toute la vue : après
 // chaque remise à zéro des styles, ils sont rétablis.
 func paint(view string) string {
 	p := lipgloss.ColorProfile()
@@ -54,11 +54,11 @@ func paint(view string) string {
 	return strings.Join(lines, "\n")
 }
 
-// TmuxStyle est le style tmux du panneau de l'interface : le fond de gg.
+// TmuxStyle est le style tmux du panneau de l'interface : le fond d'Octo.
 var TmuxStyle = "bg=" + string(cBg) + ",fg=" + string(cFg)
 
-// HoldScreen garde l'écran aux couleurs de gg pendant une transition
-// (lancement de tmux, retour à l'accueil) : écran alternatif, fond de gg,
+// HoldScreen garde l'écran aux couleurs d'Octo pendant une transition
+// (lancement de tmux, retour à l'accueil) : écran alternatif, fond d'Octo,
 // curseur masqué. Sans cela, le terminal du joueur apparaît un instant.
 func HoldScreen(w io.Writer) {
 	seq := "\x1b[?1049h\x1b[?25l"
@@ -68,14 +68,14 @@ func HoldScreen(w io.Writer) {
 	fmt.Fprint(w, seq+"\x1b[2J\x1b[H")
 }
 
-// ReleaseScreen rend au joueur son écran normal, en quittant gg.
+// ReleaseScreen rend au joueur son écran normal, en quittant Octo.
 func ReleaseScreen(w io.Writer) {
 	fmt.Fprint(w, "\x1b[0m\x1b[2J\x1b[?1049l\x1b[?25h")
 }
 
 func strPtr(s lipgloss.Color) *string { v := string(s); return &v }
 
-// newMarkdown crée un rendu Glamour aux couleurs de gg : pas de détection
+// newMarkdown crée un rendu Glamour aux couleurs d'Octo : pas de détection
 // automatique du fond, qui interroge le terminal et se passe mal dans tmux.
 func newMarkdown(width int) (*glamour.TermRenderer, error) {
 	cfg := styles.DarkStyleConfig

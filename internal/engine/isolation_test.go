@@ -57,7 +57,7 @@ func shellGit(t *testing.T, sb *Sandbox, script string) string {
 }
 
 // La configuration git du joueur n'est jamais modifiée. Le shell la lit
-// (alias…) avec les réglages de gg par-dessus ; le moteur ne la lit pas.
+// (alias…) avec les réglages d'Octo par-dessus ; le moteur ne la lit pas.
 func TestUserGitConfig(t *testing.T) {
 	home := fakeHome(t)
 	sb := newSandbox(t, baseRepo...)
@@ -72,7 +72,7 @@ func TestUserGitConfig(t *testing.T) {
 	if got := shellGit(t, sb, "git config core.pager"); got != "cat" {
 		t.Fatalf("core.pager = %q", got)
 	}
-	// … mais les réglages imposés par gg l'emportent.
+	// … mais les réglages imposés par Octo l'emportent.
 	for key, want := range map[string]string{
 		"user.name":          SandboxUserName,
 		"init.defaultBranch": "main",
@@ -99,7 +99,7 @@ func TestUserGitConfig(t *testing.T) {
 		t.Fatalf("moteur : user.name = %q", out)
 	}
 
-	// git config --global dans gg écrit dans la config du shell de gg.
+	// git config --global dans Octo écrit dans la config du shell d'Octo.
 	shellGit(t, sb, "git config --global alias.lg 'log --oneline'")
 	if _, err := sb.Run("git config --global alias.st status"); err != nil {
 		t.Fatal(err)
@@ -176,5 +176,24 @@ func TestEditorFallback(t *testing.T) {
 	os.WriteFile(filepath.Join(os.Getenv("HOME"), ".gitconfig"), []byte("[core]\n\teditor = mon-editeur\n"), 0o644)
 	if has() {
 		t.Fatal("l'éditeur du joueur (core.editor) doit être respecté")
+	}
+}
+
+// Le dossier de données de l'ancien nom (gg) est repris tel quel.
+func TestDataDirMigration(t *testing.T) {
+	base := t.TempDir()
+	t.Setenv("OCTO_DATA_DIR", "")
+	t.Setenv("XDG_DATA_HOME", base)
+	os.MkdirAll(filepath.Join(base, "gg"), 0o755)
+	os.WriteFile(filepath.Join(base, "gg", "progress.json"), []byte("{}"), 0o644)
+	dir, err := DefaultDataDir()
+	if err != nil || dir != filepath.Join(base, "octo") {
+		t.Fatalf("dossier : %s, %v", dir, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "progress.json")); err != nil {
+		t.Fatal("progression non reprise")
+	}
+	if _, err := os.Stat(filepath.Join(base, "gg")); err == nil {
+		t.Fatal("l'ancien dossier aurait dû être déplacé")
 	}
 }

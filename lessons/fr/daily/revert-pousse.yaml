@@ -11,13 +11,13 @@ explanation: |
 setup:
   - |
     set -e
-    git init -q --bare "$GG_REMOTES/{{.Repo}}.git"
+    git init -q --bare "$OCTO_REMOTES/{{.Repo}}.git"
     git clone -q serveur:{{.Repo}}.git . 2>/dev/null
     printf 'prix={{.Price}}\n' > prix.txt && git add . && git commit -qm "Fixe le prix"
     printf 'prix=0\n' > prix.txt && git commit -qam "Passe le prix à 0"
     git push -q origin main
-    git clone -q serveur:{{.Repo}}.git "$GG_REMOTES/camille"
-    cd "$GG_REMOTES/camille"
+    git clone -q serveur:{{.Repo}}.git "$OCTO_REMOTES/camille"
+    cd "$OCTO_REMOTES/camille"
     git config user.name Camille
     printf 'tva=20\n' > tva.txt && git add . && git commit -qm "Ajoute la TVA" && git push -q origin main
 objectives:

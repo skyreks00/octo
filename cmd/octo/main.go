@@ -1,4 +1,4 @@
-// Commande gg : apprendre git dans le terminal, avec un vrai cours.
+// Commande Octo : apprendre git dans le terminal, avec un vrai cours.
 package main
 
 import (
@@ -16,41 +16,41 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"golang.org/x/term"
 
-	"github.com/swilmus/gg/internal/board"
-	"github.com/swilmus/gg/internal/daily"
-	"github.com/swilmus/gg/internal/doctor"
-	"github.com/swilmus/gg/internal/engine"
-	"github.com/swilmus/gg/internal/lesson"
-	"github.com/swilmus/gg/internal/progress"
-	"github.com/swilmus/gg/internal/settings"
-	"github.com/swilmus/gg/internal/tmuxctl"
-	"github.com/swilmus/gg/internal/ui"
-	"github.com/swilmus/gg/lessons"
+	"github.com/swilmus/octo/internal/board"
+	"github.com/swilmus/octo/internal/daily"
+	"github.com/swilmus/octo/internal/doctor"
+	"github.com/swilmus/octo/internal/engine"
+	"github.com/swilmus/octo/internal/lesson"
+	"github.com/swilmus/octo/internal/progress"
+	"github.com/swilmus/octo/internal/settings"
+	"github.com/swilmus/octo/internal/tmuxctl"
+	"github.com/swilmus/octo/internal/ui"
+	"github.com/swilmus/octo/lessons"
 )
 
 const version = "0.1.0"
 
-const usage = `gg : apprendre git dans le terminal
+const usage = `Octo : apprendre git dans le terminal
 
 Usage :
-  gg           écran d'accueil : cours, défi du jour, classement, groupes
-  gg start     reprend le cours directement (interface en haut, ton shell en bas)
-  gg daily     le défi du jour : le même pour tout le monde, chronométré
-  gg board     le classement du défi du jour (-n N : défi n° N, -g CODE : groupe)
-  gg group     tes groupes (create <nom>, join <code>, leave <code>)
-  gg login     connexion GitHub, pour être classé
-  gg logout    oublie la connexion GitHub
-  gg doctor    vérifie que git et tmux sont prêts
-  gg list      liste les leçons et ta progression
-  gg reset     efface ta progression et les bacs à sable
-  gg version   affiche la version
+  Octo           écran d'accueil : cours, défi du jour, classement, groupes
+  octo start     reprend le cours directement (interface en haut, ton shell en bas)
+  octo daily     le défi du jour : le même pour tout le monde, chronométré
+  octo board     le classement du défi du jour (-n N : défi n° N, -g CODE : groupe)
+  octo group     tes groupes (create <nom>, join <code>, leave <code>)
+  octo login     connexion GitHub, pour être classé
+  octo logout    oublie la connexion GitHub
+  octo doctor    vérifie que git et tmux sont prêts
+  octo list      liste les leçons et ta progression
+  octo reset     efface ta progression et les bacs à sable
+  octo version   affiche la version
 
 Options de start :
-  --lang fr|en   langue du cours (ou variable GG_LANG)
+  --lang fr|en   langue du cours (ou variable OCTO_LANG)
   --height N     hauteur du panneau du haut (défaut 14)
   --isolated     ne pas lire ta config git personnelle (alias, pager…)
 
-Dans gg : F1 indice · F2 leçon suivante · F3 leçons · F4 recommencer
+Dans Octo : F1 indice · F2 leçon suivante · F3 leçons · F4 recommencer
           Maj+↑/↓ faire défiler le cours · F10 quitter
 `
 
@@ -89,7 +89,7 @@ func main() {
 	case "reset":
 		err = cmdReset(args)
 	case "version":
-		fmt.Println("gg", version)
+		fmt.Println("octo", version)
 	case "help":
 		fmt.Print(usage)
 	default:
@@ -97,7 +97,7 @@ func main() {
 		os.Exit(2)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "gg :", err)
+		fmt.Fprintln(os.Stderr, "octo :", err)
 		os.Exit(1)
 	}
 }
@@ -122,12 +122,12 @@ func parseFlags(name string, args []string, withTmux bool) (*common, error) {
 		st = settings.Load(dir)
 	}
 	isolated := st.Isolated
-	if v := os.Getenv("GG_ISOLATED"); v != "" {
+	if v := os.Getenv("OCTO_ISOLATED"); v != "" {
 		isolated = v == "1"
 	}
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.Usage = func() { fmt.Fprint(os.Stderr, usage) }
-	fs.StringVar(&c.lang, "lang", or(os.Getenv("GG_LANG"), st.Lang), "langue du cours")
+	fs.StringVar(&c.lang, "lang", or(os.Getenv("OCTO_LANG"), st.Lang), "langue du cours")
 	fs.IntVar(&c.height, "height", st.Height, "hauteur du panneau du haut")
 	fs.BoolVar(&c.isolated, "isolated", isolated, "ignorer la config git personnelle")
 	if withTmux {
@@ -214,7 +214,7 @@ func cmdHome(args []string) error {
 	if err != nil {
 		return err
 	}
-	// gg tient l'écran alternatif du début à la fin : accueil, cours et
+	// Octo tient l'écran alternatif du début à la fin : accueil, cours et
 	// retours s'enchaînent sans laisser voir le terminal du joueur.
 	ui.HoldScreen(os.Stdout)
 	defer ui.ReleaseScreen(os.Stdout)
@@ -271,7 +271,7 @@ func cmdHome(args []string) error {
 		if err == nil {
 			l.KeepScreen = true
 			err = l.Run()
-			ui.HoldScreen(os.Stdout) // retour à l'accueil, sur le fond de gg
+			ui.HoldScreen(os.Stdout) // retour à l'accueil, sur le fond d'Octo
 		}
 		notice, reopen = "", false
 		if err != nil {
@@ -330,14 +330,14 @@ func prepare(name string, args []string) (*common, *env, string, error) {
 	if err != nil {
 		return nil, nil, "", err
 	}
-	if os.Getenv("GG_SANDBOX") != "" {
-		return nil, nil, "", errors.New("tu es déjà dans gg (F10 pour quitter)")
+	if os.Getenv("OCTO_SANDBOX") != "" {
+		return nil, nil, "", errors.New("tu es déjà dans Octo (F10 pour quitter)")
 	}
 	gitCheck, _ := doctor.Git()
 	tmuxCheck, tmuxPath := doctor.Tmux()
 	for _, c := range []doctor.Check{gitCheck, tmuxCheck} {
 		if !c.OK {
-			return nil, nil, "", fmt.Errorf("%s : %s\n  → %s\n  (gg doctor pour un diagnostic complet)", c.Name, c.Detail, c.Fix)
+			return nil, nil, "", fmt.Errorf("%s : %s\n  → %s\n  (octo doctor pour un diagnostic complet)", c.Name, c.Detail, c.Fix)
 		}
 	}
 	e, err := load(opts.lang)
@@ -352,7 +352,7 @@ func prepare(name string, args []string) (*common, *env, string, error) {
 	return opts, e, tmuxPath, nil
 }
 
-// launcher décrit la session tmux : gg ui en haut, le shell du joueur dans
+// launcher décrit la session tmux : octo ui en haut, le shell du joueur dans
 // sb en bas.
 func launcher(e *env, opts *common, tmuxPath string, sb *engine.Sandbox, uiArgs ...string) (*tmuxctl.Launch, error) {
 	exe, err := os.Executable()
@@ -430,7 +430,7 @@ func cmdDoctor() error {
 	show(doctor.Shell(), false)
 
 	data := doctor.Check{Name: "données"}
-	e, err := load(os.Getenv("GG_LANG"))
+	e, err := load(os.Getenv("OCTO_LANG"))
 	if err != nil {
 		data.Detail = err.Error()
 		show(data, true)
@@ -443,12 +443,12 @@ func cmdDoctor() error {
 		}
 	}
 	if os.Getenv("TMUX") != "" {
-		fmt.Println("ℹ tu es dans tmux : gg lancera son propre serveur tmux, sans toucher à ta session.")
+		fmt.Println("ℹ tu es dans tmux : Octo lancera son propre serveur tmux, sans toucher à ta session.")
 	}
 	if !ok {
 		return errors.New("environnement incomplet")
 	}
-	fmt.Println("Tout est prêt : lance gg start")
+	fmt.Println("Tout est prêt : lance octo start")
 	return nil
 }
 
@@ -481,7 +481,7 @@ func isolationCheck(ws *engine.Workspace) doctor.Check {
 		aliases = len(strings.Split(out, "\n"))
 	}
 	c.OK = true
-	c.Detail = fmt.Sprintf("ta config git n'est jamais modifiée ; %d alias git disponibles dans gg", aliases)
+	c.Detail = fmt.Sprintf("ta config git n'est jamais modifiée ; %d alias git disponibles dans Octo", aliases)
 	return c
 }
 
@@ -512,7 +512,7 @@ func cmdList(args []string) error {
 	if d := e.progress.Daily[n]; d.Solved() {
 		fmt.Println("Défi du jour : " + daily.Share(n, d.Secs, d.Stars, e.progress.DailyStreak(n)))
 	} else {
-		fmt.Printf("Défi du jour #%d : à faire (gg daily)\n", n)
+		fmt.Printf("Défi du jour #%d : à faire (octo daily)\n", n)
 	}
 	return nil
 }

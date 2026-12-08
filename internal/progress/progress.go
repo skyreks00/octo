@@ -287,7 +287,7 @@ func (s *State) TotalXP() int {
 
 // StartDaily renvoie le défi n, en démarrant son chrono à la première
 // ouverture. Une partie pas encore réussie repart si le modèle ou la graine
-// changent (nouvelle version de gg, passage en partie classée).
+// changent (nouvelle version d'Octo, passage en partie classée).
 func (s *State) StartDaily(n int, puzzle string, seed uint32, now time.Time) *Daily {
 	d, ok := s.Daily[n]
 	if !ok || (!d.Solved() && (d.Puzzle != puzzle || d.Seed != seed)) {

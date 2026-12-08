@@ -17,36 +17,50 @@ import (
 
 // Identité bidon utilisée dans tous les bacs à sable.
 const (
-	SandboxUserName  = "Apprenant gg"
-	SandboxUserEmail = "apprenant@gg.invalid"
+	SandboxUserName  = "Apprenant Octo"
+	SandboxUserEmail = "apprenant@octo.invalid"
 )
 
-// Workspace regroupe les données de gg : configuration git isolée, HOME
+// Workspace regroupe les données d'Octo : configuration git isolée, HOME
 // factice pour les commandes du moteur et racine des bacs à sable.
 type Workspace struct {
 	Root string
 }
 
-// DefaultDataDir renvoie le dossier de données : $GG_DATA_DIR, sinon
-// $XDG_DATA_HOME/gg, sinon ~/.local/share/gg.
+// DefaultDataDir renvoie le dossier de données : $OCTO_DATA_DIR, sinon
+// $XDG_DATA_HOME/octo, sinon ~/.local/share/octo.
 func DefaultDataDir() (string, error) {
-	if d := os.Getenv("GG_DATA_DIR"); d != "" {
+	if d := os.Getenv("OCTO_DATA_DIR"); d != "" {
 		return filepath.Abs(d)
 	}
-	if x := os.Getenv("XDG_DATA_HOME"); x != "" && filepath.IsAbs(x) {
-		return filepath.Join(x, "gg"), nil
+	base := os.Getenv("XDG_DATA_HOME")
+	if base == "" || !filepath.IsAbs(base) {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", fmt.Errorf("dossier personnel introuvable : %w", err)
+		}
+		base = filepath.Join(home, ".local", "share")
 	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", fmt.Errorf("dossier personnel introuvable : %w", err)
+	dir := filepath.Join(base, "octo")
+	migrate(filepath.Join(base, "gg"), dir)
+	return dir, nil
+}
+
+// migrate reprend le dossier de l'ancien nom du projet (gg), s'il existe et
+// que le nouveau n'existe pas encore : progression, connexion, réglages.
+func migrate(old, dir string) {
+	if _, err := os.Stat(dir); err == nil {
+		return
 	}
-	return filepath.Join(home, ".local", "share", "gg"), nil
+	if fi, err := os.Stat(filepath.Join(old, "progress.json")); err == nil && fi.Mode().IsRegular() {
+		_ = os.Rename(old, dir)
+	}
 }
 
 // OpenWorkspace prépare l'arborescence de données sous root.
 //
 // Deux configurations git cohabitent :
-//   - git/config, utilisée par le moteur : uniquement les réglages de gg,
+//   - git/config, utilisée par le moteur : uniquement les réglages d'Octo,
 //     régénérée à chaque ouverture pour que la validation soit prévisible ;
 //   - git/shell.config, utilisée par le shell du joueur : elle inclut en
 //     lecture seule sa configuration personnelle (git/user.inc), puis impose
@@ -102,8 +116,8 @@ func (w *Workspace) userInclude() string    { return filepath.Join(w.Root, "git"
 // gitConfigContent contient les réglages imposés pour que les leçons se
 // comportent toujours de la même façon, quelle que soit la config du joueur.
 func (w *Workspace) gitConfigContent() string {
-	return fmt.Sprintf(`# Généré par gg à chaque lancement : réglages imposés pendant les leçons.
-# Ne pas modifier : utilise git config --global dans gg (écrit dans shell.config).
+	return fmt.Sprintf(`# Généré par Octo à chaque lancement : réglages imposés pendant les leçons.
+# Ne pas modifier : utilise git config --global dans Octo (écrit dans shell.config).
 [user]
 	name = %s
 	email = %s
@@ -121,10 +135,10 @@ func (w *Workspace) gitConfigContent() string {
 }
 
 func (w *Workspace) shellConfigContent() string {
-	return fmt.Sprintf(`# Généré par gg : configuration git du shell des leçons (GIT_CONFIG_GLOBAL).
+	return fmt.Sprintf(`# Généré par Octo : configuration git du shell des leçons (GIT_CONFIG_GLOBAL).
 # 1. ta configuration personnelle, incluse en lecture seule (user.inc) ;
-# 2. les réglages imposés par gg pour les leçons (config) ;
-# 3. tes ajouts : git config --global ... tapé dans gg écrit à la fin de ce fichier.
+# 2. les réglages imposés par Octo pour les leçons (config) ;
+# 3. tes ajouts : git config --global ... tapé dans Octo écrit à la fin de ce fichier.
 [include]
 	path = %s
 [include]
@@ -151,14 +165,14 @@ func UserGitConfigFiles() []string {
 
 // UseUserGitConfig choisit si le shell du joueur lit sa configuration git
 // personnelle (alias, pager, éditeur, couleurs…). Elle est seulement
-// incluse : gg ne la modifie jamais, et le moteur ne la lit pas.
+// incluse : Octo ne la modifie jamais, et le moteur ne la lit pas.
 func (w *Workspace) UseUserGitConfig(on bool) error {
 	var b strings.Builder
-	b.WriteString("# Généré par gg à chaque lancement : ta configuration git personnelle,\n")
-	b.WriteString("# incluse en lecture seule. gg start --isolated pour s'en passer.\n")
+	b.WriteString("# Généré par Octo à chaque lancement : ta configuration git personnelle,\n")
+	b.WriteString("# incluse en lecture seule. octo start --isolated pour s'en passer.\n")
 	if on {
 		for _, p := range UserGitConfigFiles() {
-			// Jamais nos propres fichiers (gg lancé depuis gg) : boucle.
+			// Jamais nos propres fichiers (Octo lancé depuis Octo) : boucle.
 			if rel, err := filepath.Rel(w.Root, p); err == nil && !strings.HasPrefix(rel, "..") {
 				continue
 			}
@@ -197,7 +211,7 @@ func (w *Workspace) ShellEnv(s *Sandbox) []string {
 		"GIT_CONFIG_GLOBAL=" + w.ShellGitConfig(),
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GIT_CEILING_DIRECTORIES=" + w.SandboxRoot(),
-		"GG_SANDBOX=" + s.Dir,
+		"OCTO_SANDBOX=" + s.Dir,
 	}
 	env = append(env, s.env()...)
 	return append(env, editorFallback()...)

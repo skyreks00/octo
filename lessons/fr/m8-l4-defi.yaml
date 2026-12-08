@@ -57,4 +57,4 @@ solution:
   - git branch -q -d feature/vieille
   - git branch -m feature/serach feature/search
 recap: |
-  Module 8 terminé : `add -p`, `clean`, `branch --merged`, `-d`, `-m`. Et c'est la fin du cours : bravo ! Le défi du jour t'attend chaque matin (`gg daily`).
+  Module 8 terminé : `add -p`, `clean`, `branch --merged`, `-d`, `-m`. Et c'est la fin du cours : bravo ! Le défi du jour t'attend chaque matin (`octo daily`).

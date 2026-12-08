@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/swilmus/gg/internal/engine"
-	"github.com/swilmus/gg/internal/lesson"
-	"github.com/swilmus/gg/lessons"
+	"github.com/swilmus/octo/internal/engine"
+	"github.com/swilmus/octo/internal/lesson"
+	"github.com/swilmus/octo/lessons"
 )
 
 // Pour chaque leçon de chaque langue : setup → objectifs pas tous validés →
@@ -278,7 +278,7 @@ func TestCodeBlocksAreNarrow(t *testing.T) {
 }
 
 // Les leçons doivent marcher sur n'importe quel poste : pas de consignes
-// propres à un éditeur (chacun a le sien, gg propose nano à défaut).
+// propres à un éditeur (chacun a le sien, Octo propose nano à défaut).
 func TestNoEditorSpecificInstructions(t *testing.T) {
 	editors := regexp.MustCompile(`(?i)\b(n?vim?|nano|emacs|vscode|sublime)\b|:wq|:q!`)
 	for _, lang := range lesson.Langs(lessons.FS) {

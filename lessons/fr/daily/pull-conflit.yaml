@@ -11,12 +11,12 @@ explanation: |
 setup:
   - |
     set -e
-    git init -q --bare "$GG_REMOTES/{{.Repo}}.git"
-    git clone -q serveur:{{.Repo}}.git "$GG_REMOTES/camille" 2>/dev/null
-    (cd "$GG_REMOTES/camille" && git config user.name Camille && printf '# {{.Repo}}\nHoraires : 8h-18h\n' > README.md && git add . && git commit -qm "Crée le README" && git push -q origin main)
+    git init -q --bare "$OCTO_REMOTES/{{.Repo}}.git"
+    git clone -q serveur:{{.Repo}}.git "$OCTO_REMOTES/camille" 2>/dev/null
+    (cd "$OCTO_REMOTES/camille" && git config user.name Camille && printf '# {{.Repo}}\nHoraires : 8h-18h\n' > README.md && git add . && git commit -qm "Crée le README" && git push -q origin main)
     git clone -q serveur:{{.Repo}}.git .
     printf '# {{.Repo}}\nHoraires : 8h-18h · {{.Mine}}\n' > README.md && git commit -qam "Ajoute {{.Mine}}"
-    cd "$GG_REMOTES/camille"
+    cd "$OCTO_REMOTES/camille"
     printf '# {{.Repo}}\nHoraires : 8h-19h\n' > README.md && git commit -qam "Ferme à 19h" && git push -q origin main
 objectives:
   - id: combined

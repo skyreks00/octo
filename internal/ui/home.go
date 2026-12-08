@@ -10,11 +10,11 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/swilmus/gg/internal/board"
-	"github.com/swilmus/gg/internal/daily"
-	"github.com/swilmus/gg/internal/lesson"
-	"github.com/swilmus/gg/internal/progress"
-	"github.com/swilmus/gg/internal/settings"
+	"github.com/swilmus/octo/internal/board"
+	"github.com/swilmus/octo/internal/daily"
+	"github.com/swilmus/octo/internal/lesson"
+	"github.com/swilmus/octo/internal/progress"
+	"github.com/swilmus/octo/internal/settings"
 )
 
 // HomeAction est ce que le joueur a choisi sur l'écran d'accueil.
@@ -73,7 +73,7 @@ const (
 	itemQuit
 )
 
-// Home est l'écran d'accueil de gg.
+// Home est l'écran d'accueil d'Octo.
 type Home struct {
 	cfg    HomeConfig
 	lang   string
@@ -586,7 +586,7 @@ func (h *Home) headerView(w int) string {
 	p := h.cfg.Progress
 	xp := p.TotalXP()
 	level, into, need := progress.Level(xp)
-	left := sTitle.Render(" gg ") + sDim.Render(tr(h.lang, "home_tagline"))
+	left := sTitle.Render(" Octo ") + sDim.Render(tr(h.lang, "home_tagline"))
 	right := sTitle.Render(fmt.Sprintf(tr(h.lang, "level"), level)) + " " + bar(into, need, 8) + sDim.Render(fmt.Sprintf(" %d XP", xp))
 	if s := p.CurrentStreak(time.Now()); s > 0 {
 		right = sWarn.Render(fmt.Sprintf("🔥%d", s)) + sDim.Render(" · ") + right

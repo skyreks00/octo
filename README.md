@@ -1,18 +1,18 @@
-# gg — apprendre git dans le terminal
+# Octo — apprendre git dans le terminal
 
-`gg` est un cours de git **gratuit et open source**, qui se suit dans ton
+`octo` est un cours de git **gratuit et open source**, qui se suit dans ton
 terminal. L'écran est coupé en deux :
 
 - **en haut**, le cours : explication, objectifs de la leçon, état du dépôt ;
 - **en bas**, ton **vrai shell** (`$SHELL`, avec tes alias, ton prompt, ton
   éditeur), placé dans un dépôt bac à sable.
 
-Tu tapes de vraies commandes git. `gg` inspecte l'état du dépôt en continu et
+Tu tapes de vraies commandes git. `octo` inspecte l'état du dépôt en continu et
 coche les objectifs dès qu'ils sont atteints, quelle que soit la façon dont tu
 y es arrivé.
 
 ```
- gg Module 1 · Les bases │ Leçon 2/18 : git status : lire et agir            XP 0 · 0/18 ▱▱▱▱▱▱▱▱▱▱
+ Octo Module 1 · Les bases │ Leçon 2/18 : git status : lire et agir            XP 0 · 0/18 ▱▱▱▱▱▱▱▱▱▱
  git status  dit où en est chaque fichier ( git status -s    │ Objectifs
 en version courte) :                                         │ ✔ Retire secret.txt de la staging
                                                              │   area (sans le supprimer)
@@ -27,8 +27,8 @@ déstage.                                                     │
 Stage la modification de  recette.txt , et rien d'autre.     │
  F1 indice  F2 suivant  F3 leçons  F4 recommencer  ⇧↑↓ défiler  F10 quitter           ↓ suite (0 %)
 ────────────────────────────────────────────────────────────────────────────────────────────────────
-~/.local/share/gg/sandboxes/m1-l2-git-status main $ git restore --staged secret.txt
-~/.local/share/gg/sandboxes/m1-l2-git-status main $ ▌
+~/.local/share/octo/sandboxes/m1-l2-git-status main $ git restore --staged secret.txt
+~/.local/share/octo/sandboxes/m1-l2-git-status main $ ▌
 ```
 
 Pas de compte, pas de thème de jeu : un vrai cours, sobre. Le cours et le
@@ -49,14 +49,14 @@ Prérequis :
 # Arch :          sudo pacman -S git tmux
 # Fedora :        sudo dnf install git tmux
 # macOS :         brew install git tmux
-go install github.com/swilmus/gg/cmd/gg@latest
+go install github.com/swilmus/octo/cmd/octo@latest
 ```
 
 Ou depuis les sources :
 
 ```sh
-git clone https://github.com/swilmus/gg && cd gg
-go build -o gg ./cmd/gg
+git clone https://github.com/swilmus/octo && cd Octo
+go build -o octo ./cmd/octo
 ```
 
 Linux et macOS sont pris en charge. Sous Windows, utilise WSL.
@@ -64,12 +64,12 @@ Linux et macOS sont pris en charge. Sous Windows, utilise WSL.
 ## Lancement
 
 ```sh
-gg          # écran d'accueil : cours, défi du jour, classement, groupes
-gg doctor   # vérifie git, tmux, ton shell et la config git du bac à sable
+Octo          # écran d'accueil : cours, défi du jour, classement, groupes
+octo doctor   # vérifie git, tmux, ton shell et la config git du bac à sable
 ```
 
 L'écran d'accueil montre ta progression, ton niveau, ta série 🔥 et l'état
-du défi du jour, avec **Octo**, la mascotte de gg : une petite pieuvre en
+du défi du jour, avec **Octo**, la mascotte : une petite pieuvre en
 pixel art (git sait même faire des fusions « octopus »). Elle te parle dans
 une bulle, comme sur Duolingo : le défi du jour, ta série, un « Bravo ! »
 quand une leçon est réussie, « Presque ! » quand un objectif est tout proche.
@@ -81,12 +81,12 @@ assez large.
 ta config git, mascotte affichée ou masquée. Ils sont
 enregistrés dans `settings.json`. Les options en ligne de commande et les
 variables d'environnement restent prioritaires. Quitter une session (F10) y ramène. Raccourcis : `c` reprend
-le cours, `d` lance le défi du jour. `gg start` et `gg daily` y vont
+le cours, `d` lance le défi du jour. `octo start` et `octo daily` y vont
 directement, sans passer par l'accueil.
 
 Le cours reprend à la dernière leçon non terminée. Options :
 `--lang en`, `--height 18` (hauteur du panneau du haut, 14 par défaut),
-`--isolated` (sans ta config git personnelle). gg a ses propres couleurs,
+`--isolated` (sans ta config git personnelle). Octo a ses propres couleurs,
 exactes, et son propre fond : le thème de ton terminal ne les change pas. Le
 shell du bas, lui, garde ton thème.
 
@@ -103,16 +103,16 @@ Les touches fonctionnent depuis ton shell, sans préfixe :
 
 Sur macOS, les touches F peuvent demander `fn` selon les réglages du clavier.
 
-Autres commandes : `gg list` (leçons et progression), `gg reset` (efface la
-progression et les bacs à sable), `gg version`.
+Autres commandes : `octo list` (leçons et progression), `octo reset` (efface la
+progression et les bacs à sable), `octo version`.
 
 ## Défi du jour
 
 ```sh
-gg daily              # le défi du jour, chronométré (aussi depuis l'accueil : d)
-gg board              # classement du jour ; -n 3 : défi n° 3 ; -g <code> : un groupe
-gg group              # tes groupes ; create <nom>, join <code>, leave <code>
-gg login / gg logout  # connexion GitHub, pour être classé
+octo daily              # le défi du jour, chronométré (aussi depuis l'accueil : d)
+octo board              # classement du jour ; -n 3 : défi n° 3 ; -g <code> : un groupe
+octo group              # tes groupes ; create <nom>, join <code>, leave <code>
+octo login / octo logout  # connexion GitHub, pour être classé
 ```
 
 Un défi par jour, **le même pour tout le monde**, comme un mot du jour. Il y a
@@ -126,31 +126,31 @@ situation revienne :
 - `revert` (y compris d'une fusion), `blame`, `bisect`, `log -S`, `rebase --onto`, `merge --squash`…
 
 Le chrono part à la première ouverture. Les indices (F1) coûtent des étoiles.
-Seule la première réussite compte. À la fin, gg affiche un résultat à
-partager : `gg #12 · ⏱ 2:31 · ★★★ · 🔥4`.
+Seule la première réussite compte. À la fin, Octo affiche un résultat à
+partager : `Octo #12 · ⏱ 2:31 · ★★★ · 🔥4`.
 
 ### Classement et groupes
 
-Connecté (`gg login`, ou depuis l'accueil), ton défi du jour est **classé**.
+Connecté (`octo login`, ou depuis l'accueil), ton défi du jour est **classé**.
 Le serveur du classement (un Worker Cloudflare gratuit, voir
 [`server/`](server/README.md)) garantit l'essentiel :
 
 - **le chrono** : départ et arrivée sont datés par le serveur ;
 - **la graine** : chaque partie a ses propres noms de branches et de fichiers,
   ce qui empêche de copier la solution d'un autre ;
-- **la preuve** : gg envoie l'empreinte des fichiers que le défi exige, et le
+- **la preuve** : Octo envoie l'empreinte des fichiers que le défi exige, et le
   serveur la recalcule. On ne publie pas un score sans avoir obtenu le bon dépôt ;
 - **un seul essai** par compte GitHub et par jour, un temps minimal, et un
   âge minimal du compte.
 
-gg est open source : un script qui résout le défi tout seul reste possible.
-C'est pour ça qu'il y a les **groupes**. Crée celui de ta promo (`gg group
+Octo est open source : un script qui résout le défi tout seul reste possible.
+C'est pour ça qu'il y a les **groupes**. Crée celui de ta promo (`octo group
 create "42 Paris"`), partage son code, et classez-vous entre vous
-(`gg board -g <code>`, ou Tab dans l'écran Classement).
+(`octo board -g <code>`, ou Tab dans l'écran Classement).
 
 Sans connexion ni réseau, le défi se joue normalement, **hors classement**.
 La connexion passe par le *device flow* de GitHub : tu saisis un code sur
-github.com, et gg ne voit jamais ton mot de passe. Le jeton est rangé dans
+github.com, et Octo ne voit jamais ton mot de passe. Le jeton est rangé dans
 `auth.json` (droits 0600). Le serveur ne garde que ton pseudo et tes
 résultats. Mettre en place le serveur : voir [`server/README.md`](server/README.md).
 
@@ -221,52 +221,52 @@ module. Chaque défi du jour renvoie à la leçon qui l'enseigne.
 - **Série** 🔥 : nombre de jours consécutifs avec au moins une leçon réussie.
 - **Niveaux** : chaque niveau demande 100 XP de plus que le précédent.
 
-## Isolation : ce que gg touche et ne touche pas
+## Isolation : ce que Octo touche et ne touche pas
 
-- **Ton shell reste le tien** : gg lance ton `$SHELL -i` sans toucher à
+- **Ton shell reste le tien** : Octo lance ton `$SHELL -i` sans toucher à
   `HOME`. Tes alias (par exemple ceux du plugin `git` d'oh-my-zsh), ton
   prompt et tes plugins sont là.
 - **Ta configuration git est lue, jamais modifiée.** Le shell du bas reçoit
-  `GIT_CONFIG_GLOBAL=~/.local/share/gg/git/shell.config`. Ce fichier inclut
+  `GIT_CONFIG_GLOBAL=~/.local/share/octo/git/shell.config`. Ce fichier inclut
   ta config (`~/.gitconfig`, `~/.config/git/config`) en lecture seule : tes
-  alias git, ton pager et ton éditeur fonctionnent. gg impose quand même
+  alias git, ton pager et ton éditeur fonctionnent. Octo impose quand même
   par-dessus quelques réglages, pour que les leçons se déroulent toujours
   pareil :
-  - l'identité bidon `Apprenant gg <apprenant@gg.invalid>` ;
+  - l'identité bidon `Apprenant Octo <apprenant@octo.invalid>` ;
   - la branche `main` ;
   - pas de signature GPG ;
   - pas de hooks ;
   - pas de gitignore global.
 
-  Un `git config --global` tapé dans gg écrit dans `shell.config`, jamais
+  Un `git config --global` tapé dans Octo écrit dans `shell.config`, jamais
   dans ton `~/.gitconfig`. Des tests automatiques le vérifient.
-  `gg start --isolated` (ou `GG_ISOLATED=1`) n'inclut pas ta config du tout.
+  `octo start --isolated` (ou `OCTO_ISOLATED=1`) n'inclut pas ta config du tout.
 - **Éditeur** : git ouvre celui que tu as configuré (`core.editor`,
-  `$GIT_EDITOR`, `$VISUAL` ou `$EDITOR`). Si tu n'en as configuré aucun, gg
+  `$GIT_EDITOR`, `$VISUAL` ou `$EDITOR`). Si tu n'en as configuré aucun, Octo
   propose `nano`, qui affiche ses raccourcis à l'écran, plutôt que le `vi`
   par défaut de git. Les leçons ne supposent jamais un éditeur particulier.
 - **La validation ne dépend pas de ta config.** Le moteur utilise
-  uniquement `git/config` (les réglages de gg), pour que les objectifs se
+  uniquement `git/config` (les réglages d'Octo), pour que les objectifs se
   cochent de façon fiable quelle que soit ta configuration.
-- **Tes réglages tmux et tes sessions ne sont pas touchés.** gg lance son
-  propre serveur (`tmux -L gg`) avec une configuration générée. Lancé depuis
+- **Tes réglages tmux et tes sessions ne sont pas touchés.** Octo lance son
+  propre serveur (`tmux -L octo`) avec une configuration générée. Lancé depuis
   tmux, il ne s'imbrique pas dans ta session.
 - **Rien ne s'exécute hors des bacs à sable.** Le setup et les vérifications
-  tournent dans `~/.local/share/gg/sandboxes/<leçon>`.
+  tournent dans `~/.local/share/octo/sandboxes/<leçon>`.
   `GIT_CEILING_DIRECTORIES` empêche git de remonter vers un dépôt parent
   (tes dotfiles, par exemple).
 
-Données (`$XDG_DATA_HOME/gg`, par défaut `~/.local/share/gg`, ou
-`$GG_DATA_DIR`) :
+Données (`$XDG_DATA_HOME/octo`, par défaut `~/.local/share/octo`, ou
+`$OCTO_DATA_DIR`) :
 
 ```
 progress.json        progression (leçons, défis du jour, XP, séries)
-auth.json            connexion GitHub du classement (après gg login, 0600)
+auth.json            connexion GitHub du classement (après octo login, 0600)
 settings.json        réglages (langue, hauteur, config git, mascotte)
 sandboxes/<leçon>/   un dépôt jetable par leçon
 sandboxes/defi-du-jour/  le dépôt du défi du jour
 sandboxes/<leçon>.remotes/  le serveur simulé de la leçon (serveur:…)
-git/config           réglages imposés par gg (utilisés par le moteur)
+git/config           réglages imposés par Octo (utilisés par le moteur)
 git/shell.config     config git du shell (inclut la tienne, puis git/config)
 git/user.inc         inclusion de ta config, régénérée à chaque lancement
 tmux.conf            config du serveur tmux dédié
@@ -325,10 +325,10 @@ Règles :
 - Pour un défi sans indice : `no_hints: true` et pas de `hints`.
 - Aucun objectif ne doit être validé dès le setup. Un garde-fou (« `main` n'a
   pas bougé ») se combine avec l'objectif qu'il protège grâce au type `all`.
-- **Dépôts distants** : le setup crée un serveur dans `$GG_REMOTES`
-  (`git init --bare "$GG_REMOTES/projet.git"`), joignable à l'adresse
+- **Dépôts distants** : le setup crée un serveur dans `$OCTO_REMOTES`
+  (`git init --bare "$OCTO_REMOTES/projet.git"`), joignable à l'adresse
   `serveur:projet.git`. Un collègue simulé est un clone dans
-  `$GG_REMOTES/<nom>`.
+  `$OCTO_REMOTES/<nom>`.
 
 ### Types de checks
 
@@ -379,7 +379,7 @@ les textes de l'interface dans `internal/ui/i18n.go`.
 ## Architecture
 
 ```
-cmd/gg            commandes : accueil, start, daily, board, group, login, ui (interne)…
+cmd/octo            commandes : accueil, start, daily, board, group, login, ui (interne)…
 internal/engine   bacs à sable, isolation git, checks (sans UI ni tmux)
 internal/lesson   schéma et chargement des leçons
 internal/daily    tirage du défi du jour (modèles + variables)
@@ -395,7 +395,7 @@ server/           serveur du classement (Worker Cloudflare + D1, JavaScript)
 Choix techniques :
 
 - **Polling** plutôt que fsnotify. L'état de git vit dans `.git` (index, refs)
-  et fsnotify n'est pas récursif sous Linux. Toutes les 500 ms, gg calcule
+  et fsnotify n'est pas récursif sous Linux. Toutes les 500 ms, Octo calcule
   une empreinte du bac à sable (tailles et dates des fichiers) et ne relance
   les checks que si elle a changé.
 - **Checks via la CLI git** plutôt qu'une réimplémentation : on obtient

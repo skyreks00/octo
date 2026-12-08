@@ -51,7 +51,7 @@ const RemoteScheme = "serveur:"
 // GIT_CONFIG_COUNT pour ne toucher à aucun fichier de configuration).
 func (s *Sandbox) env() []string {
 	return []string{
-		"GG_REMOTES=" + s.Remotes(),
+		"OCTO_REMOTES=" + s.Remotes(),
 		"GIT_CONFIG_COUNT=1",
 		"GIT_CONFIG_KEY_0=url." + s.Remotes() + "/.insteadOf",
 		"GIT_CONFIG_VALUE_0=" + RemoteScheme,

@@ -16,7 +16,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/swilmus/gg/internal/lesson"
+	"github.com/swilmus/octo/internal/lesson"
 )
 
 // Dir est le dossier des modèles de défis dans chaque langue.
@@ -229,7 +229,7 @@ func Duration(secs int) string {
 
 // Share est le résultat à partager, comme celui d'un mot du jour.
 func Share(n, secs, stars, streak int) string {
-	s := fmt.Sprintf("gg #%d · ⏱ %s · %s%s", n, Duration(secs), strings.Repeat("★", stars), strings.Repeat("☆", 3-stars))
+	s := fmt.Sprintf("Octo #%d · ⏱ %s · %s%s", n, Duration(secs), strings.Repeat("★", stars), strings.Repeat("☆", 3-stars))
 	if streak > 1 {
 		s += fmt.Sprintf(" · 🔥%d", streak)
 	}

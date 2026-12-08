@@ -1,4 +1,4 @@
-// Package tmuxctl pilote le serveur tmux dédié à gg (tmux -L gg) : panneau
+// Package tmuxctl pilote le serveur tmux dédié à Octo (tmux -L octo) : panneau
 // du haut pour l'interface, panneau du bas pour le vrai shell du joueur.
 // La configuration et les sessions tmux du joueur ne sont jamais touchées.
 package tmuxctl
@@ -13,10 +13,10 @@ import (
 )
 
 const (
-	// Socket est le nom du serveur tmux dédié (tmux -L gg).
-	Socket = "gg"
+	// Socket est le nom du serveur tmux dédié (tmux -L octo).
+	Socket = "octo"
 	// Session est le nom de l'unique session.
-	Session = "gg"
+	Session = "octo"
 	// TopPane affiche l'interface ; ShellPane le shell du joueur.
 	TopPane   = Session + ":0.0"
 	ShellPane = Session + ":0.1"
@@ -27,11 +27,11 @@ const (
 // Conf renvoie la configuration tmux générée. Elle est chargée avec -f par
 // le serveur dédié : le ~/.tmux.conf du joueur n'est pas lu. rgb indique un
 // terminal qui affiche les couleurs exactes (24 bits). keepScreen empêche
-// tmux de changer d'écran (écran alternatif) : gg le tient déjà, et le
+// tmux de changer d'écran (écran alternatif) : Octo le tient déjà, et le
 // terminal du joueur n'apparaît pas entre l'accueil et le cours.
 func Conf(height int, terminal string, rgb, keepScreen bool) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, `# Généré par gg : serveur tmux dédié (tmux -L %s).
+	fmt.Fprintf(&b, `# Généré par Octo : serveur tmux dédié (tmux -L %s).
 # Ta propre configuration tmux n'est pas lue.
 set -g default-terminal "%s"
 set -ga terminal-overrides ",*256col*:Tc,xterm-kitty:Tc,alacritty:Tc"
@@ -85,12 +85,12 @@ func DefaultTerminal() string {
 	return "screen-256color"
 }
 
-// Launch décrit un lancement de gg dans tmux.
+// Launch décrit un lancement d'Octo dans tmux.
 type Launch struct {
 	Tmux       string   // chemin du binaire tmux
 	Socket     string   // serveur tmux, Socket par défaut (utile aux tests)
 	ConfPath   string   // où écrire la configuration générée
-	UI         []string // commande de l'interface (gg ui …)
+	UI         []string // commande de l'interface (octo ui …)
 	Shell      []string // commande du shell du joueur ($SHELL -i)
 	ShellEnv   []string // variables ajoutées au shell (KEY=VALUE)
 	SandboxDir string
@@ -100,7 +100,7 @@ type Launch struct {
 	// "bg=#1A1B26") : pas d'éclair aux couleurs du terminal avant que
 	// l'interface ait dessiné sa première image.
 	TopStyle string
-	// KeepScreen : gg tient l'écran alternatif lui-même (lancement depuis
+	// KeepScreen : Octo tient l'écran alternatif lui-même (lancement depuis
 	// l'accueil, qui reprend ensuite).
 	KeepScreen bool
 }
@@ -112,14 +112,14 @@ func ShellCommand(shell []string, env []string) []string {
 	return append(cmd, shell...)
 }
 
-// socketOr renvoie le serveur tmux à utiliser : s, sinon GG_TMUX_SOCKET
-// (pour développer ou tester sans toucher au serveur gg du joueur), sinon
+// socketOr renvoie le serveur tmux à utiliser : s, sinon OCTO_TMUX_SOCKET
+// (pour développer ou tester sans toucher au serveur Octo du joueur), sinon
 // Socket.
 func socketOr(s string) string {
 	if s != "" {
 		return s
 	}
-	if env := os.Getenv("GG_TMUX_SOCKET"); env != "" {
+	if env := os.Getenv("OCTO_TMUX_SOCKET"); env != "" {
 		return env
 	}
 	return Socket
@@ -161,7 +161,7 @@ func (l *Launch) Commands() [][]string {
 }
 
 // styleCommands colorent le panneau de l'interface. Facultatives : un tmux
-// trop ancien pour les options de panneau lance gg quand même.
+// trop ancien pour les options de panneau lance Octo quand même.
 func (l *Launch) styleCommands() [][]string {
 	if l.TopStyle == "" {
 		return nil
@@ -180,7 +180,7 @@ func (l *Launch) AttachArgs() []string {
 }
 
 // Env renvoie l'environnement courant sans TMUX ni TMUX_PANE, pour pouvoir
-// lancer gg depuis une session tmux existante sans s'y imbriquer.
+// lancer Octo depuis une session tmux existante sans s'y imbriquer.
 func Env() []string {
 	var env []string
 	for _, kv := range os.Environ() {
@@ -202,7 +202,7 @@ func run(tmux string, args ...string) error {
 	return nil
 }
 
-// Start (re)crée la session gg puis remplace le processus courant par
+// Start (re)crée la session Octo puis remplace le processus courant par
 // « tmux attach ». Ne revient qu'en cas d'erreur.
 func (l *Launch) Start() error {
 	if err := l.create(); err != nil {
@@ -211,8 +211,8 @@ func (l *Launch) Start() error {
 	return syscall.Exec(l.Tmux, l.AttachArgs(), Env())
 }
 
-// Run (re)crée la session gg, s'y attache et rend la main quand elle se
-// termine (F10) : l'écran d'accueil de gg reprend alors.
+// Run (re)crée la session Octo, s'y attache et rend la main quand elle se
+// termine (F10) : l'écran d'accueil d'Octo reprend alors.
 func (l *Launch) Run() error {
 	if err := l.create(); err != nil {
 		return err
@@ -234,10 +234,10 @@ func (l *Launch) create() error {
 	return l.Prepare()
 }
 
-// ErrOpen signale que gg est déjà ouvert dans un autre terminal.
-var ErrOpen = errors.New("gg est déjà ouvert dans un autre terminal : quitte-le d'abord (F10)")
+// ErrOpen signale que Octo est déjà ouvert dans un autre terminal.
+var ErrOpen = errors.New("Octo est déjà ouvert dans un autre terminal : quitte-le d'abord (F10)")
 
-// Prepare crée la session détachée. Une session gg orpheline (terminal
+// Prepare crée la session détachée. Une session Octo orpheline (terminal
 // fermé sans F10) est remplacée ; une session affichée ailleurs, jamais.
 func (l *Launch) Prepare() error {
 	out, err := exec.Command(l.Tmux, "-L", socketOr(l.Socket), "list-clients").Output()

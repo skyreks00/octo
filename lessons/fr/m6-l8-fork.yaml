@@ -17,12 +17,12 @@ explanation: |
 setup:
   - |
     set -e
-    git init -q --bare "$GG_REMOTES/outil.git"
-    git clone -q serveur:outil.git "$GG_REMOTES/camille" 2>/dev/null
-    cd "$GG_REMOTES/camille"
+    git init -q --bare "$OCTO_REMOTES/outil.git"
+    git clone -q serveur:outil.git "$OCTO_REMOTES/camille" 2>/dev/null
+    cd "$OCTO_REMOTES/camille"
     git config user.name Camille
     printf '# Outil\n' > README.md && git add . && git commit -qm "Crée l'outil" && git push -q origin main
-    git clone -q --bare "$GG_REMOTES/outil.git" "$GG_REMOTES/fork.git"
+    git clone -q --bare "$OCTO_REMOTES/outil.git" "$OCTO_REMOTES/fork.git"
     printf 'corrigé\n' > bug.txt && git add . && git commit -qm "Corrige un bug" && git push -q origin main
     cd - >/dev/null
     git clone -q serveur:fork.git .

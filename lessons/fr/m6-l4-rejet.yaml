@@ -16,12 +16,12 @@ explanation: |
 setup:
   - |
     set -e
-    git init -q --bare "$GG_REMOTES/projet.git"
-    git clone -q serveur:projet.git "$GG_REMOTES/camille" 2>/dev/null
-    (cd "$GG_REMOTES/camille" && git config user.name Camille && printf '<h1>Boutique</h1>\n' > index.html && git add . && git commit -qm "Crée la boutique" && git push -q origin main)
+    git init -q --bare "$OCTO_REMOTES/projet.git"
+    git clone -q serveur:projet.git "$OCTO_REMOTES/camille" 2>/dev/null
+    (cd "$OCTO_REMOTES/camille" && git config user.name Camille && printf '<h1>Boutique</h1>\n' > index.html && git add . && git commit -qm "Crée la boutique" && git push -q origin main)
     git clone -q serveur:projet.git .
     printf '<p>Panier</p>\n' > panier.html && git add . && git commit -qm "Ajoute le panier"
-    (cd "$GG_REMOTES/camille" && printf '<p>Paiement</p>\n' > paiement.html && git add . && git commit -qm "Ajoute le paiement" && git push -q origin main)
+    (cd "$OCTO_REMOTES/camille" && printf '<p>Paiement</p>\n' > paiement.html && git add . && git commit -qm "Ajoute le paiement" && git push -q origin main)
 objectives:
   - id: pushed
     text: "Le serveur a ton panier et le paiement de Camille"

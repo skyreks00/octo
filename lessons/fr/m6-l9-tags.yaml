@@ -18,7 +18,7 @@ explanation: |
 setup:
   - |
     set -e
-    git init -q --bare "$GG_REMOTES/outil.git"
+    git init -q --bare "$OCTO_REMOTES/outil.git"
     git clone -q serveur:outil.git . 2>/dev/null
     printf 'essai\n' > essai.txt && git add . && git commit -qm "Essaie un truc" && git tag tmp
     printf '1.0\n' > VERSION && git add . && git commit -qm "Prépare la 1.0"

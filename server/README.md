@@ -1,4 +1,4 @@
-# Serveur du classement gg
+# Serveur du classement Octo
 
 Un Worker Cloudflare et une base D1 : le plan gratuit suffit largement
 (100 000 requêtes par jour, sans carte bancaire). Aucun secret à gérer : le
@@ -10,7 +10,7 @@ serveur vérifie les jetons GitHub des joueurs auprès de GitHub.
   par le serveur. Relancer une partie garde l'heure de départ.
 - **Graine** : chaque partie a ses propres variables (branches, fichiers…),
   tirées avec une graine aléatoire du serveur.
-- **Preuve** : gg envoie l'empreinte des contenus que le défi exige à
+- **Preuve** : Octo envoie l'empreinte des contenus que le défi exige à
   l'identique. Le serveur la recalcule avec la graine de la partie.
 - **Règles** :
   - un seul essai par compte GitHub et par défi ;
@@ -18,13 +18,13 @@ serveur vérifie les jetons GitHub des joueurs auprès de GitHub.
   - un âge minimal du compte GitHub (`MIN_ACCOUNT_DAYS`) ;
   - le bannissement d'un compte.
 
-Un script qui résout le défi tout seul reste possible, puisque gg est open
+Un script qui résout le défi tout seul reste possible, puisque Octo est open
 source. Les groupes permettent de se classer entre personnes de confiance.
 
 ## Déployer
 
 1. Crée une **OAuth App** GitHub (Settings → Developer settings → OAuth Apps) :
-   - Homepage et callback : l'URL du dépôt gg (le callback n'est pas utilisé) ;
+   - Homepage et callback : l'URL du dépôt Octo (le callback n'est pas utilisé) ;
    - coche **Enable Device Flow**.
 
    Note son *Client ID*. Aucun secret n'est nécessaire.
@@ -39,22 +39,22 @@ source. Les groupes permettent de se classer entre personnes de confiance.
 
 3. Déploie : `npx wrangler@4.171.1 deploy`. L'URL affichée ressemble à
    `https://gg-classement.<compte>.workers.dev`.
-4. Compile gg avec ces deux valeurs :
+4. Compile Octo avec ces deux valeurs :
 
    ```sh
-   go build -ldflags "-X github.com/swilmus/gg/internal/board.ClientID=Ov23… \
-     -X github.com/swilmus/gg/internal/board.URL=https://gg-classement.<compte>.workers.dev" \
-     -o gg ./cmd/gg
+   go build -ldflags "-X github.com/swilmus/octo/internal/board.ClientID=Ov23… \
+     -X github.com/swilmus/octo/internal/board.URL=https://gg-classement.<compte>.workers.dev" \
+     -o octo ./cmd/octo
    ```
 
-   Sans recompiler : `GG_GITHUB_CLIENT_ID=… GG_BOARD_URL=… gg`.
+   Sans recompiler : `OCTO_GITHUB_CLIENT_ID=… OCTO_BOARD_URL=… Octo`.
 
 ## Développer
 
 ```sh
 npm test               # tests (Node ≥ 22.5, aucune dépendance)
 MIN_SECS=1 node dev.js # le Worker en local, base en mémoire, faux GitHub
-GG_BOARD_URL=http://127.0.0.1:8787 GG_GITHUB_WEB=http://127.0.0.1:8787 GG_GITHUB_CLIENT_ID=dev gg
+OCTO_BOARD_URL=http://127.0.0.1:8787 OCTO_GITHUB_WEB=http://127.0.0.1:8787 OCTO_GITHUB_CLIENT_ID=dev Octo
 ```
 
 `src/puzzles.json` décrit les défis : il se régénère après tout changement

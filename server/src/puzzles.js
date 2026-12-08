@@ -1,4 +1,4 @@
-// Tirage des variables et preuves des défis, à l'identique de gg
+// Tirage des variables et preuves des défis, à l'identique d'Octo
 // (internal/daily). puzzles.json est généré par :
 //   go test ./lessons -run ServerPuzzles -update
 import data from "./puzzles.json" with { type: "json" };
@@ -6,7 +6,7 @@ import data from "./puzzles.json" with { type: "json" };
 export const DAY_MS = 86400000;
 const EPOCH = Date.parse(data.epoch + "T00:00:00Z");
 
-// Numéro du défi du jour à l'instant t (UTC). gg compte en heure locale :
+// Numéro du défi du jour à l'instant t (UTC). Octo compte en heure locale :
 // le serveur accepte la veille et le lendemain.
 export function dayNumber(t) {
   return Math.floor((t - EPOCH) / DAY_MS) + 1;

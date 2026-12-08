@@ -103,7 +103,7 @@ func fake(t *testing.T) Config {
 		}
 	}))
 	t.Cleanup(srv.Close)
-	return Config{ClientID: "cid", API: srv.URL, Web: srv.URL, Agent: "gg-test", HTTP: srv.Client()}
+	return Config{ClientID: "cid", API: srv.URL, Web: srv.URL, Agent: "octo-test", HTTP: srv.Client()}
 }
 
 func must(b []byte, _ error) []byte { return b }

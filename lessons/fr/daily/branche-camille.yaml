@@ -11,14 +11,14 @@ explanation: |
 setup:
   - |
     set -e
-    git init -q --bare "$GG_REMOTES/{{.Repo}}.git"
-    git clone -q serveur:{{.Repo}}.git "$GG_REMOTES/camille" 2>/dev/null
-    cd "$GG_REMOTES/camille"
+    git init -q --bare "$OCTO_REMOTES/{{.Repo}}.git"
+    git clone -q serveur:{{.Repo}}.git "$OCTO_REMOTES/camille" 2>/dev/null
+    cd "$OCTO_REMOTES/camille"
     git config user.name Camille
     printf '# {{.Repo}}\n' > README.md && git add . && git commit -qm "Crée le projet" && git push -q origin main
     cd - >/dev/null
     git clone -q serveur:{{.Repo}}.git .
-    cd "$GG_REMOTES/camille"
+    cd "$OCTO_REMOTES/camille"
     git switch -qc {{.Branch}}
     printf 'travail de Camille\n' > camille.txt && git add . && git commit -qm "Propose {{.Branch}}" && git push -q origin {{.Branch}}
 objectives:

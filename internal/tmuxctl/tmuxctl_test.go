@@ -16,7 +16,7 @@ func TestConf(t *testing.T) {
 		t.Fatal("RGB forcé sur un terminal qui ne l'annonce pas")
 	}
 	if !strings.Contains(Conf(14, "tmux-256color", false, true), "smcup@") {
-		t.Fatal("keepScreen : tmux doit garder l'écran de gg")
+		t.Fatal("keepScreen : tmux doit garder l'écran d'Octo")
 	}
 	conf := Conf(14, "tmux-256color", true, false)
 	if strings.Contains(conf, "smcup@") {
@@ -26,9 +26,9 @@ func TestConf(t *testing.T) {
 		t.Fatal("RGB absent pour un terminal 24 bits")
 	}
 	for _, want := range []string{
-		"bind-key -n F1 send-keys -t gg:0.0 F1",
-		"bind-key -n F4 send-keys -t gg:0.0 F4",
-		"resize-pane -t gg:0.0 -y 14",
+		"bind-key -n F1 send-keys -t octo:0.0 F1",
+		"bind-key -n F4 send-keys -t octo:0.0 F4",
+		"resize-pane -t octo:0.0 -y 14",
 		"set -g prefix None",
 		`set -g default-terminal "tmux-256color"`,
 	} {
@@ -41,7 +41,7 @@ func TestConf(t *testing.T) {
 func TestCommands(t *testing.T) {
 	l := &Launch{
 		ConfPath:   "/d/tmux.conf",
-		UI:         []string{"/bin/gg", "ui"},
+		UI:         []string{"/bin/octo", "ui"},
 		Shell:      []string{"/bin/zsh", "-i"},
 		ShellEnv:   []string{"GIT_CONFIG_NOSYSTEM=1"},
 		SandboxDir: "/d/sandboxes/l1",
@@ -53,24 +53,24 @@ func TestCommands(t *testing.T) {
 		t.Fatalf("%d commandes", len(cmds))
 	}
 	for _, c := range cmds {
-		if !slices.Equal(c[:4], []string{"-L", "gg", "-f", "/d/tmux.conf"}) {
+		if !slices.Equal(c[:4], []string{"-L", "octo", "-f", "/d/tmux.conf"}) {
 			t.Errorf("serveur dédié absent : %v", c)
 		}
 	}
 	ns := strings.Join(cmds[0], " ")
-	if !strings.HasSuffix(ns, "new-session -d -s gg -c /d/sandboxes/l1 -x 120 -y 40 -- sleep 86400") {
+	if !strings.HasSuffix(ns, "new-session -d -s octo -c /d/sandboxes/l1 -x 120 -y 40 -- sleep 86400") {
 		t.Errorf("new-session : %s", ns)
 	}
 	// Le shell démarre une fois les panneaux à leur taille.
-	if sh := strings.Join(cmds[2], " "); !strings.HasSuffix(sh, "respawn-pane -k -t gg:0.1 -c /d/sandboxes/l1 -- env GIT_CONFIG_NOSYSTEM=1 /bin/zsh -i") {
+	if sh := strings.Join(cmds[2], " "); !strings.HasSuffix(sh, "respawn-pane -k -t octo:0.1 -c /d/sandboxes/l1 -- env GIT_CONFIG_NOSYSTEM=1 /bin/zsh -i") {
 		t.Errorf("shell : %s", sh)
 	}
 	// L'interface naît au-dessus du shell, directement à sa hauteur.
 	sp := strings.Join(cmds[1], " ")
-	if !strings.HasSuffix(sp, "split-window -v -b -l 14 -t gg:0.0 -c /d/sandboxes/l1 -- /bin/gg ui") {
+	if !strings.HasSuffix(sp, "split-window -v -b -l 14 -t octo:0.0 -c /d/sandboxes/l1 -- /bin/octo ui") {
 		t.Errorf("split-window : %s", sp)
 	}
-	if got := strings.Join(l.AttachArgs(), " "); got != "tmux -L gg attach-session -t gg" {
+	if got := strings.Join(l.AttachArgs(), " "); got != "tmux -L octo attach-session -t octo" {
 		t.Errorf("attach : %s", got)
 	}
 }
@@ -92,13 +92,13 @@ func TestIntegration(t *testing.T) {
 		t.Skip("tmux absent")
 	}
 	dir := t.TempDir()
-	socket := fmt.Sprintf("gg-test-%d", os.Getpid())
+	socket := fmt.Sprintf("Octo-test-%d", os.Getpid())
 	l := &Launch{
 		Tmux: tmux, Socket: socket,
 		ConfPath:   filepath.Join(dir, "tmux.conf"),
 		UI:         []string{"sh", "-c", "sleep 30"},
 		Shell:      []string{"sh", "-c", "pwd > where; env > env.txt; sleep 30"},
-		ShellEnv:   []string{"GG_TEST=1"},
+		ShellEnv:   []string{"OCTO_TEST=1"},
 		SandboxDir: dir,
 		Height:     10, Cols: 100, Rows: 40,
 	}
@@ -120,7 +120,7 @@ func TestIntegration(t *testing.T) {
 	}
 	waitFile(t, filepath.Join(dir, "env.txt"))
 	env, _ := os.ReadFile(filepath.Join(dir, "env.txt"))
-	if !strings.Contains(string(env), "GG_TEST=1") {
+	if !strings.Contains(string(env), "OCTO_TEST=1") {
 		t.Fatal("variables du shell absentes")
 	}
 
@@ -146,7 +146,7 @@ func waitFile(t *testing.T, path string) {
 	t.Fatalf("%s jamais créé", path)
 }
 
-// Le panneau de l'interface a le fond de gg dès sa création ; le shell garde
+// Le panneau de l'interface a le fond d'Octo dès sa création ; le shell garde
 // les couleurs du joueur.
 func TestTopStyle(t *testing.T) {
 	l := &Launch{TopStyle: "bg=#1A1B26"}

@@ -1,4 +1,4 @@
-module github.com/swilmus/gg
+module github.com/swilmus/octo
 
 go 1.24.2
 

@@ -11,9 +11,9 @@ explanation: |
 setup:
   - |
     set -e
-    git init -q --bare "$GG_REMOTES/{{.Repo}}.git"
-    git clone -q serveur:{{.Repo}}.git "$GG_REMOTES/camille" 2>/dev/null
-    cd "$GG_REMOTES/camille"
+    git init -q --bare "$OCTO_REMOTES/{{.Repo}}.git"
+    git clone -q serveur:{{.Repo}}.git "$OCTO_REMOTES/camille" 2>/dev/null
+    cd "$OCTO_REMOTES/camille"
     git config user.name Camille
     printf '# {{.Repo}}\n' > README.md && git add . && git commit -qm "Crée le projet" && git push -q origin main
     git switch -qc {{.Branch}} && printf 'fait\n' > travail.txt && git add . && git commit -qm "Travaille sur {{.Branch}}" && git push -q origin {{.Branch}}
@@ -21,7 +21,7 @@ setup:
     cd - >/dev/null
     git clone -q serveur:{{.Repo}}.git .
     git switch -q {{.Branch}} && git switch -q main
-    cd "$GG_REMOTES/camille"
+    cd "$OCTO_REMOTES/camille"
     git switch -q main && git merge -q --no-edit {{.Branch}} && git push -q origin main
     git push -q origin --delete {{.Branch}}
 objectives:

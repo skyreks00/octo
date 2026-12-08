@@ -11,7 +11,7 @@ explanation: |
 setup:
   - |
     set -e
-    git init -q --bare "$GG_REMOTES/{{.Repo}}.git"
+    git init -q --bare "$OCTO_REMOTES/{{.Repo}}.git"
     git clone -q serveur:{{.Repo}}.git . 2>/dev/null
     printf 'version=0\n' > VERSION && git add . && git commit -qm "Crée le projet" && git push -q origin main
     printf 'version={{.Version}}\n' > VERSION && git commit -qam "Prépare la version {{.Version}}"

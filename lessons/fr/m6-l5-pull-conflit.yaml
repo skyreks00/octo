@@ -17,12 +17,12 @@ explanation: |
 setup:
   - |
     set -e
-    git init -q --bare "$GG_REMOTES/projet.git"
-    git clone -q serveur:projet.git "$GG_REMOTES/camille" 2>/dev/null
-    (cd "$GG_REMOTES/camille" && git config user.name Camille && printf '# Boulangerie\nHoraires : 9h-17h\n' > README.md && git add . && git commit -qm "Crée la fiche" && git push -q origin main)
+    git init -q --bare "$OCTO_REMOTES/projet.git"
+    git clone -q serveur:projet.git "$OCTO_REMOTES/camille" 2>/dev/null
+    (cd "$OCTO_REMOTES/camille" && git config user.name Camille && printf '# Boulangerie\nHoraires : 9h-17h\n' > README.md && git add . && git commit -qm "Crée la fiche" && git push -q origin main)
     git clone -q serveur:projet.git .
     printf '# Boulangerie\nHoraires : 8h-17h\n' > README.md && git commit -qam "Ouvre à 8h"
-    (cd "$GG_REMOTES/camille" && printf '# Boulangerie\nHoraires : 9h-18h\n' > README.md && git commit -qam "Ferme à 18h" && git push -q origin main)
+    (cd "$OCTO_REMOTES/camille" && printf '# Boulangerie\nHoraires : 9h-18h\n' > README.md && git commit -qam "Ferme à 18h" && git push -q origin main)
 objectives:
   - id: combined
     text: "Le serveur affiche `Horaires : 8h-18h`, sans marqueurs"

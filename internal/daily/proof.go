@@ -11,11 +11,11 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/swilmus/gg/internal/engine"
-	"github.com/swilmus/gg/internal/lesson"
+	"github.com/swilmus/octo/internal/engine"
+	"github.com/swilmus/octo/internal/lesson"
 )
 
-// Preuves : pour une partie classée, gg envoie au serveur une empreinte du
+// Preuves : pour une partie classée, Octo envoie au serveur une empreinte du
 // contenu des fichiers que le défi exige à l'identique (les checks
 // command_output « show <rev> » avec equals). Le serveur connaît le contenu
 // attendu (variables tirées avec la graine de la partie) et recalcule les

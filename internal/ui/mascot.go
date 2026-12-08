@@ -10,7 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// Octo, la mascotte de gg : une petite pieuvre (git sait même faire des
+// Octo, la mascotte : une petite pieuvre (git sait même faire des
 // fusions « octopus »). Pixel art en aplats, sans contour, 12 × 10 pixels
 // dessinés avec des demi-blocs (▀ ▄ █) : 12 colonnes × 5 lignes.
 //

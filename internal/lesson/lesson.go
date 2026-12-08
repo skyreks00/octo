@@ -15,7 +15,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/swilmus/gg/internal/engine"
+	"github.com/swilmus/octo/internal/engine"
 )
 
 // BaseLang est la langue de référence : toute leçon y existe.

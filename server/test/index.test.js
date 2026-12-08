@@ -50,7 +50,7 @@ function server() {
     if (token) headers.Authorization = `Bearer ${token}`;
     if (body) headers["Content-Type"] = "application/json";
     const res = await handle(
-      new Request(`https://gg.example${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined }),
+      new Request(`https://Octo.example${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined }),
       env,
       { fetch: ghFetch, now: () => clock },
     );
@@ -59,7 +59,7 @@ function server() {
   return { env, call, tick: (secs) => (clock += secs * 1000), today: () => dayNumber(clock), ghCalls };
 }
 
-test("le tirage et les preuves sont identiques à ceux de gg (Go)", async () => {
+test("le tirage et les preuves sont identiques à ceux d'Octo (Go)", async () => {
   const golden = JSON.parse(readFileSync(new URL("./proofs.golden.json", import.meta.url), "utf8"));
   assert.ok(golden.length >= 13);
   for (const g of golden) {

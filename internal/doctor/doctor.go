@@ -1,4 +1,4 @@
-// Package doctor vérifie que l'environnement permet de lancer gg.
+// Package doctor vérifie que l'environnement permet de lancer Octo.
 package doctor
 
 import (

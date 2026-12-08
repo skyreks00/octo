@@ -1,4 +1,4 @@
--- Base D1 du classement gg. Appliquer avec :
+-- Base D1 du classement Octo. Appliquer avec :
 --   npx wrangler d1 execute gg-classement --remote --file=schema.sql
 
 CREATE TABLE IF NOT EXISTS users (

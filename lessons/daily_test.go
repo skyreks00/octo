@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/swilmus/gg/internal/daily"
-	"github.com/swilmus/gg/internal/engine"
-	"github.com/swilmus/gg/internal/lesson"
-	"github.com/swilmus/gg/lessons"
+	"github.com/swilmus/octo/internal/daily"
+	"github.com/swilmus/octo/internal/engine"
+	"github.com/swilmus/octo/internal/lesson"
+	"github.com/swilmus/octo/lessons"
 )
 
 // Chaque défi du jour, avec plusieurs tirages de ses variables : setup →
@@ -252,7 +252,7 @@ func TestServerPuzzles(t *testing.T) {
 		t.Fatalf("%s pas à jour : go test ./lessons -run ServerPuzzles -update (%v)", file, err)
 	}
 
-	// Exemples de preuves calculées par gg, que les tests du serveur
+	// Exemples de preuves calculées par Octo, que les tests du serveur
 	// recalculent en JavaScript (même tirage, même empreinte).
 	type golden struct {
 		Puzzle string         `json:"puzzle"`

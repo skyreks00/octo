@@ -1,12 +1,12 @@
-// Serveur du classement gg : un Worker Cloudflare et une base D1.
+// Serveur du classement Octo : un Worker Cloudflare et une base D1.
 //
 // Ce que le serveur garantit, et que le client ne peut pas falsifier :
 // - le chrono : départ et arrivée sont datés par le serveur ;
 // - la graine : chaque partie a ses propres noms de branches, fichiers… ;
-// - le résultat : gg envoie l'empreinte des contenus exigés, que le serveur
+// - le résultat : Octo envoie l'empreinte des contenus exigés, que le serveur
 //   recalcule avec la graine de la partie ;
 // - un seul essai par compte GitHub et par défi.
-// Un script qui résout le défi tout seul reste possible (gg est open source) :
+// Un script qui résout le défi tout seul reste possible (Octo est open source) :
 // le temps minimal, l'âge minimal des comptes et le bannissement limitent
 // les abus, et les groupes permettent de jouer entre personnes de confiance.
 import { dayNumber, puzzleFor, expectedProofs, sha256hex } from "./puzzles.js";
@@ -50,7 +50,7 @@ export async function handle(req, env, deps = {}) {
     switch (route) {
       case "GET ":
       case "GET /v1":
-        return new Response("Classement du défi du jour de gg.\n");
+        return new Response("Classement du défi du jour d'Octo.\n");
       case "GET /v1/me":
         return json({ login: (await auth(ctx)).login });
       case "POST /v1/start":
@@ -91,7 +91,7 @@ async function auth(ctx, optional = false) {
   const m = (ctx.req.headers.get("Authorization") ?? "").match(/^Bearer (\S+)$/);
   if (!m) {
     if (optional) return null;
-    throw new HttpError(401, "connexion requise : gg login");
+    throw new HttpError(401, "connexion requise : octo login");
   }
   const tokenHash = await sha256hex(m[1]);
   const select = () =>
@@ -101,7 +101,7 @@ async function auth(ctx, optional = false) {
     const res = await ctx.fetch(`${ctx.env.GITHUB_API ?? "https://api.github.com"}/user`, {
       headers: { Authorization: `Bearer ${m[1]}`, "User-Agent": "gg-classement", Accept: "application/vnd.github+json" },
     });
-    if (res.status === 401) throw new HttpError(401, "connexion GitHub expirée ou révoquée : gg login");
+    if (res.status === 401) throw new HttpError(401, "connexion GitHub expirée ou révoquée : octo login");
     if (!res.ok) throw new HttpError(502, "GitHub injoignable, réessaie plus tard");
     const gh = await res.json();
     const minDays = Number(ctx.env.MIN_ACCOUNT_DAYS ?? 7);
@@ -117,7 +117,7 @@ async function auth(ctx, optional = false) {
   return user;
 }
 
-// dayParam valide un numéro de défi : gg compte en heure locale, le serveur
+// dayParam valide un numéro de défi : Octo compte en heure locale, le serveur
 // en UTC, d'où un jour de tolérance de part et d'autre.
 function dayParam(ctx, v, { past = false } = {}) {
   const today = dayNumber(ctx.now);

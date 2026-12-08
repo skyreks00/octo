@@ -1,7 +1,7 @@
 // Serveur de développement : le vrai Worker sur Node, une base en mémoire et
 // un faux GitHub (tout jeton « dev-<pseudo> » est accepté).
 //   node dev.js [port]
-//   GG_BOARD_URL=http://127.0.0.1:8787 GG_GITHUB_WEB=http://127.0.0.1:8787 GG_GITHUB_CLIENT_ID=dev gg login
+//   OCTO_BOARD_URL=http://127.0.0.1:8787 OCTO_GITHUB_WEB=http://127.0.0.1:8787 OCTO_GITHUB_CLIENT_ID=dev octo login
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";

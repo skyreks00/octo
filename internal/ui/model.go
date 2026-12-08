@@ -12,12 +12,12 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/glamour"
 
-	"github.com/swilmus/gg/internal/daily"
-	"github.com/swilmus/gg/internal/engine"
-	"github.com/swilmus/gg/internal/lesson"
-	"github.com/swilmus/gg/internal/progress"
-	"github.com/swilmus/gg/internal/settings"
-	"github.com/swilmus/gg/internal/tmuxctl"
+	"github.com/swilmus/octo/internal/daily"
+	"github.com/swilmus/octo/internal/engine"
+	"github.com/swilmus/octo/internal/lesson"
+	"github.com/swilmus/octo/internal/progress"
+	"github.com/swilmus/octo/internal/settings"
+	"github.com/swilmus/octo/internal/tmuxctl"
 )
 
 // PollInterval est la période d'inspection du bac à sable.
@@ -236,7 +236,7 @@ func (m *Model) react() {
 const forceEvery = 20
 
 // poll inspecte le bac à sable. Tant que son empreinte ne change pas, les
-// checks ne sont pas relancés : au repos, gg ne lance aucun processus git.
+// checks ne sont pas relancés : au repos, Octo ne lance aucun processus git.
 func (m *Model) poll() tea.Cmd {
 	gen, sb, specs, last := m.gen, m.sb, m.lesson().Checks(), m.fp
 	force := m.results == nil || m.polls%forceEvery == 0

@@ -8,10 +8,10 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/swilmus/gg/internal/daily"
-	"github.com/swilmus/gg/internal/engine"
-	"github.com/swilmus/gg/internal/progress"
-	"github.com/swilmus/gg/internal/settings"
+	"github.com/swilmus/octo/internal/daily"
+	"github.com/swilmus/octo/internal/engine"
+	"github.com/swilmus/octo/internal/progress"
+	"github.com/swilmus/octo/internal/settings"
 )
 
 // En dessous de cette largeur, l'interface passe sur une seule colonne.
@@ -120,7 +120,7 @@ func (m *Model) header() string {
 	if mm := m.cfg.Course.Module(l.Module); mm != nil {
 		mod = fmt.Sprintf(tr(m.lang, "module"), mm.Number, mm.Title)
 	}
-	left := sTitle.Render(" gg ") + sDim.Render(mod+" │ ") +
+	left := sTitle.Render(" Octo ") + sDim.Render(mod+" │ ") +
 		sTitle.Render(fmt.Sprintf(tr(m.lang, "lesson"), m.idx+1, len(m.ids), l.Title))
 	xp := m.cfg.Progress.TotalXP()
 	level, into, need := progress.Level(xp)
@@ -137,7 +137,7 @@ func (m *Model) header() string {
 // dailyHeader : numéro du défi, chrono et série de défis réussis.
 func (m *Model) dailyHeader() string {
 	c, d := m.cfg.Daily.Challenge, m.daily()
-	left := sTitle.Render(" gg ") + sDim.Render(fmt.Sprintf(tr(m.lang, "daily"), c.Number)+" │ ") + sTitle.Render(c.Lesson.Title)
+	left := sTitle.Render(" Octo ") + sDim.Render(fmt.Sprintf(tr(m.lang, "daily"), c.Number)+" │ ") + sTitle.Render(c.Lesson.Title)
 	clock := sWarn.Render(daily.Duration(d.Elapsed(time.Now())))
 	if d.Solved() {
 		clock = sOKBold.Render(daily.Duration(d.Secs)) + " " + starsStyled(d.Stars)

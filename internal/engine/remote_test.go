@@ -7,9 +7,9 @@ import (
 
 // Un serveur simulé avec un commit, un collègue et un clone du joueur.
 var remoteSetup = []string{
-	`git init -q --bare "$GG_REMOTES/projet.git"`,
-	`git clone -q serveur:projet.git "$GG_REMOTES/collegue" 2>/dev/null`,
-	`cd "$GG_REMOTES/collegue" && echo a > a && git add a && git commit -qm A && git push -q origin main`,
+	`git init -q --bare "$OCTO_REMOTES/projet.git"`,
+	`git clone -q serveur:projet.git "$OCTO_REMOTES/collegue" 2>/dev/null`,
+	`cd "$OCTO_REMOTES/collegue" && echo a > a && git add a && git commit -qm A && git push -q origin main`,
 	`git clone -q serveur:projet.git .`,
 }
 
@@ -50,7 +50,7 @@ func TestRemoteChecks(t *testing.T) {
 	run(t, sb, "git push -q")
 	near(t, sb, synced, "")
 
-	run(t, sb, `cd "$GG_REMOTES/collegue" && git pull -q && echo c > c && git add c && git commit -qm C && git push -q`)
+	run(t, sb, `cd "$OCTO_REMOTES/collegue" && git pull -q && echo c > c && git add c && git commit -qm C && git push -q`)
 	near(t, sb, synced, NearNotFetched)
 	run(t, sb, "git fetch -q")
 	near(t, sb, synced, NearBehind)
@@ -77,7 +77,7 @@ func TestRemoteChecks(t *testing.T) {
 func TestRemotesRemovedWithSandbox(t *testing.T) {
 	sb := newSandbox(t, remoteSetup...)
 	fp := sb.Fingerprint()
-	run(t, sb, `cd "$GG_REMOTES/collegue" && echo z > z && git add z && git commit -qm Z && git push -q`)
+	run(t, sb, `cd "$OCTO_REMOTES/collegue" && echo z > z && git add z && git commit -qm Z && git push -q`)
 	if sb.Fingerprint() == fp {
 		t.Fatal("un push du collègue doit changer l'empreinte")
 	}

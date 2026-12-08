@@ -1,9 +1,9 @@
 // Package board parle au serveur du classement du défi du jour (un Worker
-// Cloudflare, voir server/). L'identité passe par GitHub : gg obtient un
+// Cloudflare, voir server/). L'identité passe par GitHub : Octo obtient un
 // jeton par le « device flow » (le joueur saisit un code sur github.com,
-// gg ne voit jamais son mot de passe), et le serveur vérifie ce jeton.
+// Octo ne voit jamais son mot de passe), et le serveur vérifie ce jeton.
 //
-// gg ne contacte le réseau que pour gg login, le classement, les groupes et
+// Octo ne contacte le réseau que pour octo login, le classement, les groupes et
 // les parties classées du défi du jour.
 package board
 
@@ -21,12 +21,12 @@ import (
 	"time"
 )
 
-// Classement officiel de gg. Ces valeurs sont publiques (le device flow
+// Classement officiel d'Octo. Ces valeurs sont publiques (le device flow
 // n'utilise pas de secret). Un fork peut les changer à la compilation :
 //
-//	go build -ldflags "-X github.com/swilmus/gg/internal/board.ClientID=Ov23… -X github.com/swilmus/gg/internal/board.URL=https://…"
+//	go build -ldflags "-X github.com/swilmus/octo/internal/board.ClientID=Ov23… -X github.com/swilmus/octo/internal/board.URL=https://…"
 //
-// GG_GITHUB_CLIENT_ID et GG_BOARD_URL les remplacent sans recompiler.
+// OCTO_GITHUB_CLIENT_ID et OCTO_BOARD_URL les remplacent sans recompiler.
 var (
 	ClientID = "Ov23liUS8H1xf4u7skWw"
 	URL      = "https://gg-classement.eggfarm-app.workers.dev"
@@ -44,9 +44,9 @@ type Config struct {
 // DefaultConfig lit la configuration par défaut et ses variables d'environnement.
 func DefaultConfig(agent string) Config {
 	return Config{
-		ClientID: or(os.Getenv("GG_GITHUB_CLIENT_ID"), ClientID),
-		API:      strings.TrimRight(or(os.Getenv("GG_BOARD_URL"), URL), "/"),
-		Web:      or(os.Getenv("GG_GITHUB_WEB"), "https://github.com"),
+		ClientID: or(os.Getenv("OCTO_GITHUB_CLIENT_ID"), ClientID),
+		API:      strings.TrimRight(or(os.Getenv("OCTO_BOARD_URL"), URL), "/"),
+		Web:      or(os.Getenv("OCTO_GITHUB_WEB"), "https://github.com"),
 		Agent:    agent,
 		HTTP:     &http.Client{Timeout: 15 * time.Second},
 	}
@@ -61,8 +61,8 @@ func or(a, b string) string {
 
 // Erreurs remarquables.
 var (
-	ErrDisabled      = errors.New("classement non configuré dans cette version de gg (voir « Classement » dans le README)")
-	ErrUnauthorized  = errors.New("connexion GitHub expirée ou révoquée : relance gg login")
+	ErrDisabled      = errors.New("classement non configuré dans cette version d'Octo (voir « Classement » dans le README)")
+	ErrUnauthorized  = errors.New("connexion GitHub expirée ou révoquée : relance octo login")
 	ErrAlreadyPlayed = errors.New("tu as déjà joué ce défi : un seul essai classé par jour")
 )
 
@@ -104,7 +104,7 @@ func (c Config) StartLogin(ctx context.Context) (*DeviceCode, error) {
 	dc := res.DeviceCode
 	switch {
 	case res.Error == "device_flow_disabled":
-		return nil, errors.New("connexion impossible : le « Device Flow » n'est pas activé sur l'application GitHub de gg")
+		return nil, errors.New("connexion impossible : le « Device Flow » n'est pas activé sur l'application GitHub d'Octo")
 	case res.Error != "":
 		return nil, fmt.Errorf("connexion GitHub : %s", res.Error)
 	case dc.DeviceCode == "" || dc.UserCode == "":
@@ -154,7 +154,7 @@ func (c Config) WaitToken(ctx context.Context, dc *DeviceCode) (string, error) {
 				interval = 10 * pollUnit
 			}
 		case "expired_token":
-			return "", errors.New("code expiré : relance gg login")
+			return "", errors.New("code expiré : relance octo login")
 		case "access_denied":
 			return "", errors.New("connexion refusée sur GitHub")
 		default:

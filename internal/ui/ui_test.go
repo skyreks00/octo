@@ -12,11 +12,11 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/muesli/termenv"
 
-	"github.com/swilmus/gg/internal/daily"
-	"github.com/swilmus/gg/internal/engine"
-	"github.com/swilmus/gg/internal/lesson"
-	"github.com/swilmus/gg/internal/progress"
-	"github.com/swilmus/gg/lessons"
+	"github.com/swilmus/octo/internal/daily"
+	"github.com/swilmus/octo/internal/engine"
+	"github.com/swilmus/octo/internal/lesson"
+	"github.com/swilmus/octo/internal/progress"
+	"github.com/swilmus/octo/lessons"
 )
 
 func newTestModel(t *testing.T, width, height int) (*Model, *progress.State) {
@@ -287,7 +287,7 @@ func TestDailyMode(t *testing.T) {
 	if !strings.Contains(m.content, "Vu dans le cours : module ") {
 		t.Fatalf("la leçon du cours doit être indiquée :\n%s", m.content)
 	}
-	if m.key(tea.KeyMsg{Type: tea.KeyF2}); !strings.Contains(m.flash, "gg start") {
+	if m.key(tea.KeyMsg{Type: tea.KeyF2}); !strings.Contains(m.flash, "octo start") {
 		t.Fatalf("F2 en mode défi : %q", m.flash)
 	}
 
@@ -309,7 +309,7 @@ func TestDailyMode(t *testing.T) {
 	if !d.Solved() || d.Stars != 2 || prog.TotalXP() != daily.XP*2/3 {
 		t.Fatalf("défi non enregistré : %+v, XP %d", d, prog.TotalXP())
 	}
-	if !strings.Contains(m.content, fmt.Sprintf("gg #%d · ⏱ ", c.Number)) || !strings.Contains(m.content, "gg board") {
+	if !strings.Contains(m.content, fmt.Sprintf("Octo #%d · ⏱ ", c.Number)) || !strings.Contains(m.content, "octo board") {
 		t.Fatalf("résultat à partager attendu :\n%s", m.content)
 	}
 	// La publication part en arrière-plan.
@@ -340,7 +340,7 @@ func TestDailyWithoutLogin(t *testing.T) {
 		m.sb.Run(cmd)
 	}
 	m.Update(m.poll()())
-	if !m.solved || !strings.Contains(m.content, "gg login") {
+	if !m.solved || !strings.Contains(m.content, "octo login") {
 		t.Fatalf("invitation à se connecter attendue :\n%s", m.content)
 	}
 }
@@ -429,7 +429,7 @@ func initModel(m *Model) {
 	}
 }
 
-// Les panneaux de gg ont leur propre fond, rétabli après chaque style.
+// Les panneaux d'Octo ont leur propre fond, rétabli après chaque style.
 func TestPaint(t *testing.T) {
 	old := lipgloss.ColorProfile()
 	lipgloss.SetColorProfile(termenv.TrueColor)
@@ -438,7 +438,7 @@ func TestPaint(t *testing.T) {
 	bg := "48;2;26;27;38"
 	for _, l := range strings.Split(out, "\n") {
 		if !strings.HasPrefix(l, "\x1b["+bg) {
-			t.Fatalf("ligne sans le fond de gg : %q", l)
+			t.Fatalf("ligne sans le fond d'Octo : %q", l)
 		}
 	}
 	if strings.Count(out, bg) < 3 {

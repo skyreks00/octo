@@ -15,7 +15,7 @@ explanation: |
 setup:
   - |
     set -e
-    git init -q --bare "$GG_REMOTES/site.git"
+    git init -q --bare "$OCTO_REMOTES/site.git"
     git clone -q serveur:site.git . 2>/dev/null
     printf '# Site\n' > README.md && git add . && git commit -qm "Crée le site" && git push -q origin main
     git switch -qc feature/login

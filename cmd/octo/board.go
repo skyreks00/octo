@@ -9,17 +9,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/swilmus/gg/internal/board"
-	"github.com/swilmus/gg/internal/daily"
-	"github.com/swilmus/gg/internal/engine"
-	"github.com/swilmus/gg/internal/progress"
-	"github.com/swilmus/gg/lessons"
+	"github.com/swilmus/octo/internal/board"
+	"github.com/swilmus/octo/internal/daily"
+	"github.com/swilmus/octo/internal/engine"
+	"github.com/swilmus/octo/internal/progress"
+	"github.com/swilmus/octo/lessons"
 )
 
-// Le classement est la seule partie de gg qui utilise le réseau, et
-// seulement après gg login (ou pour lire le classement).
+// Le classement est la seule partie d'Octo qui utilise le réseau, et
+// seulement après octo login (ou pour lire le classement).
 
-func boardConfig() board.Config { return board.DefaultConfig("gg/" + version) }
+func boardConfig() board.Config { return board.DefaultConfig("octo/" + version) }
 
 func timeout() (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.Background(), 20*time.Second)
@@ -44,7 +44,7 @@ func login(e *env) (*board.Auth, board.Config, error) {
 		return nil, cfg, err
 	}
 	if auth == nil {
-		return nil, cfg, errors.New("pas connecté : gg login")
+		return nil, cfg, errors.New("pas connecté : octo login")
 	}
 	return auth, cfg, nil
 }
@@ -87,7 +87,7 @@ func publisher(e *env, c *daily.Challenge) func(*progress.Daily) (string, error)
 		if err != nil {
 			return "", err
 		}
-		return fmt.Sprintf("Classement : %s sur %d en %s (gg board)", ordinal(r.Rank), r.Total, daily.Duration(r.Secs)), nil
+		return fmt.Sprintf("Classement : %s sur %d en %s (octo board)", ordinal(r.Rank), r.Total, daily.Duration(r.Secs)), nil
 	}
 }
 
@@ -118,7 +118,7 @@ func cmdLogin() error {
 	if err := cfg.Check(); err != nil {
 		return err
 	}
-	e, err := load(os.Getenv("GG_LANG"))
+	e, err := load(os.Getenv("OCTO_LANG"))
 	if err != nil {
 		return err
 	}
@@ -193,7 +193,7 @@ func cmdBoard(args []string) error {
 	if err := cfg.Check(); err != nil {
 		return err
 	}
-	e, err := load(os.Getenv("GG_LANG"))
+	e, err := load(os.Getenv("OCTO_LANG"))
 	if err != nil {
 		return err
 	}
@@ -226,7 +226,7 @@ func formatBoard(e *env, b *board.Board) string {
 	if c, err := daily.Load(lessons.FS, e.course.Lang, b.N, 0); err == nil {
 		puzzle = c.Lesson.Title
 	}
-	fmt.Fprintf(&s, "%s · gg #%d · %s (%s)\n\n", title, b.N, puzzle, daily.Date(b.N))
+	fmt.Fprintf(&s, "%s · Octo #%d · %s (%s)\n\n", title, b.N, puzzle, daily.Date(b.N))
 	if len(b.Entries) == 0 {
 		s.WriteString("  Personne n'a encore terminé ce défi.\n")
 	}
@@ -257,21 +257,21 @@ func formatBoard(e *env, b *board.Board) string {
 		}
 		s.WriteString("\n")
 	} else if b.N == n {
-		s.WriteString("\nPas encore joué : gg daily\n")
+		s.WriteString("\nPas encore joué : octo daily\n")
 	}
 	return s.String()
 }
 
 const groupUsage = `Usage :
-  gg group                 liste tes groupes
-  gg group create <nom>    crée un groupe et donne son code
-  gg group join <code>     rejoint un groupe
-  gg group leave <code>    quitte un groupe
-  gg board -g <code>       classement du groupe
+  octo group                 liste tes groupes
+  octo group create <nom>    crée un groupe et donne son code
+  octo group join <code>     rejoint un groupe
+  octo group leave <code>    quitte un groupe
+  octo board -g <code>       classement du groupe
 `
 
 func cmdGroup(args []string) error {
-	e, err := load(os.Getenv("GG_LANG"))
+	e, err := load(os.Getenv("OCTO_LANG"))
 	if err != nil {
 		return err
 	}
@@ -306,14 +306,14 @@ func cmdGroup(args []string) error {
 			return err
 		}
 		fmt.Printf("Groupe « %s » créé. Code à partager : %s\n", g.Name, g.Code)
-		fmt.Printf("Les autres le rejoignent avec : gg group join %s\n", g.Code)
+		fmt.Printf("Les autres le rejoignent avec : octo group join %s\n", g.Code)
 		return nil
 	case sub == "join" && arg != "":
 		g, err := cfg.JoinGroup(ctx, auth.Token, arg)
 		if err != nil {
 			return err
 		}
-		fmt.Printf("Tu fais partie de « %s » (%d membres). Classement : gg board -g %s\n", g.Name, g.Members, g.Code)
+		fmt.Printf("Tu fais partie de « %s » (%d membres). Classement : octo board -g %s\n", g.Name, g.Members, g.Code)
 		return nil
 	case sub == "leave" && arg != "":
 		if err := cfg.LeaveGroup(ctx, auth.Token, arg); err != nil {
