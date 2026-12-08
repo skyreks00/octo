@@ -54,7 +54,7 @@ var Accessories = []Accessory{
 	{"cap", 4, []string{"....bbbb....", "..bbbbbbbb..", "..........bb"}},
 	{"beanie", 5, []string{"....rwwr....", "..rrrrrrrr..", ".wwwwwwwwww."}},
 	{"headphones", 6, []string{"...vvvvvv...", "..v......v..", "vv........vv", "VV........VV", "VV........VV"}},
-	{"party", 7, []string{".......y....", "......rbr...", ".....brbrb.."}},
+	{"party", 7, []string{".y..byyb..r.", "b..rrrrrr..y", "..bbbbbbbb.."}},
 	{"crown", 8, []string{"...y.yy.y...", "...yyyyyy..."}},
 	{"wizard", 9, []string{"....vvvv....", "..vvvvyvvv..", "vvvvvvvvvvvv"}},
 	{"mortarboard", 10, []string{"gggggggggggg", "...gggggg..y", "...........y"}},
