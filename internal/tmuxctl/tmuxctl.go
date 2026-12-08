@@ -125,16 +125,18 @@ func base(socket, conf string) []string {
 func (l *Launch) Commands() [][]string {
 	b := base(l.Socket, l.ConfPath)
 	with := func(args ...string) []string { return append(append([]string{}, b...), args...) }
+	// Le shell d'abord, sur toute la fenêtre ; puis l'interface au-dessus
+	// (-b), directement à sa hauteur : elle ne se dessine jamais en grand
+	// pour être recoupée ensuite.
 	newSession := with("new-session", "-d", "-s", Session, "-c", l.SandboxDir)
 	if l.Cols > 0 && l.Rows > 0 {
 		newSession = append(newSession, "-x", fmt.Sprint(l.Cols), "-y", fmt.Sprint(l.Rows))
 	}
-	newSession = append(append(newSession, "--"), l.UI...)
-	split := append(with("split-window", "-v", "-t", TopPane, "-c", l.SandboxDir, "--"), ShellCommand(l.Shell, l.ShellEnv)...)
+	newSession = append(append(newSession, "--"), ShellCommand(l.Shell, l.ShellEnv)...)
+	split := append(with("split-window", "-v", "-b", "-l", fmt.Sprint(l.Height), "-t", Session+":0.0", "-c", l.SandboxDir, "--"), l.UI...)
 	return [][]string{
 		newSession,
 		split,
-		with("resize-pane", "-t", TopPane, "-y", fmt.Sprint(l.Height)),
 		with("select-pane", "-t", ShellPane),
 	}
 }
@@ -230,7 +232,7 @@ func (l *Launch) Prepare() error {
 			_ = run(l.Tmux, kill...)
 			return err
 		}
-		if i == 0 { // juste après la création du panneau de l'interface
+		if i == 1 { // juste après la création du panneau de l'interface
 			for _, style := range l.styleCommands() {
 				_ = run(l.Tmux, style...)
 			}

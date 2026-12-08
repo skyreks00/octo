@@ -43,7 +43,7 @@ func TestCommands(t *testing.T) {
 		Cols:       120, Rows: 40,
 	}
 	cmds := l.Commands()
-	if len(cmds) != 4 {
+	if len(cmds) != 3 {
 		t.Fatalf("%d commandes", len(cmds))
 	}
 	for _, c := range cmds {
@@ -52,11 +52,12 @@ func TestCommands(t *testing.T) {
 		}
 	}
 	ns := strings.Join(cmds[0], " ")
-	if !strings.Contains(ns, "new-session -d -s gg -c /d/sandboxes/l1 -x 120 -y 40 -- /bin/gg ui") {
+	if !strings.HasSuffix(ns, "new-session -d -s gg -c /d/sandboxes/l1 -x 120 -y 40 -- env GIT_CONFIG_NOSYSTEM=1 /bin/zsh -i") {
 		t.Errorf("new-session : %s", ns)
 	}
+	// L'interface naît au-dessus du shell, directement à sa hauteur.
 	sp := strings.Join(cmds[1], " ")
-	if !strings.HasSuffix(sp, "-c /d/sandboxes/l1 -- env GIT_CONFIG_NOSYSTEM=1 /bin/zsh -i") {
+	if !strings.HasSuffix(sp, "split-window -v -b -l 14 -t gg:0.0 -c /d/sandboxes/l1 -- /bin/gg ui") {
 		t.Errorf("split-window : %s", sp)
 	}
 	if got := strings.Join(l.AttachArgs(), " "); got != "tmux -L gg attach-session -t gg" {
