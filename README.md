@@ -283,6 +283,24 @@ module. Chaque défi du jour renvoie à la leçon qui l'enseigne.
 - **Série** 🔥 : nombre de jours consécutifs avec au moins une leçon réussie.
 - **Niveaux** : chaque niveau demande 100 XP de plus que le précédent.
 
+### Profil, succès et Octo
+
+L'écran **Profil** (touche `p` de l'accueil) montre :
+
+- un **calendrier** des derniers mois façon GitHub : chaque jour où tu as
+  réussi une leçon ou un défi, plus vert selon les étoiles ;
+- les **22 succès** et ton avancement : premier pas, chaque module terminé,
+  diplômé·e, sans filet (10 leçons ★★★), perfection, séries de 3, 7 et 30
+  jours, défis du jour, « Éclair » (un défi en moins de 2 minutes), niveaux 5
+  et 10, oiseau de nuit, et « Octopus » (la leçon sur la fusion octopus).
+
+**Octo évolue avec toi** : un accessoire tous les deux niveaux (nœud au
+niveau 2, casquette au 4, casque audio au 6, couronne au 8), à choisir ou
+masquer dans les réglages. Elle fait la fête quand tu passes un niveau ou
+débloques un succès. Son humeur suit ta journée : contente quand le défi du
+jour est réussi, triste quand ta série s'est arrêtée, endormie entre 23 h et
+6 h (un clic la réveille).
+
 ## Isolation : ce que Octo touche et ne touche pas
 
 - **Ton shell reste le tien** : Octo lance ton `$SHELL -i` sans toucher à
