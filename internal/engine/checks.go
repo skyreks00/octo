@@ -15,25 +15,25 @@ import (
 // CheckSpec décrit un check en données, tel qu'il est écrit dans le YAML
 // d'une leçon. Chaque type n'utilise qu'une partie des champs.
 type CheckSpec struct {
-	Type    string      `yaml:"type"`
-	Branch  string      `yaml:"branch,omitempty"`
-	Into    string      `yaml:"into,omitempty"`
-	Ref     string      `yaml:"ref,omitempty"`
-	Remote  string      `yaml:"remote,omitempty"`
-	N       *int        `yaml:"n,omitempty"`
-	Min     *int        `yaml:"min,omitempty"`
-	Pattern string      `yaml:"pattern,omitempty"`
-	Path    string      `yaml:"path,omitempty"`
-	Files   []string    `yaml:"files,omitempty"`
-	Exact   bool        `yaml:"exact,omitempty"`
-	Tag     string      `yaml:"tag,omitempty"`
-	Message string      `yaml:"message,omitempty"`
-	Graph   string      `yaml:"graph,omitempty"`
-	Format  string      `yaml:"format,omitempty"`
-	Args    []string    `yaml:"args,omitempty"`
-	Equals  *string     `yaml:"equals,omitempty"`
-	Negate  bool        `yaml:"negate,omitempty"`
-	Checks  []CheckSpec `yaml:"checks,omitempty"`
+	Type    string      `yaml:"type" json:"type"`
+	Branch  string      `yaml:"branch,omitempty" json:"branch,omitempty"`
+	Into    string      `yaml:"into,omitempty" json:"into,omitempty"`
+	Ref     string      `yaml:"ref,omitempty" json:"ref,omitempty"`
+	Remote  string      `yaml:"remote,omitempty" json:"remote,omitempty"`
+	N       *int        `yaml:"n,omitempty" json:"n,omitempty"`
+	Min     *int        `yaml:"min,omitempty" json:"min,omitempty"`
+	Pattern string      `yaml:"pattern,omitempty" json:"pattern,omitempty"`
+	Path    string      `yaml:"path,omitempty" json:"path,omitempty"`
+	Files   []string    `yaml:"files,omitempty" json:"files,omitempty"`
+	Exact   bool        `yaml:"exact,omitempty" json:"exact,omitempty"`
+	Tag     string      `yaml:"tag,omitempty" json:"tag,omitempty"`
+	Message string      `yaml:"message,omitempty" json:"message,omitempty"`
+	Graph   string      `yaml:"graph,omitempty" json:"graph,omitempty"`
+	Format  string      `yaml:"format,omitempty" json:"format,omitempty"`
+	Args    []string    `yaml:"args,omitempty" json:"args,omitempty"`
+	Equals  *string     `yaml:"equals,omitempty" json:"equals,omitempty"`
+	Negate  bool        `yaml:"negate,omitempty" json:"negate,omitempty"`
+	Checks  []CheckSpec `yaml:"checks,omitempty" json:"checks,omitempty"`
 }
 
 // Result est le résultat d'un check. Err explique pourquoi l'état n'a pas pu

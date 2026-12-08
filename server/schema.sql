@@ -60,3 +60,23 @@ CREATE TABLE IF NOT EXISTS progress (
   data    TEXT NOT NULL,           -- progress.json d'Octo
   updated INTEGER NOT NULL
 );
+
+-- Défis créés par les joueurs : des données seulement (bundle git, fichiers,
+-- checks), jamais de code. Octo les valide avant de les jouer.
+CREATE TABLE IF NOT EXISTS challenges (
+  code    TEXT PRIMARY KEY,
+  author  INTEGER NOT NULL,
+  lang    TEXT NOT NULL,
+  title   TEXT NOT NULL,
+  data    TEXT NOT NULL,           -- le défi en JSON
+  created INTEGER NOT NULL,
+  solves  INTEGER NOT NULL DEFAULT 0,
+  hidden  INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS challenges_recent ON challenges (hidden, created DESC);
+CREATE TABLE IF NOT EXISTS challenge_solves (
+  code     TEXT NOT NULL,
+  user_id  INTEGER NOT NULL,
+  finished INTEGER NOT NULL,
+  PRIMARY KEY (code, user_id)
+);

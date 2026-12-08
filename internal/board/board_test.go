@@ -99,6 +99,20 @@ func fake(t *testing.T) Config {
 			if needUser() {
 				write(200, map[string]any{"code": in["code"], "left": true})
 			}
+		case "/v1/challenges":
+			if r.Method == "POST" {
+				if needUser() {
+					write(200, map[string]any{"code": "range-k7m2", "title": "Range", "author": user})
+				}
+			} else {
+				write(200, map[string]any{"challenges": []map[string]any{{"code": "range-k7m2", "title": "Range", "author": "alice", "solves": 3}}})
+			}
+		case "/v1/challenges/range-k7m2":
+			write(200, map[string]any{"version": 1, "code": "range-k7m2"})
+		case "/v1/challenges/range-k7m2/solved":
+			if needUser() {
+				write(200, map[string]any{"solves": 4})
+			}
 		case "/v1/progress":
 			if !needUser() {
 				return
@@ -237,5 +251,25 @@ func TestProgress(t *testing.T) {
 	}
 	if _, err := c.Progress(ctx, "faux"); err != ErrUnauthorized {
 		t.Fatalf("jeton refusé : %v", err)
+	}
+}
+
+func TestChallenges(t *testing.T) {
+	c := fake(t)
+	ctx := context.Background()
+	info, err := c.PublishChallenge(ctx, "tok-alice", map[string]any{"version": 1})
+	if err != nil || info.Code != "range-k7m2" || info.Author != "alice" {
+		t.Fatalf("publication : %+v, %v", info, err)
+	}
+	list, err := c.Challenges(ctx, "popular", "fr")
+	if err != nil || len(list) != 1 || list[0].Solves != 3 {
+		t.Fatalf("liste : %+v, %v", list, err)
+	}
+	raw, err := c.Challenge(ctx, "range-k7m2")
+	if err != nil || !strings.Contains(string(raw), `"version":1`) {
+		t.Fatalf("défi : %s, %v", raw, err)
+	}
+	if err := c.SolvedChallenge(ctx, "tok-alice", "range-k7m2"); err != nil {
+		t.Fatal(err)
 	}
 }

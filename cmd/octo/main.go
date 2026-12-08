@@ -17,6 +17,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/swilmus/octo/internal/board"
+	"github.com/swilmus/octo/internal/community"
 	"github.com/swilmus/octo/internal/daily"
 	"github.com/swilmus/octo/internal/doctor"
 	"github.com/swilmus/octo/internal/engine"
@@ -33,12 +34,15 @@ const version = "0.1.0"
 const usage = `Octo : apprendre git dans le terminal
 
 Usage :
-  Octo           écran d'accueil : cours, défi du jour, classement, groupes
+  octo           écran d'accueil : cours, défi du jour, classement, groupes
   octo start     reprend le cours directement (interface en haut, ton shell en bas)
   octo daily     le défi du jour : le même pour tout le monde, chronométré
   octo board     le classement du défi du jour (-n N : défi n° N, -g CODE : groupe)
   octo group     tes groupes (create <nom>, join <code>, leave <code>)
-  octo login     connexion GitHub, pour être classé
+  octo creer     crée un défi en jouant (départ, arrivée, texte)
+  octo defis     les défis de la communauté (jouer <code|fichier>, publier <fichier>,
+                 supprimer <code>)
+  octo login     connexion GitHub : classement, progression sur tous tes ordinateurs
   octo logout    oublie la connexion GitHub
   octo doctor    vérifie que git et tmux sont prêts
   octo list      liste les leçons et ta progression
@@ -82,6 +86,10 @@ func main() {
 		err = cmdLogout()
 	case "group", "groups":
 		err = cmdGroup(args)
+	case "creer", "create":
+		err = cmdCreate(args)
+	case "defis", "defi", "challenges":
+		err = cmdDefis(args)
 	case "doctor":
 		err = cmdDoctor()
 	case "list":
@@ -104,14 +112,16 @@ func main() {
 
 // common regroupe les options partagées par start et ui.
 type common struct {
-	lang     string
-	height   int
-	tmux     string
-	lesson   string
-	daily    int
-	seed     uint
-	note     string
-	isolated bool
+	lang      string
+	height    int
+	tmux      string
+	lesson    string
+	daily     int
+	seed      uint
+	note      string
+	isolated  bool
+	workshop  bool
+	community string
 }
 
 func parseFlags(name string, args []string, withTmux bool) (*common, error) {
@@ -136,6 +146,8 @@ func parseFlags(name string, args []string, withTmux bool) (*common, error) {
 		fs.IntVar(&c.daily, "daily", 0, "numéro du défi du jour à ouvrir (interne)")
 		fs.UintVar(&c.seed, "seed", 0, "graine de la partie classée (interne)")
 		fs.StringVar(&c.note, "note", "", "message à l'ouverture (interne)")
+		fs.BoolVar(&c.workshop, "workshop", false, "atelier de création de défi (interne)")
+		fs.StringVar(&c.community, "community", "", "défi de la communauté à ouvrir (interne)")
 	}
 	if err := fs.Parse(args); err != nil {
 		return nil, err
@@ -262,7 +274,9 @@ func cmdHome(args []string) error {
 			return err
 		}
 		cfg := boardConfig()
+		picked := ""
 		action, err := ui.RunHome(ui.HomeConfig{
+			OnPick:       func(code string) { picked = code },
 			Course:       e.course,
 			Progress:     e.progress,
 			Daily:        c,
@@ -289,6 +303,10 @@ func cmdHome(args []string) error {
 			l, err = courseSession(e, opts, tmuxPath)
 		case ui.HomeDaily:
 			l, err = dailySession(e, opts, tmuxPath)
+		case ui.HomeCreate:
+			l, err = workshopSession(e, opts, tmuxPath)
+		case ui.HomeCommunity:
+			l, err = communitySession(e, opts, tmuxPath, picked)
 		default:
 			return nil
 		}
@@ -422,6 +440,16 @@ func cmdUI(args []string) error {
 	}
 	if opts.tmux != "" {
 		cfg.Tmux = &tmuxctl.Client{Tmux: opts.tmux}
+	}
+	if opts.workshop {
+		return runWorkshop(e, cfg)
+	}
+	if opts.community != "" {
+		c, err := community.Load(opts.community)
+		if err != nil {
+			return err
+		}
+		cfg.Community = &ui.Community{Challenge: c, Solved: solvedChallenge(e, c)}
 	}
 	if opts.daily > 0 {
 		c, err := daily.Load(lessons.FS, e.course.Lang, opts.daily, uint32(opts.seed))

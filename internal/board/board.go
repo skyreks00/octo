@@ -391,3 +391,55 @@ func (c Config) Progress(ctx context.Context, token string) (json.RawMessage, er
 func (c Config) PutProgress(ctx context.Context, token string, p any) error {
 	return c.call(ctx, http.MethodPut, "/v1/progress", token, p, nil)
 }
+
+// ChallengeInfo résume un défi de la communauté.
+type ChallengeInfo struct {
+	Code    string `json:"code"`
+	Title   string `json:"title"`
+	Author  string `json:"author"`
+	Lang    string `json:"lang"`
+	Created int64  `json:"created"`
+	Solves  int    `json:"solves"`
+}
+
+// PublishChallenge publie un défi et renvoie son code.
+func (c Config) PublishChallenge(ctx context.Context, token string, challenge any) (*ChallengeInfo, error) {
+	var out ChallengeInfo
+	if err := c.call(ctx, http.MethodPost, "/v1/challenges", token, challenge, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// Challenges liste les défis de la communauté (sort : "new" ou "popular").
+func (c Config) Challenges(ctx context.Context, sort, lang string) ([]ChallengeInfo, error) {
+	q := url.Values{}
+	if sort != "" {
+		q.Set("sort", sort)
+	}
+	if lang != "" {
+		q.Set("lang", lang)
+	}
+	var out struct {
+		Challenges []ChallengeInfo `json:"challenges"`
+	}
+	err := c.call(ctx, http.MethodGet, "/v1/challenges?"+q.Encode(), "", nil, &out)
+	return out.Challenges, err
+}
+
+// Challenge télécharge un défi (à valider avant de le jouer).
+func (c Config) Challenge(ctx context.Context, code string) (json.RawMessage, error) {
+	var out json.RawMessage
+	err := c.call(ctx, http.MethodGet, "/v1/challenges/"+url.PathEscape(code), "", nil, &out)
+	return out, err
+}
+
+// SolvedChallenge signale un défi réussi (compté une fois par joueur).
+func (c Config) SolvedChallenge(ctx context.Context, token, code string) error {
+	return c.call(ctx, http.MethodPost, "/v1/challenges/"+url.PathEscape(code)+"/solved", token, map[string]any{}, nil)
+}
+
+// DeleteChallenge retire un défi publié par le joueur.
+func (c Config) DeleteChallenge(ctx context.Context, token, code string) error {
+	return c.call(ctx, http.MethodDelete, "/v1/challenges/"+url.PathEscape(code), token, nil, nil)
+}

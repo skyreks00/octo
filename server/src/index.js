@@ -17,6 +17,9 @@ const MAX_GROUPS_JOINED = 30;
 const MAX_MEMBERS = 500;
 const BOARD_LIMIT = 100;
 const MAX_PROGRESS = 512 * 1024;
+const MAX_CHALLENGE = 1024 * 1024;
+const MAX_CHALLENGES_OWNED = 30;
+const CHALLENGES_LIMIT = 50;
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -72,7 +75,15 @@ export async function handle(req, env, deps = {}) {
         return json(await getProgress(ctx));
       case "PUT /v1/progress":
         return json(await putProgress(ctx));
+      case "GET /v1/challenges":
+        return json(await listChallenges(ctx));
+      case "POST /v1/challenges":
+        return json(await createChallenge(ctx));
     }
+    const m = route.match(/^(GET|DELETE|POST) \/v1\/challenges\/([a-z0-9-]{3,40})(\/solved)?$/);
+    if (m && m[1] === "GET" && !m[3]) return json(await getChallenge(ctx, m[2]));
+    if (m && m[1] === "DELETE" && !m[3]) return json(await deleteChallenge(ctx, m[2]));
+    if (m && m[1] === "POST" && m[3]) return json(await solvedChallenge(ctx, m[2]));
     throw new HttpError(404, "route inconnue");
   } catch (e) {
     if (e instanceof HttpError) return json({ error: e.message }, e.status);
@@ -313,4 +324,71 @@ async function putProgress(ctx) {
     "INSERT INTO progress (user_id, data, updated) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated = excluded.updated",
     user.id, JSON.stringify(p), ctx.now).run();
   return { updated: ctx.now };
+}
+
+// --- Défis de la communauté ---
+// Le serveur ne fait que ranger les défis : Octo vérifie leur contenu (pas
+// de code, checks en lecture seule) avant de les jouer.
+
+async function createChallenge(ctx) {
+  const user = await auth(ctx);
+  const text = await ctx.req.text();
+  if (text.length > MAX_CHALLENGE) throw new HttpError(413, "défi trop volumineux (1 Mio au plus)");
+  let c = null;
+  try {
+    c = JSON.parse(text);
+  } catch {}
+  const title = typeof c?.title === "string" ? c.title.trim() : "";
+  if (!c || c.version !== 1 || title.length < 3 || title.length > 60 || !Array.isArray(c.objectives) ||
+      c.objectives.length === 0 || c.objectives.length > 12 || typeof c.start?.bundle !== "string") {
+    throw new HttpError(400, "défi invalide");
+  }
+  const lang = c.lang === "en" ? "en" : "fr";
+  const owned = await db(ctx, "SELECT COUNT(*) AS c FROM challenges WHERE author = ? AND hidden = 0", user.id).first();
+  if (owned.c >= MAX_CHALLENGES_OWNED) throw new HttpError(403, `${MAX_CHALLENGES_OWNED} défis publiés au maximum`);
+  let code;
+  for (let i = 0; i < 5 && !code; i++) {
+    const k = `${slug(title)}-${randomSuffix()}`;
+    const data = JSON.stringify({ ...c, code: k, author: user.login, lang });
+    const r = await db(ctx, "INSERT INTO challenges (code, author, lang, title, data, created) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+      k, user.id, lang, title, data, ctx.now).run();
+    if (r.meta.changes) code = k;
+  }
+  if (!code) throw new HttpError(500, "impossible de publier le défi, réessaie");
+  return { code, title, author: user.login };
+}
+
+async function listChallenges(ctx) {
+  const sort = ctx.url.searchParams.get("sort") === "popular" ? "c.solves DESC, c.created DESC" : "c.created DESC";
+  const lang = ctx.url.searchParams.get("lang");
+  const args = lang ? [lang] : [];
+  const { results } = await db(ctx,
+    `SELECT c.code, c.title, u.login AS author, c.lang, c.created, c.solves FROM challenges c JOIN users u ON u.id = c.author
+     WHERE c.hidden = 0 AND u.banned = 0 ${lang ? "AND c.lang = ?" : ""} ORDER BY ${sort} LIMIT ?`,
+    ...args, CHALLENGES_LIMIT).all();
+  return { challenges: results };
+}
+
+async function getChallenge(ctx, code) {
+  const r = await db(ctx, "SELECT c.data FROM challenges c JOIN users u ON u.id = c.author WHERE c.code = ? AND c.hidden = 0 AND u.banned = 0", code).first();
+  if (!r) throw new HttpError(404, `défi « ${code} » introuvable`);
+  return JSON.parse(r.data);
+}
+
+async function solvedChallenge(ctx, code) {
+  const user = await auth(ctx, false, { young: true });
+  if (!(await db(ctx, "SELECT 1 FROM challenges WHERE code = ? AND hidden = 0", code).first())) {
+    throw new HttpError(404, `défi « ${code} » introuvable`);
+  }
+  const r = await db(ctx, "INSERT INTO challenge_solves (code, user_id, finished) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", code, user.id, ctx.now).run();
+  if (r.meta.changes) await db(ctx, "UPDATE challenges SET solves = solves + 1 WHERE code = ?", code).run();
+  const c = await db(ctx, "SELECT solves FROM challenges WHERE code = ?", code).first();
+  return { code, solves: c.solves };
+}
+
+async function deleteChallenge(ctx, code) {
+  const user = await auth(ctx, false, { young: true });
+  const r = await db(ctx, "UPDATE challenges SET hidden = 1 WHERE code = ? AND author = ?", code, user.id).run();
+  if (!r.meta.changes) throw new HttpError(404, `tu n'as pas publié de défi « ${code} »`);
+  return { code, deleted: true };
 }

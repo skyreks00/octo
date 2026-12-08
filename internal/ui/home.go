@@ -28,6 +28,10 @@ const (
 	HomeDaily
 	// HomeReload : un réglage demande de tout recharger (la langue).
 	HomeReload
+	// HomeCommunity : jouer le défi de la communauté choisi (voir OnPick).
+	HomeCommunity
+	// HomeCreate : ouvrir l'atelier pour créer un défi.
+	HomeCreate
 )
 
 // HomeConfig regroupe ce dont l'écran d'accueil a besoin.
@@ -50,6 +54,8 @@ type HomeConfig struct {
 	// Notice s'affiche à l'ouverture (erreur de la session précédente…).
 	Notice  string
 	Version string
+	// OnPick reçoit le code du défi de la communauté choisi.
+	OnPick func(code string)
 }
 
 type homeScreen int
@@ -61,6 +67,7 @@ const (
 	screenLogin
 	screenSettings
 	screenProfile
+	screenCommunity
 )
 
 type menuItem int
@@ -68,6 +75,7 @@ type menuItem int
 const (
 	itemCourse menuItem = iota
 	itemDaily
+	itemCommunity
 	itemBoard
 	itemGroups
 	itemAccount
@@ -106,6 +114,12 @@ type Home struct {
 	loginStop  context.CancelFunc
 	loginError error
 
+	// Défis de la communauté.
+	comList    []board.ChallengeInfo
+	comErr     error
+	comCur     int
+	comPopular bool
+
 	setCur int  // réglage sélectionné
 	achCur int  // succès sélectionné (profil)
 	pet    pet  // Octo, la mascotte
@@ -132,6 +146,10 @@ type (
 	}
 	loginDoneMsg struct {
 		auth *board.Auth
+		err  error
+	}
+	communityMsg struct {
+		list []board.ChallengeInfo
 		err  error
 	}
 )
@@ -234,6 +252,9 @@ func (h *Home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.gen == h.boardGen {
 			h.loading, h.boardRes, h.boardErr = false, msg.b, msg.err
 		}
+	case communityMsg:
+		h.loading, h.comList, h.comErr = false, msg.list, msg.err
+		h.comCur = min(h.comCur, max(0, len(h.comList)-1))
 	case groupsMsg:
 		h.groups, h.groupsErr = msg.gs, msg.err
 		if h.groupCur >= len(h.groups) {
@@ -286,6 +307,8 @@ func (h *Home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return h, h.boardKey(msg)
 		case screenGroups:
 			return h, h.groupsKey(msg)
+		case screenCommunity:
+			return h, h.communityKey(msg)
 		case screenLogin:
 			if k := msg.String(); k == "esc" || k == "q" {
 				h.cancelLogin()
@@ -300,9 +323,9 @@ func (h *Home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (h *Home) items() []menuItem {
-	items := []menuItem{itemCourse, itemDaily, itemProfile, itemBoard, itemGroups, itemAccount, itemQuit}
+	items := []menuItem{itemCourse, itemDaily, itemCommunity, itemProfile, itemBoard, itemGroups, itemAccount, itemQuit}
 	if h.cfg.Settings != nil {
-		items = []menuItem{itemCourse, itemDaily, itemProfile, itemBoard, itemGroups, itemAccount, itemSettings, itemQuit}
+		items = []menuItem{itemCourse, itemDaily, itemCommunity, itemProfile, itemBoard, itemGroups, itemAccount, itemSettings, itemQuit}
 	}
 	return items
 }
@@ -352,6 +375,9 @@ func (h *Home) choose(it menuItem) tea.Cmd {
 	case itemProfile:
 		h.screen, h.achCur = screenProfile, 0
 		return nil
+	case itemCommunity:
+		h.screen, h.comCur = screenCommunity, 0
+		return h.loadCommunity()
 	case itemSettings:
 		if h.cfg.Settings != nil {
 			h.screen, h.setCur = screenSettings, 0
@@ -448,6 +474,85 @@ func (h *Home) boardKey(k tea.KeyMsg) tea.Cmd {
 		return h.loadBoard()
 	}
 	return nil
+}
+
+func (h *Home) loadCommunity() tea.Cmd {
+	if !h.online() {
+		return nil
+	}
+	h.loading = true
+	cfg, sort, lang := h.cfg.Board, "new", h.lang
+	if h.comPopular {
+		sort = "popular"
+	}
+	return func() tea.Msg {
+		ctx, cancel := ctx20()
+		defer cancel()
+		list, err := cfg.Challenges(ctx, sort, lang)
+		return communityMsg{list, err}
+	}
+}
+
+func (h *Home) communityKey(k tea.KeyMsg) tea.Cmd {
+	switch k.String() {
+	case "esc", "q", "backspace":
+		h.screen = screenMenu
+	case "up", "k":
+		h.comCur = max(0, h.comCur-1)
+	case "down", "j":
+		h.comCur = min(max(0, len(h.comList)-1), h.comCur+1)
+	case "tab":
+		h.comPopular = !h.comPopular
+		return h.loadCommunity()
+	case "r":
+		return h.loadCommunity()
+	case "n", "c":
+		h.action = HomeCreate
+		return tea.Quit
+	case "enter", " ", "right", "l":
+		if h.comCur < len(h.comList) && h.cfg.OnPick != nil {
+			h.cfg.OnPick(h.comList[h.comCur].Code)
+			h.action = HomeCommunity
+			return tea.Quit
+		}
+	}
+	return nil
+}
+
+func (h *Home) communityView(w int) []string {
+	title := tr(h.lang, "home_community_new")
+	if h.comPopular {
+		title = tr(h.lang, "home_community_popular")
+	}
+	lines := []string{" " + sTitle.Render(tr(h.lang, "home_community")) + sDim.Render(" · "+title), ""}
+	switch {
+	case !h.online():
+		return append(lines, sDim.Render("   "+tr(h.lang, "home_not_configured")))
+	case h.loading:
+		return append(lines, sDim.Render("   "+tr(h.lang, "home_loading")))
+	case h.comErr != nil:
+		return append(lines, sWarn.Render("   "+h.comErr.Error()))
+	case len(h.comList) == 0:
+		return append(lines, sDim.Render("   "+tr(h.lang, "home_community_empty")))
+	}
+	room := max(3, h.height-10)
+	first := max(0, h.comCur-room+1)
+	for i := first; i < len(h.comList) && i < first+room; i++ {
+		c := h.comList[i]
+		mark, name := "   ", ansi.Truncate(c.Title, 40, "…")
+		name += strings.Repeat(" ", max(0, 40-ansi.StringWidth(name)))
+		if i == h.comCur {
+			mark, name = sTitle.Render(" ▸ "), sCursor.Render(name)
+		} else {
+			name = sTitle.Render(name)
+		}
+		solves := sDim.Render(fmt.Sprintf("✔ %d", c.Solves))
+		if h.cfg.Progress.Done("communaute-" + c.Code) {
+			solves = sOK.Render(fmt.Sprintf("✔ %d", c.Solves))
+		}
+		lines = append(lines, mark+name+"  "+sDim.Render(fmt.Sprintf("%-16s", "@"+ansi.Truncate(c.Author, 15, "…")))+solves)
+	}
+	return lines
 }
 
 func (h *Home) groupsKey(k tea.KeyMsg) tea.Cmd {
@@ -559,6 +664,8 @@ func (h *Home) View() string {
 		body = h.settingsView(w)
 	case screenProfile:
 		body = h.profileView(w)
+	case screenCommunity:
+		body = h.communityView(w)
 	}
 	lines := append(h.headerBlock(w), "")
 	lines = append(lines, body...)
@@ -596,6 +703,8 @@ func (h *Home) keys() string {
 		return tr(h.lang, "home_keys_settings")
 	case screenProfile:
 		return tr(h.lang, "home_keys_profile")
+	case screenCommunity:
+		return tr(h.lang, "home_keys_community")
 	}
 	return tr(h.lang, "home_keys")
 }
@@ -667,14 +776,15 @@ func (h *Home) menuView(w int) []string {
 		}
 	}
 	rows := map[menuItem][2]string{
-		itemCourse:   {tr(h.lang, "home_course"), courseDesc},
-		itemDaily:    {fmt.Sprintf(tr(h.lang, "home_daily"), c.Number), dailyDesc},
-		itemBoard:    {tr(h.lang, "home_board"), boardDesc},
-		itemGroups:   {tr(h.lang, "home_groups"), groupsDesc},
-		itemAccount:  {account, accountDesc},
-		itemSettings: {tr(h.lang, "home_settings"), sDim.Render(tr(h.lang, "home_settings_desc"))},
-		itemProfile:  {tr(h.lang, "home_profile"), h.profileDesc()},
-		itemQuit:     {tr(h.lang, "home_quit"), ""},
+		itemCourse:    {tr(h.lang, "home_course"), courseDesc},
+		itemDaily:     {fmt.Sprintf(tr(h.lang, "home_daily"), c.Number), dailyDesc},
+		itemBoard:     {tr(h.lang, "home_board"), boardDesc},
+		itemGroups:    {tr(h.lang, "home_groups"), groupsDesc},
+		itemAccount:   {account, accountDesc},
+		itemSettings:  {tr(h.lang, "home_settings"), sDim.Render(tr(h.lang, "home_settings_desc"))},
+		itemProfile:   {tr(h.lang, "home_profile"), h.profileDesc()},
+		itemCommunity: {tr(h.lang, "home_community"), sDim.Render(tr(h.lang, "home_community_desc"))},
+		itemQuit:      {tr(h.lang, "home_quit"), ""},
 	}
 	labelW := 0
 	for _, r := range rows {

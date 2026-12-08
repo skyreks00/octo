@@ -163,3 +163,31 @@ test("progression du compte : lue et remplacée, même pour un compte récent", 
   // Le compte récent ne peut toujours pas jouer en classé.
   assert.equal((await s.call("POST", "/v1/start", { token: "tok-new", body: { n: s.today() } })).status, 403);
 });
+
+test("défis de la communauté : publier, lister, jouer, supprimer", async () => {
+  const s = server();
+  const c = { version: 1, lang: "fr", title: "Range ta branche", statement: "x", start: { bundle: "QUJD", head: "refs/heads/main" }, objectives: [{ text: "o", check: { type: "worktree_clean" } }] };
+  const pub = await s.call("POST", "/v1/challenges", { token: "tok-alice", body: c });
+  assert.equal(pub.status, 200, JSON.stringify(pub.body));
+  assert.match(pub.body.code, /^range-ta-branche-[a-z2-9]{4}$/);
+  const code = pub.body.code;
+  assert.equal((await s.call("POST", "/v1/challenges", { token: "tok-new", body: c })).status, 403, "compte trop récent");
+  assert.equal((await s.call("POST", "/v1/challenges", { token: "tok-alice", body: { ...c, objectives: [] } })).status, 400);
+  assert.equal((await s.call("POST", "/v1/challenges", { body: c })).status, 401);
+
+  const got = await s.call("GET", `/v1/challenges/${code}`);
+  assert.deepEqual([got.body.code, got.body.author, got.body.title], [code, "alice", "Range ta branche"]);
+  assert.equal((await s.call("GET", "/v1/challenges/inconnu-abcd")).status, 404);
+
+  assert.equal((await s.call("POST", `/v1/challenges/${code}/solved`, { token: "tok-bob", body: {} })).body.solves, 1);
+  assert.equal((await s.call("POST", `/v1/challenges/${code}/solved`, { token: "tok-bob", body: {} })).body.solves, 1, "une fois par joueur");
+  assert.equal((await s.call("POST", `/v1/challenges/${code}/solved`, { token: "tok-new", body: {} })).body.solves, 2);
+
+  const list = await s.call("GET", "/v1/challenges?sort=popular&lang=fr");
+  assert.deepEqual(list.body.challenges.map((x) => [x.code, x.author, x.solves]), [[code, "alice", 2]]);
+
+  assert.equal((await s.call("DELETE", `/v1/challenges/${code}`, { token: "tok-bob" })).status, 404, "pas l'auteur");
+  assert.equal((await s.call("DELETE", `/v1/challenges/${code}`, { token: "tok-alice" })).status, 200);
+  assert.equal((await s.call("GET", `/v1/challenges/${code}`)).status, 404);
+  assert.equal((await s.call("GET", "/v1/challenges")).body.challenges.length, 0);
+});

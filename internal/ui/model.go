@@ -12,6 +12,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/glamour"
 
+	"github.com/swilmus/octo/internal/community"
 	"github.com/swilmus/octo/internal/daily"
 	"github.com/swilmus/octo/internal/engine"
 	"github.com/swilmus/octo/internal/lesson"
@@ -41,6 +42,17 @@ type Config struct {
 	Mascot string
 	// Accessory est le réglage de l'accessoire d'Octo (voir AccessoryFor).
 	Accessory string
+	// Community, s'il est donné, remplace le cours par un défi de la
+	// communauté.
+	Community *Community
+}
+
+// Community configure le mode défi de la communauté.
+type Community struct {
+	Challenge *community.Challenge
+	// Solved signale la réussite au serveur et renvoie le message à
+	// afficher ; nil hors connexion ou pour un défi pas encore publié.
+	Solved func() (string, error)
 }
 
 // Daily configure le mode défi du jour.
@@ -129,6 +141,11 @@ func New(cfg Config) *Model {
 		cfg.Course = &lesson.Course{Lang: course.Lang, Lessons: []*lesson.Lesson{l}}
 		cfg.Start = l.ID
 	}
+	if cfg.Community != nil {
+		l := cfg.Community.Challenge.Lesson(cfg.Course.Lang)
+		cfg.Course = &lesson.Course{Lang: cfg.Course.Lang, Lessons: []*lesson.Lesson{l}}
+		cfg.Start = l.ID
+	}
 	m := &Model{cfg: cfg, lang: cfg.Course.Lang, vp: viewport.New(0, 0), see: see, full: full}
 	level, _, _ := progress.Level(cfg.Progress.TotalXP())
 	m.pet.acc = AccessoryFor(level, cfg.Accessory)
@@ -185,7 +202,7 @@ func (m *Model) open(i int, fresh bool) tea.Cmd {
 		// restent affichés (et comptés) après F4.
 		id = daily.SandboxID
 		m.hints = min(d.Hints, len(l.Hints))
-	} else {
+	} else if m.cfg.Community == nil {
 		m.cfg.Progress.Current = l.ID
 	}
 	_ = m.cfg.Progress.Save()
@@ -196,11 +213,20 @@ func (m *Model) open(i int, fresh bool) tea.Cmd {
 	}
 	m.sb = sb
 	gen, ws, tmux, shell := m.gen, m.cfg.WS, m.cfg.Tmux, m.cfg.Shell
+	var start *engine.Snapshot
+	if m.cfg.Community != nil {
+		start = m.cfg.Community.Challenge.Start
+	}
 	return func() tea.Msg {
 		var err error
-		if fresh {
+		switch {
+		case start != nil && fresh:
+			err = sb.ResetSnapshot(start)
+		case start != nil:
+			err = sb.EnsureSnapshot(start)
+		case fresh:
 			err = sb.Reset(l.Setup)
-		} else {
+		default:
 			err = sb.Ensure(l.Setup)
 		}
 		if err == nil && fresh && tmux != nil {
@@ -371,6 +397,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			d.Published = true
 			_ = m.cfg.Progress.Save()
 		}
+		if msg.text == "" {
+			return m, nil
+		}
 		return m, m.setFlash(msg.text)
 
 	case flashOffMsg:
@@ -419,6 +448,9 @@ func (m *Model) complete() tea.Cmd {
 	if m.cfg.Daily != nil {
 		return m.completeDaily()
 	}
+	if m.cfg.Community != nil {
+		return m.completeCommunity()
+	}
 	l := m.lesson()
 	stars := progress.MaxStars
 	if !l.NoHints {
@@ -455,6 +487,37 @@ func (m *Model) complete() tea.Cmd {
 	}
 	parts, party := m.rewards(r, parts)
 	return tea.Batch(m.setFlash(strings.Join(parts, " · ")), party)
+}
+
+// completeCommunity : défi de la communauté réussi. Il rapporte de l'XP
+// comme une leçon, et compte une réussite pour son auteur.
+func (m *Model) completeCommunity() tea.Cmd {
+	c, l := m.cfg.Community.Challenge, m.lesson()
+	stars := progress.StarsFor(m.hints)
+	r := m.cfg.Progress.Complete(l.ID, l.XP, stars, time.Now())
+	_ = m.cfg.Progress.Save()
+	head := fmt.Sprintf(tr(m.lang, "community_title"), starsPlain(stars))
+	tail := tr(m.lang, "community_tail")
+	if c.Author != "" {
+		tail = fmt.Sprintf(tr(m.lang, "community_thanks"), c.Author) + tail
+	}
+	m.showRecap(head, tail, l.Solution)
+	parts := []string{fmt.Sprintf(tr(m.lang, "solved"), starsPlain(stars))}
+	if r.XP > 0 {
+		parts = append(parts, fmt.Sprintf(tr(m.lang, "xp_gain"), r.XP))
+	}
+	if r.StreakUp {
+		parts = append(parts, fmt.Sprintf(tr(m.lang, "streak_up"), r.Streak))
+	}
+	parts, party := m.rewards(r, parts)
+	cmds := []tea.Cmd{m.setFlash(strings.Join(parts, " · ")), party}
+	if solved := m.cfg.Community.Solved; solved != nil {
+		cmds = append(cmds, func() tea.Msg {
+			text, err := solved()
+			return publishedMsg{text, err}
+		})
+	}
+	return tea.Batch(cmds...)
 }
 
 // showRecap affiche le récapitulatif de fin de leçon avec la comparaison
@@ -573,12 +636,16 @@ func (m *Model) quit() tea.Cmd {
 	return tea.Quit
 }
 
+// single : une seule épreuve (défi du jour ou de la communauté), sans menu
+// des leçons.
+func (m *Model) single() bool { return m.cfg.Daily != nil || m.cfg.Community != nil }
+
 func (m *Model) key(k tea.KeyMsg) tea.Cmd {
 	switch k.String() {
 	case "f1":
 		return m.nextHint()
 	case "f2", "f3":
-		if m.cfg.Daily != nil {
+		if m.single() {
 			return m.setFlash(tr(m.lang, "daily_only"))
 		}
 		if k.String() == "f2" {

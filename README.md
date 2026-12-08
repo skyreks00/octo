@@ -65,7 +65,7 @@ Linux et macOS sont pris en charge. Sous Windows, utilise WSL.
 ## Lancement
 
 ```sh
-Octo          # écran d'accueil : cours, défi du jour, classement, groupes
+octo          # écran d'accueil : cours, défi du jour, défis de la communauté, profil…
 octo doctor   # vérifie git, tmux, ton shell et la config git du bac à sable
 ```
 
@@ -106,6 +106,25 @@ Sur macOS, les touches F peuvent demander `fn` selon les réglages du clavier.
 
 Autres commandes : `octo list` (leçons et progression), `octo reset` (efface la
 progression et les bacs à sable), `octo version`.
+
+### Pendant une leçon
+
+- **Le graphe du dépôt, en direct**, dans la colonne de droite, façon Learn
+  Git Branching : un couloir et une couleur par branche, HEAD en évidence
+  (`◉`, `HEAD→main`), tags, et au-dessus l'état de la copie de travail
+  (`+2 indexé · ~1 modifié · ?1 non suivi`, conflits, fusion ou rebase en
+  cours).
+- **Octo commente tes commandes** : « Nouveau commit a1b2c3d sur main. »,
+  « HEAD détachée… », « Branche idee créée. Tu es toujours sur main. »,
+  « Conflit dans 2 fichiers ! », « Faute de frappe ? C'est g, i, t. »… Le
+  commentaire vient de la comparaison de l'état du dépôt avant et après la
+  commande. Pour connaître la commande tapée, Octo ajoute un petit crochet à
+  ton shell (zsh, bash ou fish) : il charge ta configuration habituelle, puis
+  note chaque commande et son code de sortie dans
+  `sandboxes/<leçon>.cmdlog`. Rien d'autre n'est exécuté ni envoyé.
+- **Ta solution comparée à celle de référence**, à la fin de la leçon : tes
+  commandes git à côté de la solution, avec le nombre d'actions (les
+  commandes qui ne font que regarder, comme `git status`, ne comptent pas).
 
 ## Défi du jour
 
@@ -166,6 +185,36 @@ Chaque compte a sa progression ; en te déconnectant, tu retrouves celle
 d'invité. Sans réseau, Octo continue avec la copie locale.
 
 Mettre en place le serveur : voir [`server/README.md`](server/README.md).
+
+## Défis de la communauté
+
+Joue les défis créés par les autres (accueil → « Défis de la communauté », ou
+`octo defis`) et crée les tiens **en jouant**, sans écrire une ligne de code
+(`octo creer`, ou `n` sur l'écran des défis) :
+
+1. **Le départ** : dans le shell, construis le dépôt que le joueur trouvera
+   (`git init`, commits, branches…). F2.
+2. **L'arrivée** : résous ton défi, comme le joueur devrait le faire. F2.
+   Octo compare les deux états et en déduit les objectifs : contenu et
+   nombre de commits (et de fusions) de chaque branche modifiée, branches et
+   tags supprimés, branche courante, copie de travail. Deux solutions
+   différentes qui mènent au même résultat sont acceptées.
+3. **Le texte** : un titre, un énoncé, un indice si tu veux. Le défi est
+   enregistré dans `communaute/` ; connecté·e, `P` le publie et te donne un
+   code à partager (`octo defis jouer <code>`).
+
+Un défi ne contient **que des données** : l'état de départ (un *bundle* git et
+les fichiers modifiés) et des vérifications d'une liste restreinte, en
+lecture seule. Pas de setup en shell : jouer le défi d'un inconnu ne peut
+rien exécuter sur ta machine. Octo le valide avant de le jouer (chemins,
+tailles, commandes autorisées, caractères de contrôle retirés).
+
+```sh
+octo defis                       # les plus récents (octo defis liste populaires)
+octo defis jouer <code|fichier>  # jouer
+octo defis publier <fichier>     # publier un défi enregistré
+octo defis supprimer <code>      # retirer un de tes défis
+```
 
 ### Ajouter un défi du jour
 
@@ -393,15 +442,16 @@ les textes de l'interface dans `internal/ui/i18n.go`.
 ## Architecture
 
 ```
-cmd/octo            commandes : accueil, start, daily, board, group, login, ui (interne)…
+cmd/octo          commandes : accueil, start, daily, creer, defis, board, group, login, ui (interne)…
 internal/engine   bacs à sable, isolation git, checks (sans UI ni tmux)
 internal/lesson   schéma et chargement des leçons
 internal/daily    tirage du défi du jour (modèles + variables)
-internal/board    client du classement : device flow GitHub, parties, groupes
-internal/progress progression JSON (leçons, défis du jour)
+internal/board    client du serveur : device flow GitHub, parties, groupes, progression, défis
+internal/community défis de la communauté : format, validation, objectifs déduits
+internal/progress progression JSON (leçons, défis du jour, succès), fusion entre ordinateurs
 internal/tmuxctl  serveur tmux dédié, panneaux, raccourcis
 internal/doctor   vérification de l'environnement
-internal/ui       interface Bubble Tea (accueil, panneau du cours), Lip Gloss, Glamour
+internal/ui       interface Bubble Tea (accueil, cours, atelier, graphe, Octo), Lip Gloss, Glamour
 lessons/          contenu du cours (fr, en) et défis du jour (fr/daily)
 server/           serveur du classement (Worker Cloudflare + D1, JavaScript)
 ```

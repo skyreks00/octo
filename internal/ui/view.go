@@ -120,6 +120,14 @@ func (m *Model) header() string {
 		return m.dailyHeader()
 	}
 	l := m.lesson()
+	if c := m.cfg.Community; c != nil {
+		left := sTitle.Render(" Octo ") + sDim.Render(tr(m.lang, "community")+" │ ") + sTitle.Render(l.Title)
+		right := ""
+		if c.Challenge.Author != "" {
+			right = sDim.Render("@"+c.Challenge.Author) + " "
+		}
+		return spread(left, right, m.width)
+	}
 	mod := ""
 	if mm := m.cfg.Course.Module(l.Module); mm != nil {
 		mod = fmt.Sprintf(tr(m.lang, "module"), mm.Number, mm.Title)
@@ -169,7 +177,7 @@ func (m *Model) footer() string {
 	k := func(key, label string) string { return sKey.Render(key) + " " + sDim.Render(tr(m.lang, label)) }
 	parts := []string{k("F1", "key_hint"), k("F2", "key_next"), k("F3", "key_menu"), k("F4", "key_reset"),
 		k("⇧↑↓", "key_scroll"), k("F10", "key_quit")}
-	if m.cfg.Daily != nil {
+	if m.single() {
 		parts = []string{k("F1", "key_hint"), k("F4", "key_reset"), k("⇧↑↓", "key_scroll"), k("F10", "key_quit")}
 	}
 	if m.focused && m.cfg.Tmux != nil {
