@@ -1,0 +1,271 @@
+package main
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/swilmus/octo/internal/board"
+	"github.com/swilmus/octo/internal/community"
+	"github.com/swilmus/octo/internal/engine"
+	"github.com/swilmus/octo/internal/tmuxctl"
+)
+
+// fakeServer imite le serveur d'Octo : progression, défis de la communauté.
+type fakeServer struct {
+	mu         sync.Mutex
+	progress   json.RawMessage
+	challenges map[string]json.RawMessage
+	solved     int
+}
+
+func newFakeServer(t *testing.T) *fakeServer {
+	f := &fakeServer{progress: json.RawMessage("null"), challenges: map[string]json.RawMessage{}}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if r.Header.Get("Authorization") != "Bearer tok" && r.Method != http.MethodGet {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		body, _ := io.ReadAll(r.Body)
+		send := func(v any) { json.NewEncoder(w).Encode(v) }
+		switch {
+		case r.URL.Path == "/v1/progress" && r.Method == http.MethodPut:
+			f.progress = body
+			send(map[string]int{"updated": 1})
+		case r.URL.Path == "/v1/progress":
+			send(map[string]any{"progress": f.progress})
+		case r.URL.Path == "/v1/challenges" && r.Method == http.MethodPost:
+			var c map[string]any
+			json.Unmarshal(body, &c)
+			c["code"], c["author"] = "range-abcd", "alice"
+			f.challenges["range-abcd"], _ = json.Marshal(c)
+			send(map[string]string{"code": "range-abcd", "author": "alice"})
+		case strings.HasSuffix(r.URL.Path, "/solved"):
+			f.solved++
+			send(map[string]int{"solves": f.solved})
+		case strings.HasPrefix(r.URL.Path, "/v1/challenges/"):
+			c, ok := f.challenges[strings.TrimPrefix(r.URL.Path, "/v1/challenges/")]
+			if !ok {
+				w.WriteHeader(http.StatusNotFound)
+				send(map[string]string{"error": "introuvable"})
+				return
+			}
+			w.Write(c)
+		default:
+			t.Errorf("route inattendue %s %s", r.Method, r.URL)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("OCTO_BOARD_URL", srv.URL)
+	t.Setenv("OCTO_GITHUB_CLIENT_ID", "test")
+	return f
+}
+
+// loadAt charge Octo avec le dossier de données dir.
+func loadAt(t *testing.T, dir string) *env {
+	t.Helper()
+	t.Setenv("OCTO_DATA_DIR", dir)
+	e, err := load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e
+}
+
+func TestAccountProgressFollowsTheAccount(t *testing.T) {
+	f := newFakeServer(t)
+	t.Setenv("OCTO_LANG", "en")
+	dir := t.TempDir()
+	e := loadAt(t, dir)
+	if e.course.Lang != "en" {
+		t.Fatalf("load(\"\") doit suivre OCTO_LANG : %q", e.course.Lang)
+	}
+	if _, _, err := login(e); err == nil || !strings.Contains(err.Error(), "octo login") {
+		t.Fatalf("sans connexion, login doit dire quoi faire : %v", err)
+	}
+	if err := syncProgress(e); err != nil || string(f.progress) != "null" {
+		t.Fatalf("sans connexion, rien n'est synchronisé : %v, %s", err, f.progress)
+	}
+
+	// Une leçon réussie en invité, puis connexion : elle suit le compte.
+	e.progress.Complete("m1-l1-modele-mental", 10, 3, time.Now())
+	if err := e.progress.Save(); err != nil {
+		t.Fatal(err)
+	}
+	auth := &board.Auth{User: "alice", Token: "tok"}
+	if err := board.SaveAuth(dir, auth); err != nil {
+		t.Fatal(err)
+	}
+	afterLogin(e, auth, boardConfig())
+	if !e.progress.Done("m1-l1-modele-mental") || !strings.Contains(string(f.progress), "m1-l1-modele-mental") {
+		t.Fatalf("progression non rattachée ou non envoyée : %s", f.progress)
+	}
+
+	// Un autre ordinateur, même compte : la progression revient du serveur.
+	other := t.TempDir()
+	if err := board.SaveAuth(other, auth); err != nil {
+		t.Fatal(err)
+	}
+	e2 := loadAt(t, other)
+	if err := syncProgress(e2); err != nil || !e2.progress.Done("m1-l1-modele-mental") {
+		t.Fatalf("progression non retrouvée : %v", err)
+	}
+
+	// Déconnexion : retour à la progression d'invité (vide).
+	if err := logout(e2); err != nil || e2.auth != nil || e2.progress.Done("m1-l1-modele-mental") {
+		t.Fatalf("déconnexion : %v, auth %v", err, e2.auth)
+	}
+	if _, err := os.Stat(filepath.Join(other, board.AuthFile)); !os.IsNotExist(err) {
+		t.Fatal("auth.json gardé après la déconnexion")
+	}
+}
+
+func TestChallengePublishFetchSolve(t *testing.T) {
+	f := newFakeServer(t)
+	dir := t.TempDir()
+	e := loadAt(t, dir)
+
+	sb, _ := e.ws.Sandbox("atelier")
+	if err := sb.Reset([]string{"git init -q -b main", "echo a > a && git add a && git commit -qm un"}); err != nil {
+		t.Fatal(err)
+	}
+	start, err := sb.Snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &community.Challenge{Version: community.Version, Lang: "fr", Title: "Range", Statement: "Range.",
+		Start: start, Objectives: []community.Objective{{Text: "propre", Check: engine.CheckSpec{Type: "worktree_clean"}}}}
+
+	if _, err := publish(e, c); err == nil {
+		t.Fatal("publication sans connexion acceptée")
+	}
+	if solvedChallenge(e, c) != nil {
+		t.Fatal("réussite signalée sans connexion")
+	}
+	if err := board.SaveAuth(dir, &board.Auth{User: "alice", Token: "tok"}); err != nil {
+		t.Fatal(err)
+	}
+	e = loadAt(t, dir)
+	code, err := publish(e, c)
+	if err != nil || code != "range-abcd" {
+		t.Fatalf("publication : %q, %v", code, err)
+	}
+
+	got, path, err := fetchChallenge(e, code)
+	if err != nil || got.Author != "alice" || filepath.Dir(path) != community.Dir(dir) {
+		t.Fatalf("téléchargement : %+v, %s, %v", got, path, err)
+	}
+	if again, _, err := fetchChallenge(e, path); err != nil || again.Code != code {
+		t.Fatalf("relecture du fichier : %v", err)
+	}
+	if _, _, err := fetchChallenge(e, "../evil"); err == nil {
+		t.Fatal("code invalide accepté")
+	}
+	if _, _, err := fetchChallenge(e, "inconnu-zzzz"); err == nil {
+		t.Fatal("défi introuvable accepté")
+	}
+	solved := solvedChallenge(e, got)
+	if solved == nil {
+		t.Fatal("défi publié : sa réussite doit être signalée")
+	}
+	if _, err := solved(); err != nil || f.solved != 1 {
+		t.Fatalf("réussite non signalée : %v (%d)", err, f.solved)
+	}
+}
+
+// Chaque session prépare son bac à sable et décrit le lancement tmux, sans
+// le faire : interface en haut avec le bon mode, shell du joueur (avec le
+// crochet) dans le bac à sable.
+func TestSessions(t *testing.T) {
+	newFakeServer(t)
+	dir := t.TempDir()
+	t.Setenv("SHELL", "/bin/bash")
+	t.Setenv("OCTO_HEIGHT", "")
+	e := loadAt(t, dir)
+	opts, err := parseFlags("start", []string{"--height", "20"}, false)
+	if err != nil || opts.height != 20 {
+		t.Fatalf("options : %+v, %v", opts, err)
+	}
+	// Un défi enregistré, pour la session de la communauté.
+	sb, _ := e.ws.Sandbox("atelier")
+	sb.Reset([]string{"git init -q -b main", "echo a > a && git add a && git commit -qm un"})
+	start, _ := sb.Snapshot()
+	c := &community.Challenge{Version: community.Version, Lang: "fr", Title: "Range", Statement: "Range.",
+		Start: start, Objectives: []community.Objective{{Text: "propre", Check: engine.CheckSpec{Type: "worktree_clean"}}}}
+	file := filepath.Join(dir, "defi.json")
+	if err := c.Save(file); err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name    string
+		session session
+		flag    string
+		sandbox string
+	}{
+		{"cours", courseSession, "--lesson", "m1-l1-modele-mental"},
+		{"défi du jour", dailySession, "--daily", "defi-du-jour"},
+		{"atelier", workshopSession, "--workshop", "atelier"},
+		{"communauté", func(e *env, o *common, tmux string) (*tmuxctl.Launch, error) {
+			return communitySession(e, o, tmux, file)
+		}, "--community", "communaute-local"},
+	}
+	for _, tc := range cases {
+		l, err := tc.session(e, opts, "tmux")
+		if err != nil {
+			t.Fatalf("%s : %v", tc.name, err)
+		}
+		if !strings.Contains(strings.Join(l.UI, " "), tc.flag) || filepath.Base(l.SandboxDir) != tc.sandbox || l.Height != 20 {
+			t.Errorf("%s : UI %v, bac à sable %s, hauteur %d", tc.name, l.UI, l.SandboxDir, l.Height)
+		}
+		if _, err := os.Stat(l.SandboxDir); err != nil {
+			t.Errorf("%s : bac à sable non préparé", tc.name)
+		}
+		if strings.Join(l.Shell, " ") != "/bin/bash --rcfile "+filepath.Join(e.ws.Root, "shell", "bashrc")+" -i" {
+			t.Errorf("%s : shell sans crochet : %v", tc.name, l.Shell)
+		}
+	}
+}
+
+func TestListAndDoctor(t *testing.T) {
+	dir := t.TempDir()
+	e := loadAt(t, dir)
+	e.progress.Complete("m1-l1-modele-mental", 10, 3, time.Now())
+	e.progress.Save()
+	out := capture(t, func() error { return cmdList(nil) })
+	if !strings.Contains(out, "★★★ 1. Trois zones et un dépôt") || !strings.Contains(out, "Module 8") {
+		t.Fatalf("octo list :\n%s", out)
+	}
+	out = capture(t, cmdDoctor)
+	if !strings.Contains(out, "git") || !strings.Contains(out, "59 leçons") {
+		t.Fatalf("octo doctor :\n%s", out)
+	}
+	if ordinal(1) != "1er" || ordinal(3) != "3e" {
+		t.Fatal("ordinal")
+	}
+}
+
+// capture renvoie ce que f écrit sur la sortie standard.
+func capture(t *testing.T, f func() error) string {
+	t.Helper()
+	r, w, _ := os.Pipe()
+	stdout := os.Stdout
+	os.Stdout = w
+	err := f()
+	w.Close()
+	os.Stdout = stdout
+	data, _ := io.ReadAll(r)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, data)
+	}
+	return string(data)
+}

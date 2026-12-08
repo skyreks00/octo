@@ -509,9 +509,11 @@ func cmdDoctor() error {
 // bac à sable, et ses alias git personnels s'ils sont inclus.
 func isolationCheck(ws *engine.Workspace) doctor.Check {
 	c := doctor.Check{Name: "isolation"}
+	// Un dépôt, comme celui d'une leçon : les réglages d'Octo ne
+	// s'appliquent que dans les dépôts des bacs à sable.
 	sb, err := ws.Sandbox("doctor")
 	if err == nil {
-		err = sb.Reset(nil)
+		err = sb.Reset([]string{"git init -q"})
 	}
 	if err != nil {
 		c.Detail = err.Error()
