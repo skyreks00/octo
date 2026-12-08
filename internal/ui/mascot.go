@@ -318,6 +318,8 @@ func bubble(text string, width int, tail string) []string {
 	if inner < 8 || text == "" {
 		return nil
 	}
+	// Espaces insécables avant ! ? : pour ne pas les laisser seuls en début de ligne.
+	text = strings.NewReplacer(" !", "\u00a0!", " ?", "\u00a0?", " :", "\u00a0:").Replace(text)
 	wrapped := strings.Split(ansi.Wordwrap(text, inner, " "), "\n")
 	w := 0
 	for _, l := range wrapped {

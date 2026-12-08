@@ -211,17 +211,6 @@ func TestSetupStaysInSandbox(t *testing.T) {
 	}
 }
 
-func TestGraph(t *testing.T) {
-	sb := newSandbox(t, baseRepo...)
-	g := sb.Graph(false, 10)
-	if !strings.Contains(g, "Ajoute b") || !strings.Contains(g, "HEAD -> main") {
-		t.Fatalf("graphe inattendu :\n%s", g)
-	}
-	if empty := newSandbox(t).Graph(false, 10); empty != "" {
-		t.Fatalf("graphe sans dépôt : %q", empty)
-	}
-}
-
 func TestFingerprint(t *testing.T) {
 	sb := newSandbox(t, baseRepo...)
 	fp := sb.Fingerprint()
@@ -289,5 +278,48 @@ func TestNearMessage(t *testing.T) {
 	r := Eval(sb, &CheckSpec{Type: "head_message_matches", Pattern: "^Ajoute c$"})
 	if r.OK || r.Near == nil || r.Near.Code != NearMessage || r.Near.Args[0] != "Ajoute b" {
 		t.Fatalf("message actuel attendu : %+v (%+v)", r, r.Near)
+	}
+}
+
+func TestRepo(t *testing.T) {
+	sb := newSandbox(t, append(baseRepo,
+		"git switch -q feature",
+		"echo c > c.txt",
+		"git add c.txt",
+		"git commit -q -m 'Ajoute c'",
+		"git tag v1",
+		"git switch -q main",
+		"git merge -q --no-edit feature",
+		"echo x > a.txt",
+		"echo n > new.txt",
+		"echo s > s.txt",
+		"git add s.txt",
+	)...)
+	r := sb.Repo(10)
+	if r == nil || r.Head != "main" || len(r.Commits) != 4 || r.More {
+		t.Fatalf("dépôt mal lu : %+v", r)
+	}
+	if top := r.Commits[0]; len(top.Parents) != 2 || top.Hash != r.HeadHash || top.Refs[0] != (Ref{"main", "branch"}) {
+		t.Fatalf("commit de fusion : %+v", top)
+	}
+	if r.Staged != 1 || r.Modified != 1 || r.Untracked != 1 || r.Op != "" {
+		t.Fatalf("copie de travail : %+v", r)
+	}
+	if r := sb.Repo(2); len(r.Commits) != 2 || !r.More {
+		t.Fatalf("limite : %d commits, More=%v", len(r.Commits), r.More)
+	}
+	var tags []string
+	for _, c := range r.Commits {
+		for _, ref := range c.Refs {
+			if ref.Kind == "tag" {
+				tags = append(tags, ref.Name)
+			}
+		}
+	}
+	if strings.Join(tags, ",") != "v1" {
+		t.Fatalf("tags : %v", tags)
+	}
+	if newSandbox(t).Repo(5) != nil {
+		t.Fatal("dépôt inventé dans un dossier vide")
 	}
 }

@@ -210,23 +210,6 @@ func (s *Sandbox) IsRepo() bool {
 	return top == dir
 }
 
-// Graph renvoie le graphe des commits (git log --graph --oneline --all
-// --decorate), vide s'il n'y a pas encore de dépôt ou de commit.
-func (s *Sandbox) Graph(color bool, max int) string {
-	if !s.IsRepo() {
-		return ""
-	}
-	c := "--color=never"
-	if color {
-		c = "--color=always"
-	}
-	out, err := s.Git("log", "--graph", "--oneline", "--all", "--decorate", c, fmt.Sprintf("-n%d", max))
-	if err != nil {
-		return ""
-	}
-	return strings.TrimRight(out, "\n")
-}
-
 // Fingerprint résume l'état du bac à sable (chemins, tailles, dates de
 // modification), sans les objets git qui ne changent jamais seuls. Deux
 // empreintes égales permettent de sauter une évaluation.

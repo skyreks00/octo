@@ -65,7 +65,7 @@ type Model struct {
 	gen     int // incrémenté à chaque changement de bac à sable
 	busy    bool
 	results []engine.Result
-	graph   string
+	repo    *engine.Repo
 	fp      string // empreinte du bac à sable lors de la dernière évaluation
 	polls   int
 	solved  bool
@@ -95,7 +95,7 @@ type (
 	evalMsg struct {
 		gen     int
 		results []engine.Result
-		graph   string
+		repo    *engine.Repo
 		fp      string
 		same    bool // bac à sable inchangé : résultats précédents valides
 	}
@@ -164,7 +164,7 @@ func (m *Model) open(i int, fresh bool) tea.Cmd {
 	m.idx = i
 	m.gen++
 	m.busy = true
-	m.results, m.graph, m.solved, m.hints = nil, "", false, 0
+	m.results, m.repo, m.solved, m.hints = nil, nil, false, 0
 	m.fp, m.polls = "", 0
 	m.menu = false
 	m.okCount, m.near = 0, false
@@ -249,7 +249,7 @@ func (m *Model) poll() tea.Cmd {
 		if fp == last && !force {
 			return evalMsg{gen: gen, fp: fp, same: true}
 		}
-		return evalMsg{gen: gen, results: engine.Evaluate(sb, specs), graph: sb.Graph(true, graphMax), fp: fp}
+		return evalMsg{gen: gen, results: engine.Evaluate(sb, specs), repo: sb.Repo(graphMax), fp: fp}
 	}
 }
 
@@ -326,7 +326,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.polls++
 		m.fp = msg.fp
 		if !msg.same {
-			m.results, m.graph = msg.results, msg.graph
+			m.results, m.repo = msg.results, msg.repo
 			m.react()
 		}
 		next := tea.Tick(PollInterval, func(time.Time) tea.Msg { return tickMsg{msg.gen} })

@@ -242,18 +242,11 @@ func (m *Model) sideLines(width, height int) []string {
 	// Le graphe n'apparaît que s'il reste au moins deux lignes.
 	if room := height - len(lines) - 2; room >= 1 {
 		lines = append(lines, "", sTitle.Render(tr(m.lang, "repo")))
-		switch {
-		case m.graph != "":
-			g := strings.Split(m.graph, "\n")
-			if len(g) > room {
-				g = append(g[:room-1], sDim.Render("…"))
-			}
-			lines = append(lines, g...)
-		case m.sb != nil && m.sb.IsRepo():
-			lines = append(lines, sDim.Render(tr(m.lang, "no_commit")))
-		default:
-			lines = append(lines, sDim.Render(tr(m.lang, "no_repo")))
+		g := graphLines(m.lang, m.repo)
+		if len(g) > room {
+			g = append(g[:room-1], sDim.Render("⋮"))
 		}
+		lines = append(lines, g...)
 	}
 	return lines
 }
