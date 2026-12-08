@@ -1,0 +1,43 @@
+id: annuler-rebase
+vars:
+  Branch: [feature/traduction, feature/textes, feature/accueil]
+title: "Annuler un rebase raté"
+explanation: |
+  Tu as rebasé `{{.Branch}}` sur `main` en résolvant le conflit à l'envers : ta traduction `titre=Home` a disparu.
+
+  Remets `{{.Branch}}` **exactement comme avant le rebase** (elle ne doit plus reposer sur le dernier `main`).
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'titre=Accueil\n' > textes.txt && git add . && git commit -qm "Crée les textes"
+    git switch -qc {{.Branch}}
+    printf 'titre=Home\n' > textes.txt && git commit -qam "Traduit le titre"
+    printf '<p>page</p>\n' > page.html && git add . && git commit -qm "Ajoute une page"
+    git switch -q main
+    printf 'titre=Bienvenue\n' > textes.txt && git commit -qam "Renomme le titre"
+    git switch -q {{.Branch}}
+    git rebase -q -X ours main 2>/dev/null
+objectives:
+  - id: restored
+    text: "`titre=Home` est de retour sur `{{.Branch}}`, avec la page"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "{{.Branch}}:textes.txt"], equals: "titre=Home" }
+        - { type: command_output, args: [show, "{{.Branch}}:page.html"], equals: "<p>page</p>" }
+  - id: before
+    text: "Comme avant le rebase : pas sur le dernier `main`"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "{{.Branch}}:textes.txt"], equals: "titre=Home" }
+        - { type: branch_merged_into, branch: main, into: "{{.Branch}}", negate: true }
+        - { type: commit_count, branch: "{{.Branch}}", n: 3 }
+hints:
+  - "Le reflog garde la branche telle qu'elle était : `git reflog {{.Branch}}`. Juste après un rebase, `ORIG_HEAD` pointe aussi dessus."
+  - "`git reset --hard ORIG_HEAD` (ou `git reset --hard {{.Branch}}@{1}`)."
+solution:
+  - git reset -q --hard ORIG_HEAD
+recap: |
+  Un rebase raté s'annule : `git reset --hard ORIG_HEAD` juste après, ou le reflog de la branche plus tard.

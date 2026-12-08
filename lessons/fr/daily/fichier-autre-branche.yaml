@@ -1,0 +1,45 @@
+id: fichier-autre-branche
+vars:
+  Branch: [refonte, design, maquette]
+  File: [theme.css, couleurs.css, design.css]
+title: "Juste ce fichier-là"
+explanation: |
+  La branche `{{.Branch}}` est en chantier, mais son `{{.File}}` est terminé et validé.
+
+  Amène **seulement** `{{.File}}` sur `main`, en un commit, sans fusionner `{{.Branch}}`.
+setup:
+  - |
+    set -e
+    git init -q
+    printf '<h1>Site</h1>\n' > index.html && git add . && git commit -qm "Crée le site"
+    git switch -qc {{.Branch}}
+    printf ':root { --accent: teal; }\n' > {{.File}} && git add . && git commit -qm "Ajoute {{.File}}"
+    printf '<p>brouillon</p>\n' > wip.html && git add . && git commit -qm "Commence une page"
+    printf '<h1>Site refait</h1>\n' > index.html && git commit -qam "Refait l'accueil (pas fini)"
+    git switch -q main
+objectives:
+  - id: file
+    text: "`{{.File}}` sur `main`, identique à celui de `{{.Branch}}`"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 2 }
+        - { type: command_output, args: [show, "main:{{.File}}"], equals: ":root { --accent: teal; }" }
+  - id: only
+    text: "Rien d'autre : `index.html` inchangé, pas de `wip.html`"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 2 }
+        - { type: command_output, args: [show, "main:index.html"], equals: "<h1>Site</h1>" }
+        - { type: file_tracked, path: wip.html, ref: main, negate: true }
+        - { type: worktree_clean }
+hints:
+  - "`git restore --source={{.Branch}} {{.File}}` (ou `git checkout {{.Branch}} -- {{.File}}`) copie le fichier d'une autre branche."
+  - "Puis `git add {{.File}}` et `git commit`."
+solution:
+  - git restore --source={{.Branch}} {{.File}}
+  - git add {{.File}}
+  - git commit -qm "Ajoute {{.File}} depuis {{.Branch}}"
+recap: |
+  Prendre un fichier d'une autre branche : `git restore --source=<branche> <fichier>`. Un commit entier : `cherry-pick`.

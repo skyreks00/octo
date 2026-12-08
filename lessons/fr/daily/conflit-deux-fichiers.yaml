@@ -1,0 +1,47 @@
+id: conflit-deux-fichiers
+vars:
+  Branch: [import, maj-donnees, synchro]
+title: "Un conflit, deux choix"
+explanation: |
+  Fusionner `{{.Branch}}` dans `main` donne un conflit sur deux fichiers. La règle :
+
+  - `config.txt` : garde la version de **`main`** ;
+  - `textes.txt` : garde la version de **`{{.Branch}}`**.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'port=80\n' > config.txt && printf 'titre=Accueil\n' > textes.txt
+    git add . && git commit -qm "Crée le projet"
+    git switch -qc {{.Branch}}
+    printf 'port=8080\n' > config.txt && printf 'titre=Bienvenue\n' > textes.txt && git commit -qam "Met à jour les données"
+    git switch -q main
+    printf 'port=443\n' > config.txt && printf 'titre=Home\n' > textes.txt && git commit -qam "Passe en HTTPS"
+objectives:
+  - id: merged
+    text: "`{{.Branch}}` fusionnée : `port=443` et `titre=Bienvenue`"
+    check:
+      type: all
+      checks:
+        - { type: branch_merged_into, branch: "{{.Branch}}", into: main }
+        - { type: command_output, args: [show, "main:config.txt"], equals: "port=443" }
+        - { type: command_output, args: [show, "main:textes.txt"], equals: "titre=Bienvenue" }
+  - id: done
+    text: "Fusion terminée, `git status` propre"
+    check:
+      type: all
+      checks:
+        - { type: branch_merged_into, branch: "{{.Branch}}", into: main }
+        - { type: file_exists, path: .git/MERGE_HEAD, negate: true }
+        - { type: worktree_clean }
+hints:
+  - "Pendant un merge, `--ours` = la branche où tu es (`main`), `--theirs` = celle qui arrive."
+  - "`git checkout --ours config.txt`, `git checkout --theirs textes.txt`, `git add .`, `git commit --no-edit`."
+solution:
+  - git merge {{.Branch}} || true
+  - git checkout --ours config.txt
+  - git checkout --theirs textes.txt
+  - git add config.txt textes.txt
+  - git commit -q --no-edit
+recap: |
+  Fichier par fichier : `checkout --ours` / `--theirs` prend une version entière, sans éditer les marqueurs.

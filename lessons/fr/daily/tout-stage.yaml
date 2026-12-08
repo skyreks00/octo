@@ -1,0 +1,45 @@
+id: tout-stage
+vars:
+  Fix: [titre, lien, bouton]
+title: "J'ai tout stagé"
+explanation: |
+  Un `git add .` trop rapide a tout mis dans l'index : la correction du {{.Fix}} (`index.html`), ton style en cours (`style.css`) et un `debug.log`.
+
+  Commite **seulement** `index.html` (« Corrige le {{.Fix}} »). `style.css` reste modifié, non commité ; `debug.log` reste sur le disque, jamais commité.
+setup:
+  - |
+    set -e
+    git init -q
+    printf '<h1>Acceuil</h1>\n' > index.html && printf 'body { }\n' > style.css
+    git add . && git commit -qm "Crée le site"
+    printf '<h1>Accueil</h1>\n' > index.html
+    printf 'body { } /* WIP */\n' > style.css
+    printf 'erreur 42\n' > debug.log
+    git add .
+objectives:
+  - id: commit
+    text: "Un commit « Corrige le {{.Fix}} » avec `index.html` seul"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 2 }
+        - { type: head_message_matches, branch: main, pattern: '^Corrige le {{.Fix}}$' }
+        - { type: command_output, args: [show, "main:index.html"], equals: "<h1>Accueil</h1>" }
+        - { type: command_output, args: [show, "main:style.css"], equals: "body { }" }
+        - { type: file_tracked, path: debug.log, ref: main, negate: true }
+  - id: rest
+    text: "`style.css` toujours modifié, `debug.log` toujours là"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 2 }
+        - { type: file_content_matches, path: style.css, pattern: 'WIP' }
+        - { type: file_exists, path: debug.log }
+hints:
+  - "`git restore --staged style.css debug.log` les retire de l'index sans toucher aux fichiers."
+  - "`git status` pour vérifier, puis `git commit -m \"Corrige le {{.Fix}}\"`."
+solution:
+  - git restore --staged style.css debug.log
+  - git commit -qm "Corrige le {{.Fix}}"
+recap: |
+  L'index, c'est le brouillon du prochain commit : `git restore --staged` en retire un fichier, `git status` montre ce qui partira.

@@ -1,0 +1,46 @@
+id: revert-merge
+vars:
+  Branch: [feature/promo, feature/bandeau, feature/popup]
+title: "Défaire une fusion"
+explanation: |
+  `{{.Branch}}` a été fusionnée dans `main`, puis un correctif du pied de page a suivi. Finalement, la fonctionnalité doit partir.
+
+  Retire tout ce qu'a apporté la fusion, **garde le correctif**, sans réécrire l'historique.
+setup:
+  - |
+    set -e
+    git init -q
+    printf '<h1>Accueil</h1>\n' > index.html
+    printf '<footer>2026</footer>\n' > footer.html
+    git add . && git commit -qm "Crée le site"
+    git switch -qc {{.Branch}}
+    printf '<div>Promo !</div>\n' > promo.html
+    printf '<h1>Accueil</h1>\n<a href="promo.html">Promo</a>\n' > index.html
+    git add . && git commit -qm "Ajoute la promo"
+    git switch -q main
+    git merge -q --no-ff -m "Fusionne {{.Branch}}" {{.Branch}}
+    printf '<footer>2027</footer>\n' > footer.html && git commit -qam "Corrige le pied de page"
+objectives:
+  - id: removed
+    text: "Plus de promo sur `main` (`promo.html` et le lien ont disparu)"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: promo.html, ref: main, negate: true }
+        - { type: command_output, args: [show, "main:index.html"], equals: "<h1>Accueil</h1>" }
+  - id: kept
+    text: "Le correctif du pied de page reste, la fusion reste dans l'historique"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: promo.html, ref: main, negate: true }
+        - { type: command_output, args: [show, "main:footer.html"], equals: "<footer>2027</footer>" }
+        - { type: command_output, args: [log, --merges, --format=%s, main], pattern: '(?m)^Fusionne {{.Branch}}$' }
+        - { type: worktree_clean }
+hints:
+  - "Un commit de fusion a deux parents : `git revert -m 1 <hash>` l'annule en gardant le côté `main` (parent 1)."
+  - "`git log --merges --oneline` pour trouver la fusion, puis `git revert -m 1 <hash>`."
+solution:
+  - git revert --no-edit -m 1 "$(git log --merges --format=%H -1)"
+recap: |
+  `git revert -m 1 <fusion>` annule tout l'apport d'une branche. Pour la refusionner plus tard, il faudra d'abord « revert le revert ».

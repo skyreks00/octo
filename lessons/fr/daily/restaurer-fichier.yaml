@@ -1,0 +1,42 @@
+id: restaurer-fichier
+vars:
+  File: [config.json, settings.json, app.json]
+  Tag: [v1.0, v1.4, v2.0]
+title: "Retour vers le passé (d'un seul fichier)"
+explanation: |
+  Depuis la version `{{.Tag}}`, `{{.File}}` est cassé. Le reste du code, lui, a bien avancé.
+
+  Remets `{{.File}}` exactement comme dans `{{.Tag}}`, **sans toucher aux autres fichiers**, dans un nouveau commit.
+setup:
+  - |
+    set -e
+    git init -q
+    printf '{"mode": "stable"}\n' > {{.File}} && printf 'v1\n' > main.js
+    git add . && git commit -qm "Version stable" && git tag {{.Tag}}
+    printf '{"mode": "beta"\n' > {{.File}} && git commit -qam "Essaie le mode beta"
+    printf 'v2\n' > main.js && git commit -qam "Améliore main.js"
+    printf '{"mode": "beta", "x": 1\n' > {{.File}} && git commit -qam "Ajoute une option"
+objectives:
+  - id: restored
+    text: "`{{.File}}` identique à `{{.Tag}}`"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 5 }
+        - { type: command_output, args: [show, "main:{{.File}}"], equals: "{\"mode\": \"stable\"}" }
+  - id: rest
+    text: "`main.js` garde sa nouvelle version, `git status` propre"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 5 }
+        - { type: command_output, args: [show, "main:main.js"], equals: "v2" }
+        - { type: worktree_clean }
+hints:
+  - "`git restore --source={{.Tag}} {{.File}}` reprend le fichier tel qu'il était dans `{{.Tag}}` (ou `git checkout {{.Tag}} -- {{.File}}`)."
+  - "Puis `git commit -am \"Restaure {{.File}}\"`."
+solution:
+  - git restore --source={{.Tag}} {{.File}}
+  - git commit -qam "Restaure {{.File}}"
+recap: |
+  `git restore --source=<commit> <fichier>` remonte le temps pour un seul fichier ; `git revert` le ferait commit par commit.

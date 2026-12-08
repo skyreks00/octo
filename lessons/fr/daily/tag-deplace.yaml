@@ -1,0 +1,38 @@
+id: tag-deplace
+vars:
+  Version: ["1.0", "2.1", "3.0"]
+title: "Le tag mal placé"
+explanation: |
+  Le tag `v{{.Version}}` a été posé sur le dernier commit, « Commence la suite ». Il devait aller sur « Prépare la {{.Version}} ». Il n'est pas encore poussé.
+
+  Déplace `v{{.Version}}` sur le bon commit.
+setup:
+  - |
+    set -e
+    git init -q
+    printf '0.9\n' > VERSION && git add . && git commit -qm "Crée le projet"
+    printf '{{.Version}}\n' > VERSION && git commit -qam "Prépare la {{.Version}}"
+    printf '{{.Version}}-dev\n' > VERSION && git commit -qam "Commence la suite"
+    git tag v{{.Version}}
+objectives:
+  - id: moved
+    text: "`v{{.Version}}` est sur « Prépare la {{.Version}} »"
+    check:
+      type: all
+      checks:
+        - { type: tag_exists, tag: "v{{.Version}}", message: '^Prépare la {{.Version}}$' }
+        - { type: command_output, args: [show, "v{{.Version}}:VERSION"], equals: "{{.Version}}" }
+  - id: main
+    text: "`main` n'a pas bougé"
+    check:
+      type: all
+      checks:
+        - { type: tag_exists, tag: "v{{.Version}}", message: '^Prépare la {{.Version}}$' }
+        - { type: head_message_matches, branch: main, pattern: '^Commence la suite$' }
+hints:
+  - "Un tag existant ne se déplace pas tout seul : `git tag -f v{{.Version}} <commit>` le force."
+  - "`git tag -f v{{.Version}} HEAD~1` (ou `git tag -d v{{.Version}}` puis `git tag v{{.Version}} HEAD~1`)."
+solution:
+  - git tag -f v{{.Version}} HEAD~1
+recap: |
+  `git tag -f` déplace un tag local. Déjà poussé, il faudrait aussi `git push --force origin <tag>` : à éviter, d'autres l'ont peut-être.

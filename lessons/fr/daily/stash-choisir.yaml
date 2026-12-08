@@ -1,0 +1,43 @@
+id: stash-choisir
+vars:
+  Pick:
+    - { want: "essai polices", keep: "essai couleurs", css: "body { font-family: serif; }" }
+    - { want: "essai couleurs", keep: "essai polices", css: "body { color: teal; }" }
+title: "Le bon stash"
+explanation: |
+  Tu as deux essais mis de côté : « essai polices » et « essai couleurs ». L'équipe a choisi **« {{.Pick.want}} »**.
+
+  Applique et commite cet essai seulement. « {{.Pick.keep}} » doit rester dans le stash.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'body { }\n' > style.css && git add . && git commit -qm "Crée le style"
+    printf 'body { font-family: serif; }\n' > style.css && git stash push -q -m "essai polices"
+    printf 'body { color: teal; }\n' > style.css && git stash push -q -m "essai couleurs"
+objectives:
+  - id: applied
+    text: "« {{.Pick.want}} » commité sur `main`"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 2 }
+        - { type: command_output, args: [show, "main:style.css"], equals: "{{.Pick.css}}" }
+  - id: kept
+    text: "Le stash ne contient plus que « {{.Pick.keep}} », `git status` propre"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 2 }
+        - { type: command_output, args: [rev-list, --walk-reflogs, --count, refs/stash], equals: "1" }
+        - { type: command_output, args: [log, -g, --format=%gs, refs/stash], pattern: '{{.Pick.keep}}' }
+        - { type: worktree_clean }
+hints:
+  - "`git stash list` les numérote : `stash@{0}` est le plus récent. `git stash show -p stash@{1}` montre un essai."
+  - "`git stash pop stash@{N}` applique cet essai et le retire du stash ; puis commite."
+solution:
+  - |-
+    git stash pop -q "$(git stash list | grep '{{.Pick.want}}' | cut -d: -f1)"
+  - git commit -qam "Applique {{.Pick.want}}"
+recap: |
+  `git stash list`, `git stash show -p stash@{N}`, `git stash pop stash@{N}` : plusieurs essais peuvent attendre côte à côte.

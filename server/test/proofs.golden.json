@@ -1,174 +1,530 @@
 [
   {
-    "puzzle": "push-refuse",
+    "puzzle": "rebase-onto",
     "n": 1,
     "seed": 2654435761,
     "vars": {
-      "File": "CHANGELOG.md",
-      "N": 1,
-      "Repo": "docs"
+      "A": "feature/auth",
+      "B": "feature/pages",
+      "N": 1
     },
     "proofs": [
-      "b2807e17615919bddd17244bd6f19e15aa066a52c2a990d9e05ea24f047ad367",
-      "6dacca545fd73fea5ef5316d1d45c5cb4aa8a8c712d7ed3f6521e2d79e188fc0"
+      "b15a57737e68fba07771b5dca2309cdec2d9986c0a11a58b1be416140fec73ce"
     ]
   },
   {
-    "puzzle": "pull-conflit",
+    "puzzle": "stash-choisir",
     "n": 2,
     "seed": 1013904226,
     "vars": {
-      "Mine": "Livraison gratuite",
       "N": 2,
-      "Repo": "librairie"
+      "Pick": {
+        "css": "body { font-family: serif; }",
+        "keep": "essai couleurs",
+        "want": "essai polices"
+      }
     },
     "proofs": [
-      "98407c017adacd529f2db1ade1a6f0a971bc1d13af8850402bc3c8dde0d9200e"
+      "8ee5e48be6161216656121df757a840f092d6fdf2b9f19d029c55bb9a8ed8024"
     ]
   },
   {
-    "puzzle": "stash-urgence",
+    "puzzle": "amend-de-trop",
     "n": 3,
     "seed": 3668339987,
     "vars": {
       "N": 3,
+      "Page": "inscription"
+    },
+    "proofs": [
+      "d3aa8334bb6d01b2f9f80757cbfcc52b0122c9b783bc366e101aace916355384"
+    ]
+  },
+  {
+    "puzzle": "deux-commits",
+    "n": 4,
+    "seed": 2027808452,
+    "vars": {
+      "Func": "total",
+      "N": 4
+    },
+    "proofs": [
+      "4bc4b37b9564eb21666290d03303460d02a1eff266cfd84935e50101b7c046ea"
+    ]
+  },
+  {
+    "puzzle": "push-refuse",
+    "n": 5,
+    "seed": 387276917,
+    "vars": {
+      "File": "CHANGELOG.md",
+      "N": 5,
+      "Repo": "docs"
+    },
+    "proofs": [
+      "403e0c63005a74fe8e4d64e85cc66d6b912e60c98b11f791c26080fed206cc6c",
+      "3403c0254b809e840308719a1d396730dcec289d97a00b338e6f640d64b54168"
+    ]
+  },
+  {
+    "puzzle": "annuler-rebase",
+    "n": 6,
+    "seed": 3041712678,
+    "vars": {
+      "Branch": "feature/traduction",
+      "N": 6
+    },
+    "proofs": [
+      "e795a92b9a52c96d41d5680fa0c8c6d5a2f6cd3a2828fa6c09a6501e16da0ba7",
+      "65b165c7979e00040383cfe58963f69bc7728aa2231a2894da398121a923b27f"
+    ]
+  },
+  {
+    "puzzle": "renommer-branche",
+    "n": 7,
+    "seed": 1401181143,
+    "vars": {
+      "N": 7,
+      "Name": {
+        "new": "feature/search",
+        "old": "feature/serach"
+      },
+      "Repo": "appli"
+    },
+    "proofs": [
+      "f9f7199ec6397eb8aec649ecd2810c402af1abdb81ad47ba68ff300acd2fc8f1"
+    ]
+  },
+  {
+    "puzzle": "pull-conflit",
+    "n": 8,
+    "seed": 4055616904,
+    "vars": {
+      "Mine": "Paiement sans contact",
+      "N": 8,
+      "Repo": "boulangerie"
+    },
+    "proofs": [
+      "fc66ffae3492c1acd7493329aefa861bbebc7f3d5375d3964f6e7a1398d9bcf1"
+    ]
+  },
+  {
+    "puzzle": "head-detache",
+    "n": 9,
+    "seed": 2415085369,
+    "vars": {
+      "Branch": "experience",
+      "N": 9
+    },
+    "proofs": [
+      "1ee2014cd7bfc7b819925eba94572358fa5613fbb5a6d4475ca63b1d23e89aaa"
+    ]
+  },
+  {
+    "puzzle": "blame",
+    "n": 10,
+    "seed": 774553834,
+    "vars": {
+      "Author": "Camille",
+      "Key": "workers",
+      "N": 10
+    },
+    "proofs": [
+      "4df0337d007fca5c522bc2224012d6e8912045f70e5c9b341a80d501a5e9f5db",
+      "ec140938a1763cef4258f085b49dc93a005b5c6745f55283d2b0dfb2d1ee837a"
+    ]
+  },
+  {
+    "puzzle": "prune",
+    "n": 11,
+    "seed": 3428989595,
+    "vars": {
+      "Branch": "feature/vieux-menu",
+      "N": 11,
+      "Repo": "site"
+    },
+    "proofs": [
+      "b8d1cfa484a127be2d6255f60c3725606cf5f3f6b32441472fe7b7dc88328441"
+    ]
+  },
+  {
+    "puzzle": "cherry-pick-conflit",
+    "n": 12,
+    "seed": 1788458060,
+    "vars": {
+      "Branch": "stable",
+      "N": 12
+    },
+    "proofs": [
+      "bd14685d300ed06f127f9fac0171a58a90a6a329dc4b03e7a93b272a399eacbd"
+    ]
+  },
+  {
+    "puzzle": "node-modules",
+    "n": 13,
+    "seed": 147926525,
+    "vars": {
+      "Dir": "vendor",
+      "N": 13
+    },
+    "proofs": [
+      "54ea83e439d927e67286bfcf2cbf9a5521b34aa15df307631efc32f5382bcb1b"
+    ]
+  },
+  {
+    "puzzle": "stash-urgence",
+    "n": 14,
+    "seed": 2802362286,
+    "vars": {
+      "N": 14,
       "Typo": {
         "bad": "Bienvenu",
         "good": "Bienvenue"
       }
     },
     "proofs": [
-      "2d2f6d617ea4b0324bc9db3ca4810d10c4c4f53b488586df8eb4550bca0a833d"
+      "b080d85e8222800ea88dd71c1e06304ec6b37e72bc4b73bf6507da31630fbf49"
+    ]
+  },
+  {
+    "puzzle": "fork-upstream",
+    "n": 15,
+    "seed": 1161830751,
+    "vars": {
+      "N": 15,
+      "Proj": "outil"
+    },
+    "proofs": [
+      "5fcb3f89a4714304c2ffb9ace8793131bfd7252a5ae47df69eda07d8932b1c8b"
     ]
   },
   {
     "puzzle": "squash",
-    "n": 4,
-    "seed": 2027808452,
+    "n": 16,
+    "seed": 3816266512,
     "vars": {
-      "Msg": "Ajoute le tableau de bord",
-      "N": 4
+      "Msg": "Ajoute la page de connexion",
+      "N": 16
     },
     "proofs": [
-      "b80efa3ff36f9d31a89df9891a4ecaf908852951c38e69626fc93d3aa9c7bf5f"
+      "37f09ecad4ab36af7b7d2b7dc42dc1bbca914a5401f23709a4047194cebf11f0"
+    ]
+  },
+  {
+    "puzzle": "tag-deplace",
+    "n": 17,
+    "seed": 2175734977,
+    "vars": {
+      "N": 17,
+      "Version": "1.0"
+    },
+    "proofs": [
+      "d43b44283ffafbed2e5796079902186094c1859f02abbd1f6c44a15f1df94c5b"
+    ]
+  },
+  {
+    "puzzle": "merge-squash",
+    "n": 18,
+    "seed": 535203442,
+    "vars": {
+      "Feat": {
+        "branch": "feature/export",
+        "file": "export.js",
+        "msg": "Ajoute un export CSV"
+      },
+      "N": 18
+    },
+    "proofs": [
+      "e88f2ca64a7792d57f77a7b3c7cdf3cb08bd8ae0767bc3c5656181aefab1e934"
     ]
   },
   {
     "puzzle": "branche-camille",
-    "n": 5,
-    "seed": 387276917,
+    "n": 19,
+    "seed": 3189639203,
     "vars": {
-      "Branch": "fix/panier",
-      "N": 5,
-      "Repo": "boutique"
+      "Branch": "feature/carte",
+      "N": 19,
+      "Repo": "appli"
     },
     "proofs": [
-      "f494c771159a91936f25b4717c88d1e06508f448455e915a0dc48af0dc7acc56"
+      "07582ad497e308c31614db9977671a8f75623d36f0c5616387bbb4ea8ee995c6"
+    ]
+  },
+  {
+    "puzzle": "conflit-deux-fichiers",
+    "n": 20,
+    "seed": 1549107668,
+    "vars": {
+      "Branch": "import",
+      "N": 20
+    },
+    "proofs": [
+      "0d92fa21d7a7f9ea2f7d354daa314114b2df650249248c85b4cf248c0fa9e371",
+      "abdd93ab14f2819af45a8968eff82b9312017804477fc4aa9f406eb4441a4fa5"
     ]
   },
   {
     "puzzle": "rebase-conflit",
-    "n": 6,
-    "seed": 3041712678,
+    "n": 21,
+    "seed": 4203543429,
     "vars": {
-      "Branch": "feature/traduction",
-      "N": 6,
-      "Word": "Home"
+      "Branch": "i18n",
+      "N": 21,
+      "Word": "Welcome"
     },
     "proofs": [
-      "f8fbc5462a618438dd6640b7e49acb847aa0cfbbd0386b563e2ff83cff2ce332",
-      "27c4440e03b4ca6ccceb9c5b24c4705912bf3e602b14c8c3d4e07ffdea6d9777"
+      "369ea0db0f9c20ab74062d9ad1fcd298264eb31629b99c4c255932e0949f05e0",
+      "f3ff0e5255abc2558363a15212c42e52ce1b05b81c346a09ffecfe0b51efe32d"
+    ]
+  },
+  {
+    "puzzle": "branche-supprimee",
+    "n": 22,
+    "seed": 2563011894,
+    "vars": {
+      "Branch": "feature/avis",
+      "N": 22
+    },
+    "proofs": [
+      "381e6e0212ae547b39540a9e79e6f9942efd196e0ee4734b35916e6f4b397548"
     ]
   },
   {
     "puzzle": "commit-perdu",
-    "n": 7,
-    "seed": 1401181143,
+    "n": 23,
+    "seed": 922480359,
     "vars": {
-      "Branch": "sauvetage",
+      "Branch": "secours",
       "Feature": "panier",
-      "N": 7
+      "N": 23
     },
     "proofs": [
-      "95fc641d164a92d0123499ed97f76f8f4165d02a77fb992fa39c395b8f6ee662"
+      "905936af1d3064c4d7b664d544b40610879ec20f81654ff1b9135ba2d1f24062"
     ]
   },
   {
     "puzzle": "release",
-    "n": 8,
-    "seed": 4055616904,
+    "n": 24,
+    "seed": 3576916120,
     "vars": {
-      "N": 8,
-      "Repo": "cli",
-      "Version": "2.0.0"
+      "N": 24,
+      "Repo": "lib",
+      "Version": "0.9.1"
     },
     "proofs": [
-      "f45b47c623c21fe111d9aa41ded95b6bec8fc1c46fb0e05b15df842dfd935f76"
+      "4886d4f7952a8ed66f36fd68542111b0b86a6a0498424384bd0a448e172d52a4"
+    ]
+  },
+  {
+    "puzzle": "fonction-supprimee",
+    "n": 25,
+    "seed": 1936384585,
+    "vars": {
+      "Func": "calculer_tva",
+      "N": 25
+    },
+    "proofs": [
+      "7bd0975e46073cc4c7aac4bd2863322f27d85589f203c8b214a3db417ad1b867",
+      "789bbd913b8d1eb3959aa423a0d2ad4db638a5530becf051a8b4b923b0eac867"
+    ]
+  },
+  {
+    "puzzle": "force-with-lease",
+    "n": 26,
+    "seed": 295853050,
+    "vars": {
+      "Branch": "feature/login",
+      "N": 26,
+      "Repo": "site"
+    },
+    "proofs": [
+      "19c625ef3b6415fb6c0471a609eb31e9b0527bdc667ef8e7622070b171d10e89"
+    ]
+  },
+  {
+    "puzzle": "tag-supprime",
+    "n": 27,
+    "seed": 2950288811,
+    "vars": {
+      "N": 27,
+      "Repo": "site",
+      "Tag": "essai"
+    },
+    "proofs": [
+      "6aa9c6e1b11422e22276eac2d2b1955817d7cff0557103f1b30a1ec5c69b2082"
+    ]
+  },
+  {
+    "puzzle": "tout-stage",
+    "n": 28,
+    "seed": 1309757276,
+    "vars": {
+      "Fix": "lien",
+      "N": 28
+    },
+    "proofs": [
+      "673de328deb3dc8a67b6cb540d7705d96eaf2f6ab2c5c3c43772115e82e269d2",
+      "27addba1db5a554fd5dd1213a3751c4750f1dfe6b6cf7ed7d85b1671141132be"
     ]
   },
   {
     "puzzle": "bisect",
-    "n": 9,
-    "seed": 2415085369,
+    "n": 29,
+    "seed": 3964193037,
     "vars": {
       "Bad": 5,
-      "N": 9,
-      "Tag": "regression"
+      "N": 29,
+      "Tag": "bug"
     },
     "proofs": [
-      "c59cbd680e6e44854733adf230ecdee9f827420333d05aebbfe16400f708fcce",
-      "5ce23d5fab163dc14c66ebd0047f09a66e39b2a878e343bfd151abf402ea1f39"
+      "e7ea929e323c4dbc8277d85773d82a46335f134e89b16f909f68d450001cd986",
+      "0194a8774b0ade6d89c6108f08fdaad61b4cac40ad9ee0224ce19965d84c8fa6"
     ]
   },
   {
     "puzzle": "conflit-express",
-    "n": 10,
-    "seed": 774553834,
+    "n": 30,
+    "seed": 2323661502,
     "vars": {
       "Branch": "feature/horaires",
-      "Day": "mercredi",
-      "N": 10
+      "Day": "samedi",
+      "N": 30
     },
     "proofs": [
-      "92580d67091636b9826b5be4ce8b483e3f26f3104ec9aeb44e84fcba57e54dc3"
+      "bd42e8ad325b3b38ec2b3acc2c49c3fa7dcd964d43cc895f0ca9aa4c0b19eda5"
+    ]
+  },
+  {
+    "puzzle": "fichier-autre-branche",
+    "n": 31,
+    "seed": 683129967,
+    "vars": {
+      "Branch": "maquette",
+      "File": "couleurs.css",
+      "N": 31
+    },
+    "proofs": [
+      "562e7b63261744af3ba3c094c7ddeb350cd79ca9a94effb35157a71080f646ae",
+      "8744610b6e4d5c259edb5d417030cdd3a474077d1f28bb1e529f0b243cd0cb7a"
+    ]
+  },
+  {
+    "puzzle": "revert-pousse",
+    "n": 32,
+    "seed": 3337565728,
+    "vars": {
+      "N": 32,
+      "Price": "25",
+      "Repo": "catalogue"
+    },
+    "proofs": [
+      "fc1e46b1b7a667263989296780cdee4adfd279a87e8d8e686b13dd8f88ccb32e",
+      "404422b493fef9ed9b8ef7e73334c084b73adf3ee8e5ff517445befe24b38caf"
     ]
   },
   {
     "puzzle": "mauvaise-branche",
-    "n": 11,
-    "seed": 3428989595,
+    "n": 33,
+    "seed": 1697034193,
     "vars": {
       "Branch": "feature/profil",
-      "N": 11,
-      "Page": "reglages"
+      "N": 33,
+      "Page": "profil"
     },
     "proofs": [
-      "6870bb07a3b694241991437bcada944d20337c68531ea829ed91ff37e571b73b",
-      "110ca1a8ac73397f3f5e81bb79e4f75c9bfd78aed254b61d81ca2f20431f49ca"
+      "ae48eea7b985f8e907fe70d8e272a7bf795504b4e10a13562b3bdc1ec24a9a77",
+      "c66e9a8740b4da5127ae86100a620d4e1d6980e5bef5309a10b930251959fb09"
+    ]
+  },
+  {
+    "puzzle": "restaurer-fichier",
+    "n": 34,
+    "seed": 56502658,
+    "vars": {
+      "File": "app.json",
+      "N": 34,
+      "Tag": "v1.4"
+    },
+    "proofs": [
+      "4dad4539474d43b7b9437025efb45d79e5f5c014477ab5521782e24366654255",
+      "12220c2fc41fe46caf9130ca223c3256d405e0bd934ea1cfc91203c438488af5"
     ]
   },
   {
     "puzzle": "secret-commite",
-    "n": 12,
-    "seed": 1788458060,
+    "n": 35,
+    "seed": 2710938419,
     "vars": {
-      "N": 12,
-      "Secret": "secrets.json"
+      "N": 35,
+      "Secret": ".env"
     },
     "proofs": [
-      "ae939a13e302ae2dbd6fdb83ad3ff7a1af123ae66b6d95ce257ca349caf9a5d3"
+      "3c327437d214e97599570ce832de60e174064ac3fef7505d79d67aa24ed4376f"
+    ]
+  },
+  {
+    "puzzle": "reword",
+    "n": 36,
+    "seed": 1070406884,
+    "vars": {
+      "N": 36,
+      "Typo": {
+        "bad": "Corirge le login",
+        "good": "Corrige le login"
+      }
+    },
+    "proofs": [
+      "9f6cdbeb723d069beac0b10bf791818b519ad2047244ec5e95b498cd67db891e"
     ]
   },
   {
     "puzzle": "cherry-pick",
-    "n": 13,
-    "seed": 147926525,
+    "n": 37,
+    "seed": 3724842645,
     "vars": {
       "Branch": "prototype",
-      "N": 13
+      "N": 37
     },
     "proofs": [
-      "ab68a1553f3878736a83905867ab17b1e51c3ef497d178a8ee9b3881a52469d5"
+      "00e2b2e539a9f093113fd2b9929bd0aa55edf44f353297fcff540b5b8491a759"
+    ]
+  },
+  {
+    "puzzle": "revert-merge",
+    "n": 38,
+    "seed": 2084311110,
+    "vars": {
+      "Branch": "feature/promo",
+      "N": 38
+    },
+    "proofs": [
+      "b430bc55ec5545a80d5769d90446cf7ed9cf483c741d594b5db5350ec05c9e97",
+      "ad5399d9477654e9f11d0ac859962e2109e4f46d49487f1d4b5d0bdfdc035e2e"
+    ]
+  },
+  {
+    "puzzle": "clean",
+    "n": 39,
+    "seed": 443779575,
+    "vars": {
+      "N": 39,
+      "Note": "todo.md"
+    },
+    "proofs": [
+      "4241e652e22ff6b1c92b9d09ed84811a590a212bcaf6188f2f2360a9f56dc722"
+    ]
+  },
+  {
+    "puzzle": "drop-commit",
+    "n": 40,
+    "seed": 3098215336,
+    "vars": {
+      "File": "routes.js",
+      "N": 40
+    },
+    "proofs": [
+      "7dd0757974d7d931d77b50d45301c55af9627b029b5db8778abb18143531d277"
     ]
   }
 ]

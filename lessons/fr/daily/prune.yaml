@@ -1,0 +1,49 @@
+id: prune
+vars:
+  Repo: [site, api, appli]
+  Branch: [feature/vieux-menu, fix/ancien-bug, feature/essai-a]
+title: "Les branches fantômes"
+explanation: |
+  Camille a fusionné `{{.Branch}}` dans `main` sur `serveur:{{.Repo}}.git`, puis l'a supprimée du serveur. Chez toi, `origin/{{.Branch}}` et ta branche locale traînent encore.
+
+  Mets `main` à jour, fais disparaître `origin/{{.Branch}}` et ta branche locale `{{.Branch}}`. Garde `origin/feature/encore`.
+setup:
+  - |
+    set -e
+    git init -q --bare "$GG_REMOTES/{{.Repo}}.git"
+    git clone -q serveur:{{.Repo}}.git "$GG_REMOTES/camille" 2>/dev/null
+    cd "$GG_REMOTES/camille"
+    git config user.name Camille
+    printf '# {{.Repo}}\n' > README.md && git add . && git commit -qm "Crée le projet" && git push -q origin main
+    git switch -qc {{.Branch}} && printf 'fait\n' > travail.txt && git add . && git commit -qm "Travaille sur {{.Branch}}" && git push -q origin {{.Branch}}
+    git switch -qc feature/encore main && printf 'encore\n' > encore.txt && git add . && git commit -qm "Continue" && git push -q origin feature/encore
+    cd - >/dev/null
+    git clone -q serveur:{{.Repo}}.git .
+    git switch -q {{.Branch}} && git switch -q main
+    cd "$GG_REMOTES/camille"
+    git switch -q main && git merge -q --no-edit {{.Branch}} && git push -q origin main
+    git push -q origin --delete {{.Branch}}
+objectives:
+  - id: main
+    text: "`main` à jour avec le serveur"
+    check:
+      type: all
+      checks:
+        - { type: remote_synced, branch: main }
+        - { type: command_output, args: [show, "main:travail.txt"], equals: "fait" }
+  - id: pruned
+    text: "Plus de `origin/{{.Branch}}` ni de `{{.Branch}}` en local, `origin/feature/encore` gardée"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [for-each-ref, "refs/remotes/origin/{{.Branch}}"], equals: "" }
+        - { type: branch_exists, branch: "{{.Branch}}", negate: true }
+        - { type: command_output, args: [for-each-ref, refs/remotes/origin/feature/encore], pattern: 'encore' }
+hints:
+  - "`git fetch --prune` (ou `git fetch -p`) récupère les nouveautés et oublie les branches supprimées du serveur. Puis `git pull`."
+  - "La branche locale reste : `git branch -d {{.Branch}}` (elle est fusionnée dans `main`, git accepte)."
+solution:
+  - git pull -q --prune
+  - git branch -q -d {{.Branch}}
+recap: |
+  `git fetch --prune` nettoie les `origin/*` disparues ; `git config --global fetch.prune true` le fait à chaque fetch.

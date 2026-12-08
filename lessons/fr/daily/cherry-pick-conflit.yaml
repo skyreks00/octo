@@ -1,0 +1,44 @@
+id: cherry-pick-conflit
+vars:
+  Branch: [release/1.x, maintenance, stable]
+title: "Rétroporter un correctif"
+explanation: |
+  Sur `main`, « Corrige l'arrondi » règle un bug. La branche `{{.Branch}}` (version 1) en a besoin aussi, mais `conf.txt` y diffère : attends-toi à un conflit.
+
+  Amène ce correctif sur `{{.Branch}}`, qui doit rester en `version=1`.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'version=1\narrondi=haut\n' > conf.txt && git add . && git commit -qm "Crée la config"
+    git branch {{.Branch}}
+    printf 'version=2\narrondi=haut\n' > conf.txt && git commit -qam "Passe en version 2"
+    printf 'version=2\narrondi=bas\n' > conf.txt && git commit -qam "Corrige l'arrondi"
+    git switch -q {{.Branch}}
+objectives:
+  - id: fixed
+    text: "`{{.Branch}}` a le correctif et reste en `version=1`"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "{{.Branch}}:conf.txt"], equals: "version=1\narrondi=bas" }
+        - { type: head_message_matches, branch: "{{.Branch}}", pattern: "^Corrige l'arrondi" }
+  - id: done
+    text: "Cherry-pick terminé, `git status` propre"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: "{{.Branch}}", n: 2 }
+        - { type: file_exists, path: .git/CHERRY_PICK_HEAD, negate: true }
+        - { type: worktree_clean }
+hints:
+  - "`git cherry-pick <hash de « Corrige l'arrondi »>` (`git log --oneline main`). Au conflit, garde `version=1` et `arrondi=bas`."
+  - "`git add conf.txt` puis `git cherry-pick --continue`."
+solution:
+  - git cherry-pick "$(git log main --grep='Corrige' --format=%H -1)" || true
+  - |-
+    printf 'version=1\narrondi=bas\n' > conf.txt
+  - git add conf.txt
+  - GIT_EDITOR=true git cherry-pick --continue
+recap: |
+  Un cherry-pick peut entrer en conflit comme un merge : on résout, `add`, puis `cherry-pick --continue`.

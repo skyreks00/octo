@@ -1,0 +1,46 @@
+id: revert-pousse
+vars:
+  Repo: [boutique, site, catalogue]
+  Price: ["19", "25", "42"]
+title: "Annuler un commit déjà partagé"
+explanation: |
+  Tu as poussé « Passe le prix à 0 » sur `serveur:{{.Repo}}.git` par erreur, et Camille a déjà construit par-dessus.
+
+  Annule ce commit **sans réécrire l'historique** (pas de `reset` ni de `push --force`) : le prix redevient {{.Price}} sur le serveur.
+setup:
+  - |
+    set -e
+    git init -q --bare "$GG_REMOTES/{{.Repo}}.git"
+    git clone -q serveur:{{.Repo}}.git . 2>/dev/null
+    printf 'prix={{.Price}}\n' > prix.txt && git add . && git commit -qm "Fixe le prix"
+    printf 'prix=0\n' > prix.txt && git commit -qam "Passe le prix à 0"
+    git push -q origin main
+    git clone -q serveur:{{.Repo}}.git "$GG_REMOTES/camille"
+    cd "$GG_REMOTES/camille"
+    git config user.name Camille
+    printf 'tva=20\n' > tva.txt && git add . && git commit -qm "Ajoute la TVA" && git push -q origin main
+objectives:
+  - id: price
+    text: "Le serveur affiche de nouveau `prix={{.Price}}`"
+    check:
+      type: all
+      checks:
+        - { type: remote_synced, branch: main }
+        - { type: command_output, args: [show, "main:prix.txt"], equals: "prix={{.Price}}" }
+  - id: history
+    text: "Historique intact : « Passe le prix à 0 » et le commit de Camille y sont toujours"
+    check:
+      type: all
+      checks:
+        - { type: remote_synced, branch: main }
+        - { type: command_output, args: [log, --format=%s, main], pattern: '(?m)^Passe le prix à 0$' }
+        - { type: command_output, args: [show, "main:tva.txt"], equals: "tva=20" }
+hints:
+  - "`git revert <hash>` crée un nouveau commit qui fait l'inverse d'un ancien. Récupère d'abord le travail de Camille (`git pull`)."
+  - "`git pull`, `git revert <hash de « Passe le prix à 0 »>`, puis `git push`."
+solution:
+  - git pull -q --rebase
+  - git revert --no-edit "$(git log --grep='Passe le prix' --format=%H -1)"
+  - git push -q
+recap: |
+  Sur un historique partagé, on n'efface pas : `git revert` ajoute un commit inverse, que tout le monde peut récupérer.

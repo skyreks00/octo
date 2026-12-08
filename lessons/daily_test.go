@@ -163,6 +163,23 @@ func TestDailyAlternatives(t *testing.T) {
 		{"branche-camille", "checkout --track", []string{"git fetch -q", "git checkout -q --track origin/{{.Branch}}", "echo ok > revue.txt", "git add .", "git commit -qm revue", "git push -q"}, ""},
 		{"branche-camille", "branche locale sans suivi", []string{"git fetch -q", "git switch -qc {{.Branch}} --no-track origin/{{.Branch}}", "echo ok > revue.txt", "git add .", "git commit -qm revue", "git push -q origin {{.Branch}}"}, "local"},
 		{"bisect", "log -S", []string{"git tag {{.Tag}} \"$(git log --reverse -S debug=true --format=%H -- app.conf | head -1)\""}, ""},
+		{"blame", "tag sur le dernier commit", []string{"git tag coupable", "sed 's/=0/=30/' config.ini > c && mv c config.ini", "git commit -qam fix"}, "tag"},
+		{"revert-pousse", "réécriture + force", []string{"git pull -q --rebase", "git rebase -q --onto HEAD~2 HEAD~1", "git push -q --force"}, "history"},
+		{"revert-merge", "reset de la fusion", []string{"git reset -q --hard HEAD~2"}, "kept"},
+		{"deux-commits", "un seul commit", []string{"git commit -qam 'Corrige et ajoute'"}, "fix"},
+		{"drop-commit", "revert au lieu de drop", []string{"git revert --no-edit HEAD~2"}, "dropped"},
+		{"node-modules", "gitignore seul", []string{"echo '{{.Dir}}/' > .gitignore", "git add .gitignore", "git commit -qm ignore"}, "untracked"},
+		{"force-with-lease", "nouveau commit", []string{"sed 's/Conexion/Connexion/' page.html > p && mv p page.html", "git commit -qam fix", "git push -q"}, "amended"},
+		{"merge-squash", "fusion classique", []string{"git merge -q --no-ff --no-edit {{.Feat.branch}}"}, "squashed"},
+		{"tag-supprime", "suppression locale seulement", []string{"git tag -d {{.Tag}}"}, "remote"},
+		{"annuler-rebase", "reflog de la branche", []string{"git reset -q --hard '{{.Branch}}@{1}'"}, ""},
+		{"tout-stage", "reset puis add", []string{"git reset -q", "git add index.html", "git commit -qm 'Corrige le {{.Fix}}'"}, ""},
+		{"fork-upstream", "pull direct", []string{"git remote add upstream serveur:{{.Proj}}.git", "git pull -q --no-rebase upstream main", "git push -q"}, ""},
+		{"clean", "rm à la main", []string{"rm -rf build cache.tmp session.tmp", "git add {{.Note}}", "git commit -qm note"}, ""},
+		{"fichier-autre-branche", "checkout --", []string{"git checkout {{.Branch}} -- {{.File}}", "git commit -qm css"}, ""},
+		{"fichier-autre-branche", "fusion complète", []string{"git merge -q --no-edit {{.Branch}}"}, "only"},
+		{"renommer-branche", "ancien nom resté", []string{"git branch -m {{.Name.new}}", "git push -q -u origin {{.Name.new}}"}, "old"},
+		{"cherry-pick-conflit", "theirs : version 2", []string{"git cherry-pick main || true", "git checkout --theirs conf.txt", "git add conf.txt", "GIT_EDITOR=true git cherry-pick --continue"}, "fixed"},
 	}
 	ws, err := engine.OpenWorkspace(t.TempDir())
 	if err != nil {

@@ -1,0 +1,39 @@
+id: head-detache
+vars:
+  Branch: [experience, essai, prototype]
+title: "La tête détachée"
+explanation: |
+  Tu as fait deux commits après un `git checkout <hash>` : HEAD est détaché, aucune branche ne les retient. Si tu changes de branche maintenant, ils deviennent introuvables.
+
+  Garde-les dans une branche `{{.Branch}}`, puis reviens sur `main`.
+setup:
+  - |
+    set -e
+    git init -q
+    for i in 1 2 3; do printf 'version %s\n' "$i" > app.txt; git add . ; git commit -qm "Version $i"; done
+    git checkout -q HEAD~1
+    printf 'idée\n' > idee.txt && git add . && git commit -qm "Essaie une idée"
+    printf 'idée\naffinée\n' > idee.txt && git commit -qam "Affine l'idée"
+objectives:
+  - id: saved
+    text: "La branche `{{.Branch}}` contient les deux commits"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "{{.Branch}}:idee.txt"], equals: "idée\naffinée" }
+        - { type: commit_count, branch: "{{.Branch}}", n: 4 }
+  - id: main
+    text: "Retour sur `main`"
+    check:
+      type: all
+      checks:
+        - { type: current_branch, branch: main }
+        - { type: commit_count, branch: "{{.Branch}}", n: 4 }
+hints:
+  - "`git status` dit « HEAD detached ». Une branche créée maintenant garde les commits : `git switch -c {{.Branch}}`."
+  - "Puis `git switch main`. Trop tard ? `git reflog` retrouve les commits."
+solution:
+  - git switch -qc {{.Branch}}
+  - git switch -q main
+recap: |
+  HEAD détaché = pas de branche courante. Avant de partir, `git switch -c <nom>` garde le travail.

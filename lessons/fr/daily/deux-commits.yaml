@@ -1,0 +1,44 @@
+id: deux-commits
+vars:
+  Func: [total, moyenne, maximum]
+title: "Deux changements, deux commits"
+explanation: |
+  `calc.py` contient deux changements non commités : la correction du bug de `{{.Func}}` (en haut) et une nouvelle fonction `mediane` (en bas).
+
+  Fais **deux commits** : d'abord « Corrige {{.Func}} » avec la seule correction, puis « Ajoute mediane ».
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'def {{.Func}}(valeurs):\n    return calcule(valeurs) - 1\n\n\ndef calcule(valeurs):\n    return sum(valeurs)\n\n\ndef compte(valeurs):\n    return len(valeurs)\n' > calc.py
+    git add . && git commit -qm "Crée calc.py"
+    printf 'def {{.Func}}(valeurs):\n    return calcule(valeurs)\n\n\ndef calcule(valeurs):\n    return sum(valeurs)\n\n\ndef compte(valeurs):\n    return len(valeurs)\n\n\ndef mediane(valeurs):\n    return sorted(valeurs)[len(valeurs) // 2]\n' > calc.py
+objectives:
+  - id: fix
+    text: "Un commit « Corrige {{.Func}} » avec la correction seule"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 3 }
+        - { type: head_message_matches, branch: "main~1", pattern: '^Corrige {{.Func}}$' }
+        - { type: command_output, args: [show, "main~1:calc.py"], equals: "def {{.Func}}(valeurs):\n    return calcule(valeurs)\n\n\ndef calcule(valeurs):\n    return sum(valeurs)\n\n\ndef compte(valeurs):\n    return len(valeurs)" }
+  - id: feature
+    text: "Puis « Ajoute mediane », `git status` propre"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 3 }
+        - { type: head_message_matches, branch: main, pattern: '^Ajoute mediane$' }
+        - { type: file_tracked, path: calc.py, ref: main }
+        - { type: worktree_clean }
+hints:
+  - "`git add -p calc.py` propose chaque bloc modifié : réponds `y` pour la correction, `n` pour la nouvelle fonction."
+  - "`git commit -m \"Corrige {{.Func}}\"`, puis `git commit -am \"Ajoute mediane\"`."
+solution:
+  - cp calc.py complet.tmp
+  - sed -n '1,10p' complet.tmp > calc.py
+  - git commit -qam "Corrige {{.Func}}"
+  - mv complet.tmp calc.py
+  - git commit -qam "Ajoute mediane"
+recap: |
+  `git add -p` découpe un fichier en blocs : un commit = une intention, même quand tout est dans le même fichier.

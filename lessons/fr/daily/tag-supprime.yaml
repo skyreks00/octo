@@ -1,0 +1,41 @@
+id: tag-supprime
+vars:
+  Repo: [outil, site, lib]
+  Tag: [test, essai, tmp]
+title: "Le tag poussé par erreur"
+explanation: |
+  Un tag `{{.Tag}}` est parti sur `serveur:{{.Repo}}.git` avec un `git push --tags` trop large. Il ne doit exister nulle part.
+
+  Supprime-le sur le serveur **et** en local. Le tag `v1.0` doit rester.
+setup:
+  - |
+    set -e
+    git init -q --bare "$GG_REMOTES/{{.Repo}}.git"
+    git clone -q serveur:{{.Repo}}.git . 2>/dev/null
+    printf '1.0\n' > VERSION && git add . && git commit -qm "Version 1.0" && git tag -a v1.0 -m "Version 1.0"
+    printf 'essai\n' > essai.txt && git add . && git commit -qm "Essaie un truc" && git tag {{.Tag}}
+    git push -q origin main --tags
+objectives:
+  - id: remote
+    text: "Plus de tag `{{.Tag}}` sur le serveur"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [ls-remote, --tags, origin], pattern: '(?m)refs/tags/{{.Tag}}$', negate: true }
+        - { type: command_output, args: [ls-remote, --tags, origin], pattern: 'refs/tags/v1\.0' }
+  - id: local
+    text: "Ni en local, et `v1.0` est intact"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [ls-remote, --tags, origin], pattern: '(?m)refs/tags/{{.Tag}}$', negate: true }
+        - { type: tag_exists, tag: "{{.Tag}}", negate: true }
+        - { type: command_output, args: [show, "v1.0:VERSION"], equals: "1.0" }
+hints:
+  - "`git push origin --delete {{.Tag}}` supprime le tag sur le serveur (ou `git push origin :refs/tags/{{.Tag}}`)."
+  - "`git tag -d {{.Tag}}` le supprime en local."
+solution:
+  - git push -q origin --delete {{.Tag}}
+  - git tag -d {{.Tag}} >/dev/null
+recap: |
+  Un tag se supprime des deux côtés : `git tag -d` en local, `git push origin --delete <tag>` sur le serveur.

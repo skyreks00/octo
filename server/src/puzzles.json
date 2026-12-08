@@ -1,21 +1,82 @@
 {
   "epoch": "2026-12-08",
   "order": [
+    "rebase-onto",
+    "stash-choisir",
+    "amend-de-trop",
+    "deux-commits",
     "push-refuse",
+    "annuler-rebase",
+    "renommer-branche",
     "pull-conflit",
+    "head-detache",
+    "blame",
+    "prune",
+    "cherry-pick-conflit",
+    "node-modules",
     "stash-urgence",
+    "fork-upstream",
     "squash",
+    "tag-deplace",
+    "merge-squash",
     "branche-camille",
+    "conflit-deux-fichiers",
     "rebase-conflit",
+    "branche-supprimee",
     "commit-perdu",
     "release",
+    "fonction-supprimee",
+    "force-with-lease",
+    "tag-supprime",
+    "tout-stage",
     "bisect",
     "conflit-express",
+    "fichier-autre-branche",
+    "revert-pousse",
     "mauvaise-branche",
+    "restaurer-fichier",
     "secret-commite",
-    "cherry-pick"
+    "reword",
+    "cherry-pick",
+    "revert-merge",
+    "clean",
+    "drop-commit"
   ],
   "puzzles": {
+    "amend-de-trop": {
+      "vars": {
+        "Page": [
+          "contact",
+          "inscription",
+          "devis"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main:{{.Page}}.html",
+          "equals": "\u003cform id=\"{{.Page}}\"\u003e\u003c/form\u003e"
+        }
+      ]
+    },
+    "annuler-rebase": {
+      "vars": {
+        "Branch": [
+          "feature/traduction",
+          "feature/textes",
+          "feature/accueil"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "{{.Branch}}:textes.txt",
+          "equals": "titre=Home"
+        },
+        {
+          "rev": "{{.Branch}}:page.html",
+          "equals": "\u003cp\u003epage\u003c/p\u003e"
+        }
+      ]
+    },
     "bisect": {
       "vars": {
         "Bad": [
@@ -40,6 +101,30 @@
         }
       ]
     },
+    "blame": {
+      "vars": {
+        "Author": [
+          "Camille",
+          "Inès",
+          "Tom"
+        ],
+        "Key": [
+          "timeout",
+          "retries",
+          "workers"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "coupable:config.ini",
+          "equals": "debug=true\nlog=info\n{{.Key}}=0\ncache=on"
+        },
+        {
+          "rev": "main:config.ini",
+          "equals": "debug=false\nlog=warn\n{{.Key}}=30\ncache=off"
+        }
+      ]
+    },
     "branche-camille": {
       "vars": {
         "Branch": [
@@ -60,6 +145,21 @@
         }
       ]
     },
+    "branche-supprimee": {
+      "vars": {
+        "Branch": [
+          "feature/carte",
+          "feature/avis",
+          "feature/stats"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "{{.Branch}}:travail.txt",
+          "equals": "jour 1\njour 2"
+        }
+      ]
+    },
     "cherry-pick": {
       "vars": {
         "Branch": [
@@ -72,6 +172,36 @@
         {
           "rev": "main:calc.py",
           "equals": "def div(a, b):\n    if b == 0:\n        return None\n    return a / b"
+        }
+      ]
+    },
+    "cherry-pick-conflit": {
+      "vars": {
+        "Branch": [
+          "release/1.x",
+          "maintenance",
+          "stable"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "{{.Branch}}:conf.txt",
+          "equals": "version=1\narrondi=bas"
+        }
+      ]
+    },
+    "clean": {
+      "vars": {
+        "Note": [
+          "notes.md",
+          "idees.md",
+          "todo.md"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main:{{.Note}}",
+          "equals": "à garder"
         }
       ]
     },
@@ -95,6 +225,25 @@
         }
       ]
     },
+    "conflit-deux-fichiers": {
+      "vars": {
+        "Branch": [
+          "import",
+          "maj-donnees",
+          "synchro"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main:config.txt",
+          "equals": "port=443"
+        },
+        {
+          "rev": "main:textes.txt",
+          "equals": "titre=Bienvenue"
+        }
+      ]
+    },
     "conflit-express": {
       "vars": {
         "Branch": [
@@ -112,6 +261,129 @@
         {
           "rev": "main:horaires.txt",
           "equals": "lundi : fermé\n{{.Day}} : 8h-19h"
+        }
+      ]
+    },
+    "deux-commits": {
+      "vars": {
+        "Func": [
+          "total",
+          "moyenne",
+          "maximum"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main~1:calc.py",
+          "equals": "def {{.Func}}(valeurs):\n    return calcule(valeurs)\n\n\ndef calcule(valeurs):\n    return sum(valeurs)\n\n\ndef compte(valeurs):\n    return len(valeurs)"
+        }
+      ]
+    },
+    "drop-commit": {
+      "vars": {
+        "File": [
+          "app.js",
+          "server.js",
+          "routes.js"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main:{{.File}}",
+          "equals": "routes:\n/users\n/produits"
+        }
+      ]
+    },
+    "fichier-autre-branche": {
+      "vars": {
+        "Branch": [
+          "refonte",
+          "design",
+          "maquette"
+        ],
+        "File": [
+          "theme.css",
+          "couleurs.css",
+          "design.css"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main:{{.File}}",
+          "equals": ":root { --accent: teal; }"
+        },
+        {
+          "rev": "main:index.html",
+          "equals": "\u003ch1\u003eSite\u003c/h1\u003e"
+        }
+      ]
+    },
+    "fonction-supprimee": {
+      "vars": {
+        "Func": [
+          "formater_date",
+          "calculer_tva",
+          "valider_email"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main:utils.py",
+          "equals": "def {{.Func}}(x):\n    return x\n\n\ndef aide():\n    return \"aide\""
+        },
+        {
+          "rev": "main:app.py",
+          "equals": "v4"
+        }
+      ]
+    },
+    "force-with-lease": {
+      "vars": {
+        "Branch": [
+          "feature/login",
+          "feature/panier",
+          "feature/recherche"
+        ],
+        "Repo": [
+          "site",
+          "boutique",
+          "appli"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "{{.Branch}}:page.html",
+          "equals": "\u003ch1\u003eConnexion\u003c/h1\u003e"
+        }
+      ]
+    },
+    "fork-upstream": {
+      "vars": {
+        "Proj": [
+          "outil",
+          "lib",
+          "cli"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main:bug.txt",
+          "equals": "corrigé"
+        }
+      ]
+    },
+    "head-detache": {
+      "vars": {
+        "Branch": [
+          "experience",
+          "essai",
+          "prototype"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "{{.Branch}}:idee.txt",
+          "equals": "idée\naffinée"
         }
       ]
     },
@@ -136,6 +408,68 @@
         {
           "rev": "main:index.html",
           "equals": "\u003ch1\u003eAccueil\u003c/h1\u003e"
+        }
+      ]
+    },
+    "merge-squash": {
+      "vars": {
+        "Feat": [
+          {
+            "branch": "feature/recherche",
+            "file": "recherche.js",
+            "msg": "Ajoute la recherche"
+          },
+          {
+            "branch": "feature/export",
+            "file": "export.js",
+            "msg": "Ajoute un export CSV"
+          },
+          {
+            "branch": "feature/profil",
+            "file": "profil.js",
+            "msg": "Ajoute la page profil"
+          }
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main:{{.Feat.file}}",
+          "equals": "final"
+        }
+      ]
+    },
+    "node-modules": {
+      "vars": {
+        "Dir": [
+          "node_modules",
+          "vendor",
+          ".venv"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main:package.json",
+          "equals": "{\"name\": \"app\"}"
+        }
+      ]
+    },
+    "prune": {
+      "vars": {
+        "Branch": [
+          "feature/vieux-menu",
+          "fix/ancien-bug",
+          "feature/essai-a"
+        ],
+        "Repo": [
+          "site",
+          "api",
+          "appli"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main:travail.txt",
+          "equals": "fait"
         }
       ]
     },
@@ -207,6 +541,26 @@
         }
       ]
     },
+    "rebase-onto": {
+      "vars": {
+        "A": [
+          "feature/api",
+          "feature/auth",
+          "feature/stockage"
+        ],
+        "B": [
+          "feature/ecrans",
+          "feature/pages",
+          "feature/menu"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "{{.B}}:b.txt",
+          "equals": "b1\nb2"
+        }
+      ]
+    },
     "release": {
       "vars": {
         "Repo": [
@@ -224,6 +578,126 @@
         {
           "rev": "v{{.Version}}:VERSION",
           "equals": "version={{.Version}}"
+        }
+      ]
+    },
+    "renommer-branche": {
+      "vars": {
+        "Name": [
+          {
+            "new": "feature/login",
+            "old": "feature/lgoin"
+          },
+          {
+            "new": "feature/panier",
+            "old": "feture/panier"
+          },
+          {
+            "new": "feature/search",
+            "old": "feature/serach"
+          }
+        ],
+        "Repo": [
+          "site",
+          "appli",
+          "outil"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "{{.Name.new}}:travail.txt",
+          "equals": "travail"
+        }
+      ]
+    },
+    "restaurer-fichier": {
+      "vars": {
+        "File": [
+          "config.json",
+          "settings.json",
+          "app.json"
+        ],
+        "Tag": [
+          "v1.0",
+          "v1.4",
+          "v2.0"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main:{{.File}}",
+          "equals": "{\"mode\": \"stable\"}"
+        },
+        {
+          "rev": "main:main.js",
+          "equals": "v2"
+        }
+      ]
+    },
+    "revert-merge": {
+      "vars": {
+        "Branch": [
+          "feature/promo",
+          "feature/bandeau",
+          "feature/popup"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main:index.html",
+          "equals": "\u003ch1\u003eAccueil\u003c/h1\u003e"
+        },
+        {
+          "rev": "main:footer.html",
+          "equals": "\u003cfooter\u003e2027\u003c/footer\u003e"
+        }
+      ]
+    },
+    "revert-pousse": {
+      "vars": {
+        "Price": [
+          "19",
+          "25",
+          "42"
+        ],
+        "Repo": [
+          "boutique",
+          "site",
+          "catalogue"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main:prix.txt",
+          "equals": "prix={{.Price}}"
+        },
+        {
+          "rev": "main:tva.txt",
+          "equals": "tva=20"
+        }
+      ]
+    },
+    "reword": {
+      "vars": {
+        "Typo": [
+          {
+            "bad": "Ajotue le panier",
+            "good": "Ajoute le panier"
+          },
+          {
+            "bad": "Corirge le login",
+            "good": "Corrige le login"
+          },
+          {
+            "bad": "Suprime le cache",
+            "good": "Supprime le cache"
+          }
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main:app.txt",
+          "equals": "4"
         }
       ]
     },
@@ -257,6 +731,28 @@
         }
       ]
     },
+    "stash-choisir": {
+      "vars": {
+        "Pick": [
+          {
+            "css": "body { font-family: serif; }",
+            "keep": "essai couleurs",
+            "want": "essai polices"
+          },
+          {
+            "css": "body { color: teal; }",
+            "keep": "essai polices",
+            "want": "essai couleurs"
+          }
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main:style.css",
+          "equals": "{{.Pick.css}}"
+        }
+      ]
+    },
     "stash-urgence": {
       "vars": {
         "Typo": [
@@ -278,6 +774,60 @@
         {
           "rev": "main:page.html",
           "equals": "\u003ch1\u003e{{.Typo.good}}\u003c/h1\u003e\n\u003cp\u003eContenu\u003c/p\u003e"
+        }
+      ]
+    },
+    "tag-deplace": {
+      "vars": {
+        "Version": [
+          "1.0",
+          "2.1",
+          "3.0"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "v{{.Version}}:VERSION",
+          "equals": "{{.Version}}"
+        }
+      ]
+    },
+    "tag-supprime": {
+      "vars": {
+        "Repo": [
+          "outil",
+          "site",
+          "lib"
+        ],
+        "Tag": [
+          "test",
+          "essai",
+          "tmp"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "v1.0:VERSION",
+          "equals": "1.0"
+        }
+      ]
+    },
+    "tout-stage": {
+      "vars": {
+        "Fix": [
+          "titre",
+          "lien",
+          "bouton"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main:index.html",
+          "equals": "\u003ch1\u003eAccueil\u003c/h1\u003e"
+        },
+        {
+          "rev": "main:style.css",
+          "equals": "body { }"
         }
       ]
     }

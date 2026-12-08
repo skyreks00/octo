@@ -1,0 +1,41 @@
+id: rebase-onto
+vars:
+  A: [feature/api, feature/auth, feature/stockage]
+  B: [feature/ecrans, feature/pages, feature/menu]
+title: "Changer de base"
+explanation: |
+  Tu as créé `{{.B}}` à partir de `{{.A}}`. Mais `{{.A}}` est abandonnée : `{{.B}}` ne doit garder que **ses deux commits**, posés sur `main`.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'v1\n' > README.md && git add . && git commit -qm "Crée le projet"
+    git switch -qc {{.A}}
+    printf 'a1\n' > a.txt && git add . && git commit -qm "Commence {{.A}}"
+    printf 'a1\na2\n' > a.txt && git commit -qam "Continue {{.A}}"
+    git switch -qc {{.B}}
+    printf 'b1\n' > b.txt && git add . && git commit -qm "Commence {{.B}}"
+    printf 'b1\nb2\n' > b.txt && git commit -qam "Continue {{.B}}"
+objectives:
+  - id: own
+    text: "`{{.B}}` ne contient plus rien de `{{.A}}`"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: a.txt, ref: "{{.B}}", negate: true }
+        - { type: command_output, args: [show, "{{.B}}:b.txt"], equals: "b1\nb2" }
+  - id: base
+    text: "Ses deux commits reposent directement sur `main`"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: a.txt, ref: "{{.B}}", negate: true }
+        - { type: branch_merged_into, branch: main, into: "{{.B}}" }
+        - { type: commit_count, branch: "{{.B}}", n: 3 }
+hints:
+  - "`git rebase --onto <nouvelle base> <ancienne base> <branche>` rejoue seulement les commits entre l'ancienne base et la branche."
+  - "`git rebase --onto main {{.A}} {{.B}}`."
+solution:
+  - git rebase -q --onto main {{.A}} {{.B}}
+recap: |
+  `rebase --onto` déplace une partie de branche : idéal quand la branche de départ change ou disparaît.

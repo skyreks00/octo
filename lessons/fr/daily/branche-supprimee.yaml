@@ -1,0 +1,33 @@
+id: branche-supprimee
+vars:
+  Branch: [feature/carte, feature/avis, feature/stats]
+title: "La branche supprimée"
+explanation: |
+  `git branch -D {{.Branch}}` : deux jours de travail jamais fusionnés, envolés. Enfin… presque.
+
+  Recrée `{{.Branch}}` avec ses deux commits.
+setup:
+  - |
+    set -e
+    git init -q
+    printf '# App\n' > README.md && git add . && git commit -qm "Crée l'app"
+    git switch -qc {{.Branch}}
+    printf 'jour 1\n' > travail.txt && git add . && git commit -qm "Travail du jour 1"
+    printf 'jour 1\njour 2\n' > travail.txt && git commit -qam "Travail du jour 2"
+    git switch -q main
+    git branch -q -D {{.Branch}}
+objectives:
+  - id: back
+    text: "`{{.Branch}}` existe de nouveau, avec ses deux commits"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "{{.Branch}}:travail.txt"], equals: "jour 1\njour 2" }
+        - { type: commit_count, branch: "{{.Branch}}", n: 3 }
+hints:
+  - "`git reflog` : cherche la ligne « checkout: moving from {{.Branch}} to main ». Le commit juste avant est le bout de la branche."
+  - "`git branch {{.Branch}} <hash>` (ici `HEAD@{1}`)."
+solution:
+  - git branch {{.Branch}} "HEAD@{1}"
+recap: |
+  Supprimer une branche ne supprime pas ses commits tout de suite : le reflog permet de la recréer.

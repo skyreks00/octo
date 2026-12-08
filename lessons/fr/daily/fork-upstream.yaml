@@ -1,0 +1,45 @@
+id: fork-upstream
+vars:
+  Proj: [outil, lib, cli]
+title: "Mettre son fork à jour"
+explanation: |
+  Ton dépôt (`origin`) est un fork de `serveur:{{.Proj}}.git`, le projet d'origine. Le projet a reçu un correctif que ton fork n'a pas.
+
+  Ajoute le projet d'origine comme remote `upstream`, récupère le correctif sur ton `main`, et pousse-le sur ton fork.
+setup:
+  - |
+    set -e
+    git init -q --bare "$GG_REMOTES/{{.Proj}}.git"
+    git clone -q serveur:{{.Proj}}.git "$GG_REMOTES/camille" 2>/dev/null
+    cd "$GG_REMOTES/camille"
+    git config user.name Camille
+    printf '# {{.Proj}}\n' > README.md && git add . && git commit -qm "Crée le projet" && git push -q origin main
+    git clone -q --bare "$GG_REMOTES/{{.Proj}}.git" "$GG_REMOTES/fork.git"
+    printf 'corrigé\n' > bug.txt && git add . && git commit -qm "Corrige un bug" && git push -q origin main
+    cd - >/dev/null
+    git clone -q serveur:fork.git .
+objectives:
+  - id: remote
+    text: "Remote `upstream` ajouté, correctif sur ton `main`"
+    check:
+      type: all
+      checks:
+        - { type: remote_exists, remote: upstream }
+        - { type: command_output, args: [show, "main:bug.txt"], equals: "corrigé" }
+  - id: pushed
+    text: "Ton fork (`origin`) a le correctif"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "main:bug.txt"], equals: "corrigé" }
+        - { type: remote_synced, branch: main }
+hints:
+  - "`git remote add upstream serveur:{{.Proj}}.git`, puis `git fetch upstream`."
+  - "`git merge upstream/main` (ou `git rebase upstream/main`), puis `git push`."
+solution:
+  - git remote add upstream serveur:{{.Proj}}.git
+  - git fetch -q upstream
+  - git merge -q upstream/main
+  - git push -q
+recap: |
+  Fork = deux remotes : `origin` (ton fork, où tu pousses) et `upstream` (l'original, d'où tu récupères).

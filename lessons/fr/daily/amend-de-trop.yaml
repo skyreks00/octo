@@ -1,0 +1,38 @@
+id: amend-de-trop
+vars:
+  Page: [contact, inscription, devis]
+title: "Un amend de trop"
+explanation: |
+  Ton commit « Ajoute le formulaire {{.Page}} » était parfait. Puis un `git commit --amend` malheureux l'a remplacé par un commit « WIP » au contenu cassé.
+
+  Retrouve le commit d'origine : `main` doit se terminer par lui, tel qu'il était.
+setup:
+  - |
+    set -e
+    git init -q
+    printf '# Site\n' > README.md && git add . && git commit -qm "Crée le site"
+    printf '<form id="{{.Page}}"></form>\n' > {{.Page}}.html && git add . && git commit -qm "Ajoute le formulaire {{.Page}}"
+    printf '<form\n' > {{.Page}}.html && git commit -q -a --amend -m "WIP"
+objectives:
+  - id: back
+    text: "`main` se termine par « Ajoute le formulaire {{.Page}} »"
+    check:
+      type: all
+      checks:
+        - { type: head_message_matches, branch: main, pattern: '^Ajoute le formulaire {{.Page}}$' }
+        - { type: commit_count, branch: main, n: 2 }
+  - id: content
+    text: "Avec son contenu d'origine, `git status` propre"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "main:{{.Page}}.html"], equals: "<form id=\"{{.Page}}\"></form>" }
+        - { type: commit_count, branch: main, n: 2 }
+        - { type: worktree_clean }
+hints:
+  - "Un amend crée un nouveau commit : l'ancien existe toujours. `git reflog` le montre juste avant le « WIP »."
+  - "`git reset --hard HEAD@{1}` ramène `main` sur l'état d'avant l'amend."
+solution:
+  - git reset -q --hard "HEAD@{1}"
+recap: |
+  `--amend`, `reset`, `rebase` : tout ce qui « réécrit » laisse l'ancien commit dans le reflog. `HEAD@{1}` = où était HEAD juste avant.

@@ -1,0 +1,42 @@
+id: node-modules
+vars:
+  Dir: [node_modules, vendor, .venv]
+title: "Le dossier qui n'aurait pas dû"
+explanation: |
+  `{{.Dir}}/` a été commité avec le projet. Il doit rester sur ton disque (l'app en a besoin), mais ne plus être suivi par git.
+
+  Fais-le sortir du dépôt, ignore-le, et termine avec un `git status` propre.
+setup:
+  - |
+    set -e
+    git init -q
+    printf '{"name": "app"}\n' > package.json
+    mkdir -p {{.Dir}}/lib && printf 'x\n' > {{.Dir}}/lib/a.js && printf 'y\n' > {{.Dir}}/lib/b.js
+    git add . && git commit -qm "Crée le projet"
+objectives:
+  - id: untracked
+    text: "`{{.Dir}}/` n'est plus suivi sur `main`, `package.json` l'est toujours"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: "{{.Dir}}", ref: main, negate: true }
+        - { type: command_output, args: [show, "main:package.json"], equals: "{\"name\": \"app\"}" }
+  - id: local
+    text: "Toujours sur ton disque, ignoré, `git status` propre"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: "{{.Dir}}", ref: main, negate: true }
+        - { type: file_exists, path: "{{.Dir}}/lib/a.js" }
+        - { type: file_ignored, path: "{{.Dir}}/lib/a.js" }
+        - { type: worktree_clean }
+hints:
+  - "`git rm -r --cached {{.Dir}}` retire le dossier de l'index sans l'effacer du disque."
+  - "Ajoute `{{.Dir}}/` au `.gitignore`, puis `git add .gitignore` et commite."
+solution:
+  - git rm -r -q --cached {{.Dir}}
+  - echo '{{.Dir}}/' > .gitignore
+  - git add .gitignore
+  - git commit -qm "Ne suit plus {{.Dir}}"
+recap: |
+  `.gitignore` n'agit que sur les fichiers non suivis : un fichier déjà commité doit d'abord sortir de l'index (`rm --cached`).

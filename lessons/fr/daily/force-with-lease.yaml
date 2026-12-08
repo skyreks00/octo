@@ -1,0 +1,43 @@
+id: force-with-lease
+vars:
+  Branch: [feature/login, feature/panier, feature/recherche]
+  Repo: [site, boutique, appli]
+title: "Corriger un commit déjà poussé (sur ta branche)"
+explanation: |
+  Ton commit « Ajoute la page » sur `{{.Branch}}` est déjà poussé sur `serveur:{{.Repo}}.git`, avec une faute : `Conexion`. La branche n'est qu'à toi.
+
+  Corrige la faute **dans ce même commit** (pas de nouveau commit), et mets le serveur à jour.
+setup:
+  - |
+    set -e
+    git init -q --bare "$GG_REMOTES/{{.Repo}}.git"
+    git clone -q serveur:{{.Repo}}.git . 2>/dev/null
+    printf '# {{.Repo}}\n' > README.md && git add . && git commit -qm "Crée le projet" && git push -q origin main
+    git switch -qc {{.Branch}}
+    printf '<h1>Conexion</h1>\n' > page.html && git add . && git commit -qm "Ajoute la page"
+    git push -q -u origin {{.Branch}}
+objectives:
+  - id: amended
+    text: "Un seul commit « Ajoute la page », avec `Connexion`"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: "{{.Branch}}", n: 2 }
+        - { type: head_message_matches, branch: "{{.Branch}}", pattern: '^Ajoute la page$' }
+        - { type: command_output, args: [show, "{{.Branch}}:page.html"], equals: "<h1>Connexion</h1>" }
+  - id: pushed
+    text: "Le serveur a la version corrigée"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "{{.Branch}}:page.html"], equals: "<h1>Connexion</h1>" }
+        - { type: remote_synced, branch: "{{.Branch}}" }
+hints:
+  - "`git commit --amend` remplace le commit. Le serveur refusera ensuite un `git push` simple : les historiques ont divergé."
+  - "`git push --force-with-lease` force, mais seulement si personne n'a poussé entre-temps (plus sûr que `--force`)."
+solution:
+  - sed 's/Conexion/Connexion/' page.html > p && mv p page.html
+  - git commit -q -a --amend --no-edit
+  - git push -q --force-with-lease
+recap: |
+  Réécrire un commit poussé n'est acceptable que sur ta propre branche, avec `--force-with-lease` : il refuse si quelqu'un d'autre a poussé.

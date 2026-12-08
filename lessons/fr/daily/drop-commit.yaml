@@ -1,0 +1,40 @@
+id: drop-commit
+vars:
+  File: [app.js, server.js, routes.js]
+title: "Le commit de trop"
+explanation: |
+  « Ajoute des logs de debug » n'aurait jamais dû être commité, et deux commits ont suivi. Rien n'est poussé.
+
+  Fais disparaître ce commit de l'historique de `main`, en gardant les deux suivants.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'routes:\n' > {{.File}} && git add . && git commit -qm "Crée {{.File}}"
+    printf 'console.log("debug")\n' > debug.js && git add . && git commit -qm "Ajoute des logs de debug"
+    printf 'routes:\n/users\n' > {{.File}} && git commit -qam "Ajoute la route /users"
+    printf 'routes:\n/users\n/produits\n' > {{.File}} && git commit -qam "Ajoute la route /produits"
+objectives:
+  - id: dropped
+    text: "« Ajoute des logs de debug » a disparu de l'historique"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [log, --format=%s, main], pattern: '(?m)^Ajoute des logs de debug$', negate: true }
+        - { type: file_tracked, path: debug.js, ref: main, negate: true }
+  - id: kept
+    text: "Les deux routes sont toujours là, en trois commits"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [log, --format=%s, main], pattern: '(?m)^Ajoute des logs de debug$', negate: true }
+        - { type: commit_count, branch: main, n: 3 }
+        - { type: command_output, args: [show, "main:{{.File}}"], equals: "routes:\n/users\n/produits" }
+        - { type: file_exists, path: .git/rebase-merge, negate: true }
+hints:
+  - "`git rebase -i HEAD~3` : remplace `pick` par `drop` (ou supprime la ligne) devant « Ajoute des logs de debug »."
+  - "Enregistre et ferme : git rejoue les deux commits suivants sans lui. `git revert` ne suffit pas, le commit resterait."
+solution:
+  - GIT_SEQUENCE_EDITOR="sed -i.bak 1s/^pick/drop/" git rebase -q -i HEAD~3
+recap: |
+  `rebase -i` + `drop` retire un commit de l'historique (non partagé). Sur un historique partagé, préfère `git revert`.

@@ -1,0 +1,44 @@
+id: reword
+vars:
+  Typo:
+    - { bad: "Ajotue le panier", good: "Ajoute le panier" }
+    - { bad: "Corirge le login", good: "Corrige le login" }
+    - { bad: "Suprime le cache", good: "Supprime le cache" }
+title: "La faute dans l'historique"
+explanation: |
+  Trois commits plus bas, un message a une faute : « {{.Typo.bad}} ». Rien n'est encore poussé.
+
+  Corrige-le en « {{.Typo.good}} », sans changer le contenu ni les autres commits.
+setup:
+  - |
+    set -e
+    git init -q
+    printf '1\n' > app.txt && git add . && git commit -qm "Crée l'app"
+    printf '2\n' > app.txt && git commit -qam "{{.Typo.bad}}"
+    printf '3\n' > app.txt && git commit -qam "Ajoute les tests"
+    printf '4\n' > app.txt && git commit -qam "Met à jour le README"
+objectives:
+  - id: fixed
+    text: "Le message dit « {{.Typo.good}} »"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [log, --format=%s, main], pattern: '(?m)^{{.Typo.good}}$' }
+        - { type: command_output, args: [log, --format=%s, main], pattern: '(?m)^{{.Typo.bad}}$', negate: true }
+  - id: same
+    text: "Quatre commits, contenu inchangé, rebase terminé"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [log, --format=%s, main], pattern: '(?m)^{{.Typo.good}}$' }
+        - { type: commit_count, branch: main, n: 4 }
+        - { type: command_output, args: [show, "main:app.txt"], equals: "4" }
+        - { type: file_exists, path: .git/rebase-merge, negate: true }
+hints:
+  - "`git rebase -i HEAD~3` : remplace `pick` par `reword` (ou `r`) devant le commit fautif, enregistre et ferme."
+  - "Git rouvre ensuite le message de ce commit : corrige-le, enregistre et ferme."
+solution:
+  - |-
+    GIT_SEQUENCE_EDITOR="sed -i.bak 1s/^pick/reword/" GIT_EDITOR="sed -i.bak 's/{{.Typo.bad}}/{{.Typo.good}}/'" git rebase -q -i HEAD~3
+recap: |
+  `rebase -i` + `reword` réécrit un message ancien. Les commits suivants changent de hash : à faire avant de pousser.

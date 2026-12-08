@@ -1,0 +1,39 @@
+id: clean
+vars:
+  Note: [notes.md, idees.md, todo.md]
+title: "Grand ménage"
+explanation: |
+  Le dossier est encombré de fichiers non suivis : un dossier `build/` et des `*.tmp`. Seul `{{.Note}}` compte.
+
+  Commite `{{.Note}}`, supprime tout le reste du non-suivi, et termine avec un `git status` propre.
+setup:
+  - |
+    set -e
+    git init -q
+    printf 'app\n' > app.txt && git add . && git commit -qm "Crée l'app"
+    mkdir -p build/cache && printf 'x' > build/app.bin && printf 'x' > build/cache/a.o
+    printf 'x' > cache.tmp && printf 'x' > session.tmp
+    printf 'à garder\n' > {{.Note}}
+objectives:
+  - id: note
+    text: "`{{.Note}}` commité"
+    check: { type: command_output, args: [show, "main:{{.Note}}"], equals: "à garder" }
+  - id: clean
+    text: "Plus de `build/` ni de `*.tmp`, `git status` propre"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "main:{{.Note}}"], equals: "à garder" }
+        - { type: file_exists, path: build, negate: true }
+        - { type: file_exists, path: cache.tmp, negate: true }
+        - { type: file_exists, path: session.tmp, negate: true }
+        - { type: worktree_clean }
+hints:
+  - "Commite d'abord `{{.Note}}`. Puis `git clean -n -d` liste ce qui serait supprimé, sans rien toucher."
+  - "`git clean -f -d` supprime les fichiers et dossiers non suivis. Irréversible : vérifie toujours avec `-n` avant."
+solution:
+  - git add {{.Note}}
+  - git commit -qm "Ajoute {{.Note}}"
+  - git clean -q -f -d
+recap: |
+  `git clean -n` montre, `git clean -fd` supprime le non-suivi. Ajoute `-x` pour supprimer aussi les fichiers ignorés.

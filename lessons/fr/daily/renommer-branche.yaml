@@ -1,0 +1,47 @@
+id: renommer-branche
+vars:
+  Name:
+    - { old: feature/lgoin, new: feature/login }
+    - { old: feture/panier, new: feature/panier }
+    - { old: feature/serach, new: feature/search }
+  Repo: [site, appli, outil]
+title: "Renommer une branche publiée"
+explanation: |
+  Ta branche `{{.Name.old}}` (faute de frappe) est déjà sur `serveur:{{.Repo}}.git`.
+
+  Renomme-la en `{{.Name.new}}`, publie-la avec suivi, et supprime l'ancien nom **partout**.
+setup:
+  - |
+    set -e
+    git init -q --bare "$GG_REMOTES/{{.Repo}}.git"
+    git clone -q serveur:{{.Repo}}.git . 2>/dev/null
+    printf '# {{.Repo}}\n' > README.md && git add . && git commit -qm "Crée le projet" && git push -q origin main
+    git switch -qc {{.Name.old}}
+    printf 'travail\n' > travail.txt && git add . && git commit -qm "Commence le travail"
+    git push -q -u origin {{.Name.old}}
+objectives:
+  - id: renamed
+    text: "`{{.Name.new}}` publiée et suivie, avec le travail"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "{{.Name.new}}:travail.txt"], equals: "travail" }
+        - { type: branch_tracks, branch: "{{.Name.new}}" }
+        - { type: remote_synced, branch: "{{.Name.new}}" }
+  - id: old
+    text: "`{{.Name.old}}` n'existe plus, ni en local ni sur le serveur"
+    check:
+      type: all
+      checks:
+        - { type: branch_exists, branch: "{{.Name.new}}" }
+        - { type: branch_exists, branch: "{{.Name.old}}", negate: true }
+        - { type: remote_branch_exists, branch: "{{.Name.old}}", negate: true }
+hints:
+  - "`git branch -m {{.Name.new}}` renomme la branche courante, puis `git push -u origin {{.Name.new}}`."
+  - "L'ancien nom reste sur le serveur : `git push origin --delete {{.Name.old}}`."
+solution:
+  - git branch -m {{.Name.new}}
+  - git push -q -u origin {{.Name.new}}
+  - git push -q origin --delete {{.Name.old}}
+recap: |
+  Renommer en local ne touche pas le serveur : on pousse le nouveau nom et on supprime l'ancien.

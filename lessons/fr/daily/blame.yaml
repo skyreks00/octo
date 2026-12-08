@@ -1,0 +1,48 @@
+id: blame
+vars:
+  Key: [timeout, retries, workers]
+  Author: [Camille, Inès, Tom]
+title: "Qui a écrit cette ligne ?"
+explanation: |
+  En production, `{{.Key}}=0` bloque tout. Cinq commits « Ajuste la config » ont touché `config.ini` : le message ne t'aidera pas.
+
+  1. Pose le tag `coupable` sur le commit qui a écrit `{{.Key}}=0`.
+  2. Sur `main`, remets `{{.Key}}=30` dans un nouveau commit.
+setup:
+  - |
+    set -e
+    git init -q
+    c() { GIT_AUTHOR_NAME="$1" GIT_AUTHOR_EMAIL="dev@equipe.test" git commit -qam "Ajuste la config"; }
+    printf 'debug=false\nlog=info\n{{.Key}}=30\ncache=on\n' > config.ini
+    git add . && git commit -qm "Crée la config"
+    printf 'debug=true\nlog=info\n{{.Key}}=30\ncache=on\n' > config.ini; c Sami
+    printf 'debug=true\nlog=info\n{{.Key}}=0\ncache=on\n' > config.ini; c "{{.Author}}"
+    printf 'debug=false\nlog=info\n{{.Key}}=0\ncache=on\n' > config.ini; c Léa
+    printf 'debug=false\nlog=warn\n{{.Key}}=0\ncache=on\n' > config.ini; c Noé
+    printf 'debug=false\nlog=warn\n{{.Key}}=0\ncache=off\n' > config.ini; c Sami
+objectives:
+  - id: tag
+    text: "Tag `coupable` sur le commit qui a écrit `{{.Key}}=0`"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: [show, "coupable:config.ini"], equals: "debug=true\nlog=info\n{{.Key}}=0\ncache=on" }
+        - { type: command_output, args: [show, "coupable~1:config.ini"], pattern: '{{.Key}}=30' }
+  - id: fix
+    text: "`main` remet `{{.Key}}=30` dans un nouveau commit"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, branch: main, n: 7 }
+        - { type: command_output, args: [show, "main:config.ini"], equals: "debug=false\nlog=warn\n{{.Key}}=30\ncache=off" }
+        - { type: worktree_clean }
+hints:
+  - "`git blame config.ini` affiche, pour chaque ligne, le commit et l'auteur qui l'ont écrite en dernier."
+  - "`git tag coupable <hash>`, puis corrige la ligne, `git commit -am \"Remet {{.Key}} à 30\"`."
+solution:
+  - git tag coupable "$(git blame -s -L 3,3 config.ini | cut -d' ' -f1)"
+  - |-
+    printf 'debug=false\nlog=warn\n{{.Key}}=30\ncache=off\n' > config.ini
+  - git commit -qam "Remet {{.Key}} à 30"
+recap: |
+  `git blame` dit qui a écrit chaque ligne et dans quel commit ; `git log -L 3,3:config.ini` montre toute l'histoire d'une ligne.
