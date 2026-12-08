@@ -50,7 +50,7 @@ function server() {
     if (token) headers.Authorization = `Bearer ${token}`;
     if (body) headers["Content-Type"] = "application/json";
     const res = await handle(
-      new Request(`https://Octo.example${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined }),
+      new Request(`https://octo.example${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined }),
       env,
       { fetch: ghFetch, now: () => clock },
     );
