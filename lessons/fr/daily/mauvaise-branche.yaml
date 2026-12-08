@@ -21,7 +21,7 @@ objectives:
     check:
       type: all
       checks:
-        - { type: file_tracked, path: "{{.Page}}.html", ref: "{{.Branch}}" }
+        - { type: command_output, args: [show, "{{.Branch}}:{{.Page}}.html"], equals: "<h1>{{.Page}}</h1>" }
         - { type: head_message_matches, branch: "{{.Branch}}", pattern: '^Ajoute le lien vers {{.Page}}$' }
   - id: main
     text: "`main` n'a plus que « Crée le site », `git status` propre"
@@ -29,6 +29,7 @@ objectives:
       type: all
       checks:
         - { type: commit_count, branch: main, n: 1 }
+        - { type: command_output, args: [show, "main:index.html"], equals: "<h1>Accueil</h1>" }
         - { type: branch_exists, branch: "{{.Branch}}" }
         - { type: worktree_clean }
 hints:

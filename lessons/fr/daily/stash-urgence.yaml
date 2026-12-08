@@ -23,7 +23,7 @@ objectives:
       type: all
       checks:
         - { type: commit_count, branch: main, n: 2 }
-        - { type: command_output, args: [show, "main:page.html"], pattern: '<h1>{{.Typo.good}}</h1>' }
+        - { type: command_output, args: [show, "main:page.html"], equals: "<h1>{{.Typo.good}}</h1>\n<p>Contenu</p>" }
         - { type: command_output, args: [show, "main:page.html"], pattern: 'brouillon', negate: true }
   - id: wip
     text: "Ton brouillon est revenu, non commité, et le stash est vide"

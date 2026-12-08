@@ -1,0 +1,13 @@
+# Déploiement : voir server/README.md
+name = "gg-classement"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+MIN_SECS = "15"          # temps minimal crédible pour un défi
+MIN_ACCOUNT_DAYS = "7"   # âge minimal du compte GitHub
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gg-classement"
+database_id = "À-REMPLACER-par-l-id-donné-par-wrangler-d1-create"

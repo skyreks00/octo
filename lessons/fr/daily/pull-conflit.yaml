@@ -24,7 +24,7 @@ objectives:
       type: all
       checks:
         - { type: remote_synced, branch: main }
-        - { type: command_output, args: [show, "main:README.md"], pattern: '(?m)^Horaires : 8h-19h · {{.Mine}}$' }
+        - { type: command_output, args: [show, "main:README.md"], equals: "# {{.Repo}}\nHoraires : 8h-19h · {{.Mine}}" }
   - id: linear
     text: "Historique linéaire, rien en cours"
     check:

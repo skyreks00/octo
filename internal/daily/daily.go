@@ -55,6 +55,10 @@ func Date(n int) string { return epoch.AddDate(0, 0, n-1).Format("2006-01-02") }
 type Challenge struct {
 	Number int
 	Puzzle string // id du modèle
+	// Seed personnalise les variables d'une partie classée (fournie par le
+	// serveur du classement) ; 0 hors ligne : tout le monde a alors le même
+	// tirage ce jour-là.
+	Seed   uint32
 	Lesson *lesson.Lesson
 }
 
@@ -82,35 +86,49 @@ func hash(s string) uint64 {
 	return h.Sum64()
 }
 
-// Load renvoie le défi n dans la langue demandée (repli sur le français).
-func Load(fsys fs.FS, lang string, n int) (*Challenge, error) {
+// PuzzleFor renvoie l'id du modèle du défi n.
+func PuzzleFor(fsys fs.FS, n int) (string, error) {
 	ids, err := Puzzles(fsys)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
-	id := ids[(n-1)%len(ids)]
-	l, err := Render(fsys, lang, id, n)
+	return ids[(n-1)%len(ids)], nil
+}
+
+// Load renvoie le défi n dans la langue demandée (repli sur le français).
+func Load(fsys fs.FS, lang string, n int, seed uint32) (*Challenge, error) {
+	id, err := PuzzleFor(fsys, n)
 	if err != nil {
 		return nil, err
 	}
-	return &Challenge{Number: n, Puzzle: id, Lesson: l}, nil
+	l, err := Render(fsys, lang, id, n, seed)
+	if err != nil {
+		return nil, err
+	}
+	return &Challenge{Number: n, Puzzle: id, Seed: seed, Lesson: l}, nil
 }
 
-// Render prépare le modèle id pour le jour n : chaque variable prend l'une
-// de ses valeurs, toujours la même pour un jour donné.
-func Render(fsys fs.FS, lang, id string, n int) (*lesson.Lesson, error) {
+func readTemplate(fsys fs.FS, lang, id string) (data []byte, file, got string, err error) {
 	if lang == "" {
 		lang = lesson.BaseLang
 	}
-	file := path.Join(lang, Dir, id+".yaml")
-	data, err := fs.ReadFile(fsys, file)
-	if err != nil {
-		lang, file = lesson.BaseLang, path.Join(lesson.BaseLang, Dir, id+".yaml")
-		if data, err = fs.ReadFile(fsys, file); err != nil {
-			return nil, err
-		}
+	file = path.Join(lang, Dir, id+".yaml")
+	if data, err = fs.ReadFile(fsys, file); err == nil {
+		return data, file, lang, nil
 	}
-	vars, err := values(data, id, n)
+	file = path.Join(lesson.BaseLang, Dir, id+".yaml")
+	data, err = fs.ReadFile(fsys, file)
+	return data, file, lesson.BaseLang, err
+}
+
+// Render prépare le modèle id pour le jour n : chaque variable prend l'une
+// de ses valeurs, toujours la même pour un jour et une graine donnés.
+func Render(fsys fs.FS, lang, id string, n int, seed uint32) (*lesson.Lesson, error) {
+	data, file, lang, err := readTemplate(fsys, lang, id)
+	if err != nil {
+		return nil, err
+	}
+	vars, err := values(data, id, n, seed)
 	if err != nil {
 		return nil, fmt.Errorf("%s : %w", file, err)
 	}
@@ -137,19 +155,21 @@ func Render(fsys fs.FS, lang, id string, n int) (*lesson.Lesson, error) {
 	return l, nil
 }
 
-// Values renvoie les valeurs tirées pour le modèle id le jour n.
-func Values(fsys fs.FS, id string, n int) (map[string]any, error) {
+// Values renvoie les valeurs tirées pour le modèle id, le jour n.
+func Values(fsys fs.FS, id string, n int, seed uint32) (map[string]any, error) {
 	data, err := fs.ReadFile(fsys, path.Join(lesson.BaseLang, Dir, id+".yaml"))
 	if err != nil {
 		return nil, err
 	}
-	return values(data, id, n)
+	return values(data, id, n, seed)
 }
 
-func values(data []byte, id string, n int) (map[string]any, error) {
-	var head struct {
-		Vars map[string][]any `yaml:"vars"`
-	}
+type header struct {
+	Vars map[string][]any `yaml:"vars"`
+}
+
+func values(data []byte, id string, n int, seed uint32) (map[string]any, error) {
+	var head header
 	if err := yaml.Unmarshal(data, &head); err != nil {
 		return nil, err
 	}
@@ -158,7 +178,8 @@ func values(data []byte, id string, n int) (map[string]any, error) {
 		if len(values) == 0 {
 			return nil, fmt.Errorf("variable %s sans valeur", name)
 		}
-		vars[name] = values[hash(fmt.Sprintf("%d/%s/%s", n, id, name))%uint64(len(values))]
+		// Le serveur du classement refait ce tirage : voir server/src/puzzles.js.
+		vars[name] = values[hash(fmt.Sprintf("%d/%s/%s/%d", n, id, name, seed))%uint64(len(values))]
 	}
 	return vars, nil
 }

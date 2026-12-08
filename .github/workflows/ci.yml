@@ -26,3 +26,14 @@ jobs:
         run: go build ./...
       - name: go test
         run: go test ./...
+
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: tests du serveur du classement
+        working-directory: server
+        run: npm test

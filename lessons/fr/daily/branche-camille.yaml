@@ -30,7 +30,7 @@ objectives:
       type: all
       checks:
         - { type: file_tracked, path: revue.txt, ref: "{{.Branch}}" }
-        - { type: file_tracked, path: camille.txt, ref: "{{.Branch}}" }
+        - { type: command_output, args: [show, "{{.Branch}}:camille.txt"], equals: "travail de Camille" }
         - { type: remote_synced, branch: "{{.Branch}}" }
 hints:
   - "`git fetch` pour voir la nouvelle branche, puis `git switch {{.Branch}}` : git crée la branche locale et la fait suivre `origin/{{.Branch}}`."

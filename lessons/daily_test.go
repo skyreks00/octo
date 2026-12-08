@@ -1,7 +1,11 @@
 package lessons_test
 
 import (
+	"bytes"
+	"encoding/json"
+	"flag"
 	"fmt"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -27,7 +31,7 @@ func TestDailySolutions(t *testing.T) {
 		for n := 1; n <= 3; n++ {
 			t.Run(fmt.Sprintf("%s/%d", id, n), func(t *testing.T) {
 				t.Parallel()
-				l, err := daily.Render(lessons.FS, lesson.BaseLang, id, n)
+				l, err := daily.Render(lessons.FS, lesson.BaseLang, id, n, uint32(n*7919))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -53,6 +57,21 @@ func TestDailySolutions(t *testing.T) {
 						t.Errorf("objectif %q non validé après la solution (err : %v)", l.Objectives[i].ID, r.Err)
 					}
 				}
+				// Les preuves envoyées au serveur correspondent au contenu attendu.
+				c := &daily.Challenge{Number: n, Puzzle: id, Seed: uint32(n * 7919), Lesson: l}
+				proofs, err := daily.Prove(sb, c)
+				if err != nil {
+					t.Fatal(err)
+				}
+				specs := daily.ProofSpecs(l)
+				if len(specs) == 0 {
+					t.Fatal("aucune preuve : un objectif doit exiger un contenu exact (command_output show <rev> + equals)")
+				}
+				for i, p := range specs {
+					if want := daily.ProofHash(c.Seed, p.Rev, p.Equals); proofs[i] != want {
+						t.Errorf("preuve %s incorrecte", p.Rev)
+					}
+				}
 			})
 		}
 	}
@@ -64,11 +83,11 @@ func TestDailyRotation(t *testing.T) {
 	ids, _ := daily.Puzzles(lessons.FS)
 	seen := map[string]bool{}
 	for n := 1; n <= len(ids); n++ {
-		a, err := daily.Load(lessons.FS, "fr", n)
+		a, err := daily.Load(lessons.FS, "fr", n, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
-		b, _ := daily.Load(lessons.FS, "en", n)
+		b, _ := daily.Load(lessons.FS, "en", n, 0)
 		if a.Puzzle != b.Puzzle || a.Lesson.Title != b.Lesson.Title || strings.Join(a.Lesson.Setup, "") != strings.Join(b.Lesson.Setup, "") {
 			t.Fatalf("défi %d différent selon la langue", n)
 		}
@@ -78,10 +97,10 @@ func TestDailyRotation(t *testing.T) {
 		seen[a.Puzzle] = true
 	}
 	// Les variables changent d'un tour à l'autre.
-	first, _ := daily.Load(lessons.FS, "fr", 1)
+	first, _ := daily.Load(lessons.FS, "fr", 1, 0)
 	differs := false
 	for k := 1; k <= 5; k++ {
-		again, _ := daily.Load(lessons.FS, "fr", 1+k*len(ids))
+		again, _ := daily.Load(lessons.FS, "fr", 1+k*len(ids), 0)
 		if strings.Join(again.Lesson.Setup, "") != strings.Join(first.Lesson.Setup, "") {
 			differs = true
 		}
@@ -96,7 +115,7 @@ func TestDailyTexts(t *testing.T) {
 	ids, _ := daily.Puzzles(lessons.FS)
 	editors := regexp.MustCompile(`(?i)\b(n?vim?|nano|emacs|vscode|sublime)\b|:wq|:q!`)
 	for _, id := range ids {
-		l, err := daily.Render(lessons.FS, "fr", id, 1)
+		l, err := daily.Render(lessons.FS, "fr", id, 1, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -152,7 +171,7 @@ func TestDailyAlternatives(t *testing.T) {
 	for i, tc := range cases {
 		t.Run(tc.puzzle+"/"+tc.name, func(t *testing.T) {
 			t.Parallel()
-			l, err := daily.Render(lessons.FS, "fr", tc.puzzle, 1)
+			l, err := daily.Render(lessons.FS, "fr", tc.puzzle, 1, 0)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -163,7 +182,7 @@ func TestDailyAlternatives(t *testing.T) {
 			if err := sb.Reset(l.Setup); err != nil {
 				t.Fatal(err)
 			}
-			vars, err := daily.Values(lessons.FS, tc.puzzle, 1)
+			vars, err := daily.Values(lessons.FS, tc.puzzle, 1, 0)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -192,5 +211,84 @@ func TestDailyAlternatives(t *testing.T) {
 				t.Fatalf("objectif %q inconnu", tc.failed)
 			}
 		})
+	}
+}
+
+var update = flag.Bool("update", false, "régénère server/src/puzzles.json")
+
+// Le serveur du classement embarque la description des défis : elle doit
+// suivre le contenu (go test ./lessons -run ServerPuzzles -update).
+func TestServerPuzzles(t *testing.T) {
+	got, err := daily.Export(lessons.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = append(got, '\n')
+	const file = "../server/src/puzzles.json"
+	if *update {
+		if err := os.WriteFile(file, got, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, err := os.ReadFile(file)
+	if err != nil || !bytes.Equal(got, want) {
+		t.Fatalf("%s pas à jour : go test ./lessons -run ServerPuzzles -update (%v)", file, err)
+	}
+
+	// Exemples de preuves calculées par gg, que les tests du serveur
+	// recalculent en JavaScript (même tirage, même empreinte).
+	type golden struct {
+		Puzzle string         `json:"puzzle"`
+		N      int            `json:"n"`
+		Seed   uint32         `json:"seed"`
+		Vars   map[string]any `json:"vars"`
+		Proofs []string       `json:"proofs"`
+	}
+	var examples []golden
+	ids, _ := daily.Puzzles(lessons.FS)
+	for i, id := range ids {
+		n, seed := i+1, uint32(2654435761*(i+1))
+		l, err := daily.Render(lessons.FS, "fr", id, n, seed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		vars, _ := daily.Values(lessons.FS, id, n, seed)
+		g := golden{Puzzle: id, N: n, Seed: seed, Vars: vars}
+		for _, p := range daily.ProofSpecs(l) {
+			g.Proofs = append(g.Proofs, daily.ProofHash(seed, p.Rev, p.Equals))
+		}
+		examples = append(examples, g)
+	}
+	data, _ := json.MarshalIndent(examples, "", "  ")
+	data = append(data, '\n')
+	const goldenFile = "../server/test/proofs.golden.json"
+	if *update {
+		if err := os.WriteFile(goldenFile, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if want, err := os.ReadFile(goldenFile); err != nil || !bytes.Equal(data, want) {
+		t.Fatalf("%s pas à jour : go test ./lessons -run ServerPuzzles -update (%v)", goldenFile, err)
+	}
+}
+
+// Le serveur ne sait remplacer que {{.Nom}} et {{.Nom.champ}}.
+func TestDailyTemplateSyntax(t *testing.T) {
+	ids, _ := daily.Puzzles(lessons.FS)
+	actions := regexp.MustCompile(`\{\{.*?\}\}`)
+	simple := regexp.MustCompile(`^\{\{\.\w+(\.\w+)?\}\}$`)
+	for _, id := range ids {
+		data, _ := lessons.FS.ReadFile("fr/daily/" + id + ".yaml")
+		vars, _ := daily.Values(lessons.FS, id, 1, 0)
+		for name, v := range vars {
+			if strings.Contains(fmt.Sprint(v), "\n") {
+				t.Errorf("%s : la variable %s contient un saut de ligne (le serveur ne saurait pas la remplacer)", id, name)
+			}
+		}
+		for _, a := range actions.FindAllString(string(data), -1) {
+			if !simple.MatchString(a) {
+				t.Errorf("%s : %q : seules les formes {{.Nom}} et {{.Nom.champ}} sont permises", id, a)
+			}
+		}
 	}
 }

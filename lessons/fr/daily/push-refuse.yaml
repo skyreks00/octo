@@ -25,6 +25,7 @@ objectives:
       checks:
         - { type: remote_synced, branch: main }
         - { type: command_output, args: [log, --format=%s, main], pattern: '(?m)^Ajoute {{.File}}$' }
+        - { type: command_output, args: [show, "main:{{.File}}"], equals: "Dernières nouvelles" }
   - id: linear
     text: "Historique linéaire, avec le commit de Camille"
     check:
@@ -32,6 +33,7 @@ objectives:
       checks:
         - { type: remote_synced, branch: main }
         - { type: command_output, args: [log, --format=%s, main], pattern: "(?m)^Documente l'installation$" }
+        - { type: command_output, args: [show, "main:README.md"], equals: "# {{.Repo}}\n\nInstallation : make" }
         - { type: command_output, args: [rev-list, --merges, --count, main], equals: "0" }
 hints:
   - "Récupère d'abord le travail de Camille en replaçant ton commit par-dessus : `git pull --rebase`."

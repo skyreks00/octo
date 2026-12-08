@@ -1,0 +1,285 @@
+{
+  "epoch": "2026-12-08",
+  "order": [
+    "push-refuse",
+    "pull-conflit",
+    "stash-urgence",
+    "squash",
+    "branche-camille",
+    "rebase-conflit",
+    "commit-perdu",
+    "release",
+    "bisect",
+    "conflit-express",
+    "mauvaise-branche",
+    "secret-commite",
+    "cherry-pick"
+  ],
+  "puzzles": {
+    "bisect": {
+      "vars": {
+        "Bad": [
+          3,
+          5,
+          7
+        ],
+        "Tag": [
+          "coupable",
+          "regression",
+          "bug"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "{{.Tag}}:app.conf",
+          "equals": "debug=true"
+        },
+        {
+          "rev": "{{.Tag}}~1:app.conf",
+          "equals": "debug=false"
+        }
+      ]
+    },
+    "branche-camille": {
+      "vars": {
+        "Branch": [
+          "feature/carte",
+          "feature/paiement",
+          "fix/panier"
+        ],
+        "Repo": [
+          "resto",
+          "boutique",
+          "appli"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "{{.Branch}}:camille.txt",
+          "equals": "travail de Camille"
+        }
+      ]
+    },
+    "cherry-pick": {
+      "vars": {
+        "Branch": [
+          "experimental",
+          "refonte",
+          "prototype"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main:calc.py",
+          "equals": "def div(a, b):\n    if b == 0:\n        return None\n    return a / b"
+        }
+      ]
+    },
+    "commit-perdu": {
+      "vars": {
+        "Branch": [
+          "secours",
+          "sauvetage",
+          "recup"
+        ],
+        "Feature": [
+          "recherche",
+          "panier",
+          "export"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "{{.Branch}}:{{.Feature}}.js",
+          "equals": "export function {{.Feature}}() {}"
+        }
+      ]
+    },
+    "conflit-express": {
+      "vars": {
+        "Branch": [
+          "feature/horaires",
+          "maj-horaires",
+          "fix/horaires"
+        ],
+        "Day": [
+          "samedi",
+          "dimanche",
+          "mercredi"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main:horaires.txt",
+          "equals": "lundi : fermé\n{{.Day}} : 8h-19h"
+        }
+      ]
+    },
+    "mauvaise-branche": {
+      "vars": {
+        "Branch": [
+          "feature/login",
+          "feature/profil",
+          "feature/theme"
+        ],
+        "Page": [
+          "connexion",
+          "profil",
+          "reglages"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "{{.Branch}}:{{.Page}}.html",
+          "equals": "\u003ch1\u003e{{.Page}}\u003c/h1\u003e"
+        },
+        {
+          "rev": "main:index.html",
+          "equals": "\u003ch1\u003eAccueil\u003c/h1\u003e"
+        }
+      ]
+    },
+    "pull-conflit": {
+      "vars": {
+        "Mine": [
+          "Livraison gratuite",
+          "Paiement sans contact",
+          "Click and collect"
+        ],
+        "Repo": [
+          "boulangerie",
+          "fleuriste",
+          "librairie"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main:README.md",
+          "equals": "# {{.Repo}}\nHoraires : 8h-19h · {{.Mine}}"
+        }
+      ]
+    },
+    "push-refuse": {
+      "vars": {
+        "File": [
+          "CHANGELOG.md",
+          "NOTES.md",
+          "TODO.md"
+        ],
+        "Repo": [
+          "site",
+          "api",
+          "docs"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main:{{.File}}",
+          "equals": "Dernières nouvelles"
+        },
+        {
+          "rev": "main:README.md",
+          "equals": "# {{.Repo}}\n\nInstallation : make"
+        }
+      ]
+    },
+    "rebase-conflit": {
+      "vars": {
+        "Branch": [
+          "feature/traduction",
+          "feature/textes",
+          "i18n"
+        ],
+        "Word": [
+          "Home",
+          "Welcome",
+          "Hello"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "{{.Branch}}:footer.txt",
+          "equals": "footer=2027"
+        },
+        {
+          "rev": "{{.Branch}}:textes.txt",
+          "equals": "titre={{.Word}}\nbouton=Envoyer"
+        }
+      ]
+    },
+    "release": {
+      "vars": {
+        "Repo": [
+          "outil",
+          "cli",
+          "lib"
+        ],
+        "Version": [
+          "1.2.0",
+          "2.0.0",
+          "0.9.1"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "v{{.Version}}:VERSION",
+          "equals": "version={{.Version}}"
+        }
+      ]
+    },
+    "secret-commite": {
+      "vars": {
+        "Secret": [
+          ".env",
+          "secrets.json",
+          "cle.pem"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main:config.txt",
+          "equals": "port=8080"
+        }
+      ]
+    },
+    "squash": {
+      "vars": {
+        "Msg": [
+          "Ajoute le formulaire de contact",
+          "Ajoute la page de connexion",
+          "Ajoute le tableau de bord"
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main:app.txt",
+          "equals": "final"
+        }
+      ]
+    },
+    "stash-urgence": {
+      "vars": {
+        "Typo": [
+          {
+            "bad": "Acceuil",
+            "good": "Accueil"
+          },
+          {
+            "bad": "Bienvenu",
+            "good": "Bienvenue"
+          },
+          {
+            "bad": "Contcat",
+            "good": "Contact"
+          }
+        ]
+      },
+      "proofs": [
+        {
+          "rev": "main:page.html",
+          "equals": "\u003ch1\u003e{{.Typo.good}}\u003c/h1\u003e\n\u003cp\u003eContenu\u003c/p\u003e"
+        }
+      ]
+    }
+  }
+}

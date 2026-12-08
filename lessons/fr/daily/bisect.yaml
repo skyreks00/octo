@@ -23,7 +23,12 @@ setup:
 objectives:
   - id: tag
     text: "Tag `{{.Tag}}` sur le premier commit cassé"
-    check: { type: tag_exists, tag: "{{.Tag}}", message: '^Étape {{.Bad}}$' }
+    check:
+      type: all
+      checks:
+        - { type: tag_exists, tag: "{{.Tag}}", message: '^Étape {{.Bad}}$' }
+        - { type: command_output, args: [show, "{{.Tag}}:app.conf"], equals: "debug=true" }
+        - { type: command_output, args: [show, "{{.Tag}}~1:app.conf"], equals: "debug=false" }
   - id: back
     text: "Plus de bisect en cours, retour sur `main`"
     check:

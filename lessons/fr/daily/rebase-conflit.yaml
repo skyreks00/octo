@@ -27,13 +27,14 @@ objectives:
       checks:
         - { type: branch_merged_into, branch: main, into: "{{.Branch}}" }
         - { type: command_output, args: [rev-list, --merges, --count, "main..{{.Branch}}"], equals: "0" }
+        - { type: command_output, args: [show, "{{.Branch}}:footer.txt"], equals: "footer=2027" }
   - id: mine
     text: "`titre={{.Word}}` gardé, rebase terminé"
     check:
       type: all
       checks:
         - { type: branch_merged_into, branch: main, into: "{{.Branch}}" }
-        - { type: command_output, args: [show, "{{.Branch}}:textes.txt"], pattern: '(?m)^titre={{.Word}}$' }
+        - { type: command_output, args: [show, "{{.Branch}}:textes.txt"], equals: "titre={{.Word}}\nbouton=Envoyer" }
         - { type: command_output, args: [show, "{{.Branch}}:textes.txt"], pattern: '<<<<<<<|>>>>>>>|=======', negate: true }
         - { type: file_exists, path: .git/rebase-merge, negate: true }
         - { type: worktree_clean }

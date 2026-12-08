@@ -120,8 +120,8 @@ func TestDaily(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := Load(dir)
 	t0 := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
-	d := s.StartDaily(3, "conflit", t0)
-	if s.StartDaily(3, "conflit", t0.Add(time.Hour)) != d {
+	d := s.StartDaily(3, "conflit", 0, t0)
+	if s.StartDaily(3, "conflit", 0, t0.Add(time.Hour)) != d {
 		t.Fatal("rouvrir le défi ne doit pas relancer le chrono")
 	}
 	if got := d.Elapsed(t0.Add(75 * time.Second)); got != 75 {
@@ -142,7 +142,7 @@ func TestDaily(t *testing.T) {
 	if s.DailyStreak(3) != 1 || s.DailyStreak(4) != 1 || s.DailyStreak(5) != 0 {
 		t.Fatal("série des défis")
 	}
-	s.StartDaily(4, "reflog", t0.AddDate(0, 0, 1))
+	s.StartDaily(4, "reflog", 0, t0.AddDate(0, 0, 1))
 	s.SolveDaily(4, 30, t0.AddDate(0, 0, 1).Add(time.Minute))
 	if s.DailyStreak(4) != 2 {
 		t.Fatalf("série des défis = %d", s.DailyStreak(4))
@@ -155,9 +155,17 @@ func TestDaily(t *testing.T) {
 		t.Fatalf("défis mal relus (%v) : %+v", err, s2.Daily)
 	}
 	// Nouveau modèle pour un défi pas encore réussi : il repart de zéro.
-	s2.StartDaily(5, "a", t0)
+	s2.StartDaily(5, "a", 0, t0)
 	s2.DailyHint(5)
-	if d := s2.StartDaily(5, "b", t0.Add(time.Hour)); d.Hints != 0 || d.Puzzle != "b" {
+	if d := s2.StartDaily(5, "b", 0, t0.Add(time.Hour)); d.Hints != 0 || d.Puzzle != "b" {
 		t.Fatalf("modèle changé : %+v", d)
+	}
+	// Passage en partie classée : nouvelle graine, la partie repart.
+	if d := s2.StartDaily(5, "b", 77, t0.Add(2*time.Hour)); !d.Ranked() || !d.StartedAt.Equal(t0.Add(2*time.Hour)) {
+		t.Fatalf("partie classée : %+v", d)
+	}
+	// Un défi réussi ne repart jamais.
+	if d := s2.StartDaily(3, "conflit", 99, t0); d.Seed != 0 || !d.Solved() {
+		t.Fatalf("défi réussi modifié : %+v", d)
 	}
 }

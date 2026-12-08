@@ -20,7 +20,7 @@ setup:
 objectives:
   - id: fix
     text: "Le correctif est sur `main`"
-    check: { type: command_output, args: [show, "main:calc.py"], pattern: 'b == 0' }
+    check: { type: command_output, args: [show, "main:calc.py"], equals: "def div(a, b):\n    if b == 0:\n        return None\n    return a / b" }
   - id: only
     text: "Rien d'autre : ni `theme.py` ni `cache.py`, `{{.Branch}}` non fusionnée"
     check:

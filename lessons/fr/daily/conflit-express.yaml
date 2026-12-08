@@ -24,7 +24,7 @@ objectives:
       type: all
       checks:
         - { type: branch_merged_into, branch: "{{.Branch}}", into: main }
-        - { type: command_output, args: [show, "main:horaires.txt"], pattern: '(?m)^{{.Day}} : 8h-19h$' }
+        - { type: command_output, args: [show, "main:horaires.txt"], equals: "lundi : fermé\n{{.Day}} : 8h-19h" }
         - { type: command_output, args: [show, "main:horaires.txt"], pattern: '<<<<<<<|>>>>>>>|=======|9h-|-18h', negate: true }
   - id: clean
     text: "Fusion terminée, `git status` propre"

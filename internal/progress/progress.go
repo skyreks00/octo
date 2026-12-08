@@ -46,7 +46,10 @@ type State struct {
 // Daily est le résultat d'un défi du jour. Le chrono part de la première
 // ouverture du défi ; seule la première réussite compte.
 type Daily struct {
-	Puzzle    string     `json:"puzzle"`
+	Puzzle string `json:"puzzle"`
+	// Seed est la graine d'une partie classée (donnée par le serveur), 0
+	// pour une partie hors classement.
+	Seed      uint32     `json:"seed,omitempty"`
 	StartedAt time.Time  `json:"started_at"`
 	SolvedAt  *time.Time `json:"solved_at,omitempty"`
 	Secs      int        `json:"secs,omitempty"`
@@ -54,7 +57,13 @@ type Daily struct {
 	Stars     int        `json:"stars,omitempty"`
 	XP        int        `json:"xp,omitempty"`
 	Published bool       `json:"published,omitempty"`
+	// Proofs sont les preuves calculées à la réussite, gardées pour
+	// republier si le serveur n'a pas répondu.
+	Proofs []string `json:"proofs,omitempty"`
 }
+
+// Ranked indique une partie classée.
+func (d *Daily) Ranked() bool { return d != nil && d.Seed != 0 }
 
 // Solved indique si le défi est réussi.
 func (d *Daily) Solved() bool { return d != nil && d.SolvedAt != nil }
@@ -261,11 +270,12 @@ func (s *State) TotalXP() int {
 }
 
 // StartDaily renvoie le défi n, en démarrant son chrono à la première
-// ouverture. Si le modèle a changé (nouvelle version de gg), le défi repart.
-func (s *State) StartDaily(n int, puzzle string, now time.Time) *Daily {
+// ouverture. Une partie pas encore réussie repart si le modèle ou la graine
+// changent (nouvelle version de gg, passage en partie classée).
+func (s *State) StartDaily(n int, puzzle string, seed uint32, now time.Time) *Daily {
 	d, ok := s.Daily[n]
-	if !ok || (d.Puzzle != puzzle && !d.Solved()) {
-		d = &Daily{Puzzle: puzzle, StartedAt: now.UTC().Truncate(time.Second)}
+	if !ok || (!d.Solved() && (d.Puzzle != puzzle || d.Seed != seed)) {
+		d = &Daily{Puzzle: puzzle, Seed: seed, StartedAt: now.UTC().Truncate(time.Second)}
 		s.Daily[n] = d
 	}
 	return d

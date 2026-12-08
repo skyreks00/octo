@@ -51,22 +51,22 @@ recap: "ok"
 
 func TestRender(t *testing.T) {
 	fsys := fstest.MapFS{"fr/daily/essai.yaml": {Data: []byte(tpl)}}
-	l, err := Render(fsys, "en", "essai", 4) // pas de version anglaise : repli sur fr
+	l, err := Render(fsys, "en", "essai", 4, 0) // pas de version anglaise : repli sur fr
 	if err != nil {
 		t.Fatal(err)
 	}
-	vars, _ := Values(fsys, "essai", 4)
+	vars, _ := Values(fsys, "essai", 4, 0)
 	b := vars["Branch"].(string)
 	if l.Title != "Essai "+b || l.Objectives[0].Check.Branch != b || l.Explanation != "Défi 4 : Acceuil → Accueil" || l.Lang != "fr" || l.XP != XP {
 		t.Fatalf("rendu : %+v", l)
 	}
-	again, _ := Render(fsys, "fr", "essai", 4)
+	again, _ := Render(fsys, "fr", "essai", 4, 0)
 	if again.Title != l.Title {
 		t.Fatal("un même jour doit donner les mêmes variables")
 	}
 	seen := map[string]bool{}
 	for n := 1; n <= 30; n++ {
-		v, _ := Values(fsys, "essai", n)
+		v, _ := Values(fsys, "essai", n, 0)
 		seen[v["Branch"].(string)] = true
 	}
 	if len(seen) < 4 {
@@ -74,10 +74,10 @@ func TestRender(t *testing.T) {
 	}
 
 	bad := fstest.MapFS{"fr/daily/essai.yaml": {Data: []byte(tpl + "foo: {{.Inconnue}}\n")}}
-	if _, err := Render(bad, "fr", "essai", 1); err == nil {
+	if _, err := Render(bad, "fr", "essai", 1, 0); err == nil {
 		t.Fatal("variable inconnue acceptée")
 	}
-	if c, err := Load(fsys, "fr", 7); err != nil || c.Puzzle != "essai" || c.Number != 7 {
+	if c, err := Load(fsys, "fr", 7, 0); err != nil || c.Puzzle != "essai" || c.Number != 7 {
 		t.Fatalf("Load : %+v, %v", c, err)
 	}
 }

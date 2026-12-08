@@ -20,7 +20,11 @@ setup:
 objectives:
   - id: rescued
     text: "La branche `{{.Branch}}` pointe sur « Ajoute {{.Feature}}.js »"
-    check: { type: head_message_matches, branch: "{{.Branch}}", pattern: '^Ajoute {{.Feature}}\.js$' }
+    check:
+      type: all
+      checks:
+        - { type: head_message_matches, branch: "{{.Branch}}", pattern: '^Ajoute {{.Feature}}\.js$' }
+        - { type: command_output, args: [show, "{{.Branch}}:{{.Feature}}.js"], equals: "export function {{.Feature}}() {}" }
   - id: main
     text: "`main` inchangée : « Met à jour le README » en dernier, pas de `{{.Feature}}.js`"
     check:

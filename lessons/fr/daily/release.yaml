@@ -20,7 +20,11 @@ objectives:
     check: { type: remote_synced, branch: main }
   - id: tag
     text: "Tag `v{{.Version}}` sur ce commit"
-    check: { type: tag_exists, tag: "v{{.Version}}", message: '^Prépare la version {{.Version}}$' }
+    check:
+      type: all
+      checks:
+        - { type: tag_exists, tag: "v{{.Version}}", message: '^Prépare la version {{.Version}}$' }
+        - { type: command_output, args: [show, "v{{.Version}}:VERSION"], equals: "version={{.Version}}" }
   - id: pushed
     text: "Le tag est aussi sur le serveur"
     check: { type: command_output, args: [ls-remote, --tags, origin], pattern: '(?m)refs/tags/v{{.Version}}(\^\{\})?$' }
