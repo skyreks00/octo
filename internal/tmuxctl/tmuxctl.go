@@ -4,6 +4,7 @@
 package tmuxctl
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -164,9 +165,16 @@ func (l *Launch) Start() error {
 	return syscall.Exec(l.Tmux, l.AttachArgs(), Env())
 }
 
-// Prepare crée la session détachée. Une session gg précédente, même
-// orpheline, est remplacée.
+// ErrOpen signale que gg est déjà ouvert dans un autre terminal.
+var ErrOpen = errors.New("gg est déjà ouvert dans un autre terminal : quitte-le d'abord (F10)")
+
+// Prepare crée la session détachée. Une session gg orpheline (terminal
+// fermé sans F10) est remplacée ; une session affichée ailleurs, jamais.
 func (l *Launch) Prepare() error {
+	out, err := exec.Command(l.Tmux, "-L", socketOr(l.Socket), "list-clients").Output()
+	if err == nil && strings.TrimSpace(string(out)) != "" {
+		return ErrOpen
+	}
 	kill := []string{"-L", socketOr(l.Socket), "kill-server"}
 	_ = run(l.Tmux, kill...)
 	for _, args := range l.Commands() {
