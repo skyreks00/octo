@@ -9,7 +9,8 @@ import (
 )
 
 // Intégration du shell du joueur : un petit crochet note chaque commande
-// tapée (et son code de sortie) dans le journal du bac à sable, que
+// tapée (son code de sortie et le dossier courant) dans le journal du bac à
+// sable, que
 // l'interface lit pour qu'Octo commente et pour comparer la solution du
 // joueur à celle de référence. Le crochet n'exécute rien d'autre : il
 // charge d'abord la configuration habituelle du shell, puis ajoute une
@@ -32,7 +33,7 @@ unset OCTO_USER_ZDOTDIR OCTO_ZDOTDIR
 __octo_preexec() { __octo_cmd=$1 }
 __octo_precmd() {
   local s=$?
-  [[ -n $__octo_cmd && -n $OCTO_CMDLOG ]] && print -r -- "$s"$'\t'"${__octo_cmd//$'\n'/ }" >> $OCTO_CMDLOG
+  [[ -n $__octo_cmd && -n $OCTO_CMDLOG ]] && print -r -- "$s"$'\t'"$PWD"$'\t'"${__octo_cmd//$'\n'/ }" >> $OCTO_CMDLOG
   __octo_cmd=
 }
 preexec_functions=(__octo_preexec $preexec_functions)
@@ -47,7 +48,7 @@ __octo_log() {
   c=$(HISTTIMEFORMAT= builtin history 1)
   [[ $c =~ ^[[:space:]]*([0-9]+)[[:space:]]+(.*)$ ]] && n=${BASH_REMATCH[1]}
   if [[ -n $__octo_ready && -n $n && $n != "$__octo_n" && -n $OCTO_CMDLOG ]]; then
-    printf '%s\t%s\n' "$s" "${BASH_REMATCH[2]}" >> "$OCTO_CMDLOG"
+    printf '%s\t%s\t%s\n' "$s" "$PWD" "${BASH_REMATCH[2]}" >> "$OCTO_CMDLOG"
   fi
   __octo_ready=1 __octo_n=$n
   return $s
@@ -59,7 +60,7 @@ const fishRC = `# Généré par Octo : note chaque commande dans le journal du b
 function __octo_postexec --on-event fish_postexec
     set -l s $status
     if set -q OCTO_CMDLOG; and test -n "$argv[1]"
-        printf '%s\t%s\n' $s (string join ' ' -- (string split \n -- $argv[1])) >> $OCTO_CMDLOG
+        printf '%s\t%s\t%s\n' $s $PWD (string join ' ' -- (string split \n -- $argv[1])) >> $OCTO_CMDLOG
     end
 end
 `
@@ -120,6 +121,7 @@ func (s *Sandbox) CommandLog() string { return s.Dir + ".cmdlog" }
 // Typed est une commande tapée par le joueur.
 type Typed struct {
 	Status  int    // code de sortie
+	Dir     string // dossier courant après la commande ("" : inconnu)
 	Command string // telle que tapée
 }
 
@@ -146,12 +148,32 @@ func (s *Sandbox) ReadCommands(offset int64) ([]Typed, int64) {
 			break
 		}
 		offset += int64(len(line))
-		status, cmd, ok := strings.Cut(strings.TrimRight(line, "\n"), "\t")
+		status, rest, ok := strings.Cut(strings.TrimRight(line, "\n"), "\t")
 		n, err := strconv.Atoi(status)
-		if !ok || err != nil || strings.TrimSpace(cmd) == "" {
+		if !ok || err != nil {
 			continue
 		}
-		out = append(out, Typed{Status: n, Command: cmd})
+		t := Typed{Status: n, Command: rest}
+		// statut, dossier, commande (le dossier manque dans les anciens journaux)
+		if dir, cmd, ok := strings.Cut(rest, "\t"); ok && filepath.IsAbs(dir) {
+			t.Dir, t.Command = dir, cmd
+		}
+		if strings.TrimSpace(t.Command) == "" {
+			continue
+		}
+		out = append(out, t)
 	}
 	return out, offset
+}
+
+// Inside indique si dir est le bac à sable ou l'un de ses sous-dossiers.
+func (s *Sandbox) Inside(dir string) bool {
+	real := func(p string) string {
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			return r
+		}
+		return filepath.Clean(p)
+	}
+	rel, err := filepath.Rel(real(s.Dir), real(dir))
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, "../")
 }

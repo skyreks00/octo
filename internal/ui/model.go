@@ -100,6 +100,7 @@ type Model struct {
 	logOff  int64          // position de lecture du journal des commandes
 	logRead bool           // journal déjà lu depuis l'ouverture de la leçon
 	recap   func() string  // récapitulatif affiché après la réussite
+	outside bool           // le shell est sorti du bac à sable
 
 	width, height int
 	vp            viewport.Model
@@ -187,6 +188,8 @@ func (m *Model) Init() tea.Cmd {
 
 // open ouvre la leçon i. fresh efface le bac à sable et relance le shell.
 func (m *Model) open(i int, fresh bool) tea.Cmd {
+	// La leçon qu'on quitte est-elle réussie ? (voir plus bas)
+	leaving := m.sb != nil && (m.solved || m.cfg.Progress.Done(m.ids[m.idx]))
 	m.idx = i
 	m.gen++
 	m.busy = true
@@ -194,7 +197,7 @@ func (m *Model) open(i int, fresh bool) tea.Cmd {
 	m.fp, m.polls = "", 0
 	m.menu = false
 	m.okCount, m.near = 0, false
-	m.typed, m.logOff, m.logRead, m.recap = nil, 0, false, nil
+	m.typed, m.logOff, m.logRead, m.recap, m.outside = nil, 0, false, nil, false
 	m.say("octo_start")
 	l := m.lesson()
 	m.setContent(l.Explanation + m.see)
@@ -212,6 +215,12 @@ func (m *Model) open(i int, fresh bool) tea.Cmd {
 	sb, err := m.cfg.WS.Sandbox(id)
 	if err != nil {
 		return m.setFlash(fmt.Sprintf(tr(m.lang, "error"), err))
+	}
+	// Le bac à sable d'une leçon réussie qu'on quitte ne sert plus : y
+	// revenir repart de zéro. Il est supprimé une fois le shell déplacé.
+	var done *engine.Sandbox
+	if prev := m.sb; leaving && prev.ID != sb.ID {
+		done = prev
 	}
 	m.sb = sb
 	gen, ws, tmux, shell := m.gen, m.cfg.WS, m.cfg.Tmux, m.cfg.Shell
@@ -233,6 +242,9 @@ func (m *Model) open(i int, fresh bool) tea.Cmd {
 		}
 		if err == nil && fresh && tmux != nil {
 			err = tmux.RespawnShell(sb.Dir, shell, ws.ShellEnv(sb))
+		}
+		if err == nil && done != nil {
+			_ = done.Remove()
 		}
 		return readyMsg{gen: gen, err: err}
 	}
@@ -372,14 +384,29 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.results, m.repo = msg.results, msg.repo
 		}
 		m.logOff, m.logRead = msg.logOff, true
-		m.typed = append(m.typed, msg.typed...)
+		left := false // sorti du bac à sable avec la dernière commande
+		for _, t := range msg.typed {
+			if t.Dir != "" && !m.sb.Inside(t.Dir) {
+				left = true
+				continue // pas comptée dans « ta solution »
+			}
+			left = false
+			m.typed = append(m.typed, t)
+		}
 		if len(msg.typed) > 0 && m.recap != nil {
 			m.setContent(m.recap())
 		}
-		if !msg.initial {
+		switch {
+		case msg.initial || len(msg.typed) == 0:
+		case left && !m.outside:
+			m.say("octo_outside")
+		case !left:
 			if r := commentFor(m.lang, msg.typed, before, m.repo); r.key != "" {
 				m.say(r.key, r.args...)
 			}
+		}
+		if len(msg.typed) > 0 {
+			m.outside = left
 		}
 		if !msg.same {
 			m.react() // un objectif validé l'emporte sur le commentaire
@@ -634,6 +661,10 @@ func (m *Model) moduleDone(n int) bool {
 func (m *Model) quit() tea.Cmd {
 	if m.cfg.Tmux != nil {
 		_ = m.cfg.Tmux.Quit()
+	}
+	// Leçon ou défi réussi : son bac à sable ne sert plus.
+	if m.solved && m.sb != nil && m.cfg.Tmux != nil {
+		_ = m.sb.Remove()
 	}
 	return tea.Quit
 }

@@ -90,7 +90,7 @@ func OpenWorkspace(root string) (*Workspace, error) {
 	if err := os.WriteFile(w.GitConfig(), []byte(w.gitConfigContent()), 0o644); err != nil {
 		return nil, err
 	}
-	if err := writeIfMissing(w.ShellGitConfig(), w.shellConfigContent()); err != nil {
+	if err := w.writeShellConfig(); err != nil {
 		return nil, err
 	}
 	if err := w.writeShellHooks(); err != nil {
@@ -140,6 +140,23 @@ func (w *Workspace) gitConfigContent() string {
 func (w *Workspace) shellConfigContent() string {
 	return fmt.Sprintf(`# Généré par Octo : configuration git du shell des leçons (GIT_CONFIG_GLOBAL).
 # 1. ta configuration personnelle, incluse en lecture seule (user.inc) ;
+# 2. les réglages imposés par Octo, seulement dans les bacs à sable : si tu
+#    fais cd vers un de tes projets, git y garde ton identité, tes hooks… ;
+# 3. tes ajouts : git config --global ... tapé dans Octo écrit à la fin de ce fichier.
+[include]
+	path = %s
+[init]
+	defaultBranch = main
+[includeIf %s]
+	path = %s
+`, quoteConfig(w.userInclude()), quoteConfig("gitdir:"+w.SandboxRoot()+"/"), quoteConfig(w.GitConfig()))
+}
+
+// shellConfigV1 est l'en-tête de shell.config avant décembre 2026 : les
+// réglages d'Octo s'appliquaient partout, même hors des bacs à sable.
+func (w *Workspace) shellConfigV1() string {
+	return fmt.Sprintf(`# Généré par Octo : configuration git du shell des leçons (GIT_CONFIG_GLOBAL).
+# 1. ta configuration personnelle, incluse en lecture seule (user.inc) ;
 # 2. les réglages imposés par Octo pour les leçons (config) ;
 # 3. tes ajouts : git config --global ... tapé dans Octo écrit à la fin de ce fichier.
 [include]
@@ -147,6 +164,22 @@ func (w *Workspace) shellConfigContent() string {
 [include]
 	path = %s
 `, quoteConfig(w.userInclude()), quoteConfig(w.GitConfig()))
+}
+
+// writeShellConfig crée shell.config, ou met à jour son en-tête en gardant
+// les réglages ajoutés par le joueur.
+func (w *Workspace) writeShellConfig() error {
+	data, err := os.ReadFile(w.ShellGitConfig())
+	if errors.Is(err, os.ErrNotExist) {
+		return os.WriteFile(w.ShellGitConfig(), []byte(w.shellConfigContent()), 0o644)
+	}
+	if err != nil {
+		return err
+	}
+	if rest, ok := strings.CutPrefix(string(data), w.shellConfigV1()); ok {
+		return os.WriteFile(w.ShellGitConfig(), []byte(w.shellConfigContent()+rest), 0o644)
+	}
+	return nil
 }
 
 // UserGitConfigFiles renvoie les fichiers de configuration git personnels,

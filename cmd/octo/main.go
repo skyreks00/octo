@@ -270,6 +270,7 @@ func cmdHome(args []string) error {
 			return err
 		}
 		_ = syncProgress(e)
+		cleanSandboxes(e)
 		c, err := daily.Load(lessons.FS, e.course.Lang, daily.Number(time.Now()), 0)
 		if err != nil {
 			return err
@@ -389,6 +390,7 @@ func prepare(name string, args []string) (*common, *env, string, error) {
 		return nil, nil, "", err
 	}
 	_ = syncProgress(e) // sans réseau, on joue avec la progression locale
+	cleanSandboxes(e)
 	// Le shell du joueur lit sa config git (alias…) en lecture seule, sauf
 	// en mode isolé. Le moteur, lui, ne la lit jamais.
 	if err := e.ws.UseUserGitConfig(!opts.isolated); err != nil {

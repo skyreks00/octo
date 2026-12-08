@@ -308,14 +308,19 @@ jour est réussi, triste quand ta série s'est arrêtée, endormie entre 23 h et
 - **Ta configuration git est lue, jamais modifiée.** Le shell du bas reçoit
   `GIT_CONFIG_GLOBAL=~/.local/share/octo/git/shell.config`. Ce fichier inclut
   ta config (`~/.gitconfig`, `~/.config/git/config`) en lecture seule : tes
-  alias git, ton pager et ton éditeur fonctionnent. Octo impose quand même
-  par-dessus quelques réglages, pour que les leçons se déroulent toujours
-  pareil :
+  alias git, ton pager et ton éditeur fonctionnent. Dans les bacs à sable
+  seulement (`includeIf gitdir:`), Octo impose par-dessus quelques réglages,
+  pour que les leçons se déroulent toujours pareil :
   - l'identité bidon `Apprenant Octo <apprenant@octo.invalid>` ;
   - la branche `main` ;
   - pas de signature GPG ;
   - pas de hooks ;
   - pas de gitignore global.
+
+  Si tu fais `cd` vers un de tes vrais projets depuis le shell d'Octo, git y
+  retrouve ta configuration : ton identité, tes hooks, ta signature. Octo te
+  prévient que tu es sorti du dossier de la leçon (rien n'y est vérifié), et
+  ces commandes ne comptent pas dans « ta solution ».
 
   Un `git config --global` tapé dans Octo écrit dans `shell.config`, jamais
   dans ton `~/.gitconfig`. Des tests automatiques le vérifient.
@@ -331,7 +336,9 @@ jour est réussi, triste quand ta série s'est arrêtée, endormie entre 23 h et
   propre serveur (`tmux -L octo`) avec une configuration générée. Lancé depuis
   tmux, il ne s'imbrique pas dans ta session.
 - **Rien ne s'exécute hors des bacs à sable.** Le setup et les vérifications
-  tournent dans `~/.local/share/octo/sandboxes/<leçon>`.
+  tournent dans `~/.local/share/octo/sandboxes/<leçon>`. Le dossier d'une
+  leçon réussie est supprimé quand tu la quittes (y revenir repart de zéro) ;
+  `octo reset` efface tout.
   `GIT_CEILING_DIRECTORIES` empêche git de remonter vers un dépôt parent
   (tes dotfiles, par exemple).
 

@@ -197,3 +197,30 @@ func TestDataDirMigration(t *testing.T) {
 		t.Fatal("l'ancien dossier aurait dû être déplacé")
 	}
 }
+
+// Hors des bacs à sable (cd vers un vrai projet depuis le shell d'Octo), git
+// garde l'identité et les réglages du joueur : un commit n'y part jamais au
+// nom d'« Apprenant Octo ».
+func TestShellConfigOnlyInSandboxes(t *testing.T) {
+	fakeHome(t)
+	sb := newSandbox(t, "git init -q")
+	if err := sb.ws.UseUserGitConfig(true); err != nil {
+		t.Fatal(err)
+	}
+	if got := shellGit(t, sb, "git config user.name"); got != SandboxUserName {
+		t.Fatalf("dans le bac à sable : user.name = %q", got)
+	}
+	projet := t.TempDir()
+	if got := shellGit(t, sb, "cd "+projet+" && git init -q && git config user.name && git config commit.gpgSign && git symbolic-ref --short HEAD"); got != "Vrai Nom\ntrue\nmain" {
+		t.Fatalf("hors du bac à sable :\n%s", got)
+	}
+	// Un shell.config de l'ancien format est mis à jour, ajouts du joueur gardés.
+	os.WriteFile(sb.ws.ShellGitConfig(), []byte(sb.ws.shellConfigV1()+"[alias]\n\tst = status\n"), 0o644)
+	if _, err := OpenWorkspace(sb.ws.Root); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := os.ReadFile(sb.ws.ShellGitConfig())
+	if !strings.Contains(string(cfg), "includeIf") || !strings.Contains(string(cfg), "st = status") {
+		t.Fatalf("shell.config non migré :\n%s", cfg)
+	}
+}

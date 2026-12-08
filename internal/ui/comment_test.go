@@ -103,3 +103,50 @@ func TestReplay(t *testing.T) {
 		t.Error("récap sans aucune commande git")
 	}
 }
+
+func TestOctoWarnsOutsideSandbox(t *testing.T) {
+	m, _ := newTestModel(t, 130, 30)
+	pollNow(m)
+	log := func(dir, cmd string) string {
+		f, _ := os.OpenFile(m.sb.CommandLog(), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+		fmt.Fprintf(f, "0\t%s\t%s\n", dir, cmd)
+		f.Close()
+		m.pet.until = m.pet.until.AddDate(-1, 0, 0)
+		pollNow(m)
+		return m.pet.saying()
+	}
+	if got := log(t.TempDir(), "cd ~/projet"); !strings.Contains(got, "sorti du dossier") {
+		t.Fatalf("sortie du bac à sable non signalée : %q", got)
+	}
+	if got := log(t.TempDir(), "git status"); got != "" {
+		t.Fatalf("avertissement répété : %q", got)
+	}
+	log(m.sb.Dir, "cd -")
+	if len(m.typed) != 1 || m.outside {
+		t.Fatalf("commandes hors du bac à sable comptées : %+v", m.typed)
+	}
+}
+
+func TestSolvedSandboxRemovedWhenLeaving(t *testing.T) {
+	m, _ := newTestModel(t, 130, 30)
+	pollNow(m)
+	m.sb.Run("git init -q")
+	pollNow(m)
+	old := m.sb
+	if !m.solved {
+		t.Fatal("leçon 1 non réussie")
+	}
+	m.Update(m.next()())
+	if _, err := os.Stat(old.Dir); err == nil {
+		t.Fatal("bac à sable de la leçon réussie gardé")
+	}
+	if _, err := os.Stat(m.sb.Dir); err != nil {
+		t.Fatal("bac à sable de la nouvelle leçon absent")
+	}
+	// Une leçon pas réussie garde le sien.
+	cur := m.sb
+	m.Update(m.open(0, true)())
+	if _, err := os.Stat(cur.Dir); err != nil {
+		t.Fatal("bac à sable d'une leçon pas finie supprimé")
+	}
+}
