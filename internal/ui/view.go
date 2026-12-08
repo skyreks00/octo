@@ -19,39 +19,69 @@ const twoColumnsMin = 80
 
 func (m *Model) twoColumns() bool { return m.width >= twoColumnsMin }
 
+// À partir de cette largeur, le graphe du dépôt a sa propre colonne, sur
+// toute la hauteur.
+const threeColumnsMin = 160
+
+func (m *Model) threeColumns() bool { return m.width >= threeColumnsMin }
+
 func (m *Model) leftWidth() int {
-	if !m.twoColumns() {
+	switch {
+	case !m.twoColumns():
 		return m.width
+	case m.threeColumns():
+		return m.width / 2
 	}
 	return m.width * 3 / 5
 }
 
 func (m *Model) rightWidth() int { return m.width - m.leftWidth() - 3 }
 
+// sideWidth est la largeur de la colonne des objectifs (et d'Octo).
+func (m *Model) sideWidth() int {
+	if m.threeColumns() {
+		return (m.rightWidth() - 3) / 2
+	}
+	return m.rightWidth()
+}
+
 // showMascot : Octo s'installe en bas à droite, sous les objectifs, si la
 // place le permet.
 func (m *Model) showMascot() bool {
 	return m.cfg.Mascot != settings.NoMascot && !m.menu && m.twoColumns() &&
-		m.rightWidth() >= MascotWidth+23 && m.bodyHeight() >= MascotHeight+5
+		m.sideWidth() >= MascotWidth+23 && m.bodyHeight() >= MascotHeight+5
 }
 
-// petCorner dessine le coin d'Octo : sa bulle à gauche, Octo à droite.
-func (m *Model) petCorner(width int) []string {
+// withPet installe Octo en bas à droite de la colonne lines (width × h),
+// sa bulle à sa gauche. Le graphe du dépôt reste visible à côté : il n'est
+// raccourci que là où la bulle s'affiche.
+func (m *Model) withPet(lines []string, width, h int) []string {
+	lines = fit(lines, width, h)
+	start := h - MascotHeight
+	need := 0 // largeur du texte à côté d'Octo
+	for _, l := range lines[start:] {
+		need = max(need, ansi.StringWidth(strings.TrimRight(l, " ")))
+	}
 	mood := "open"
 	if m.solved {
 		mood = "happy"
 	}
 	art := m.pet.lines(mood)
-	bub := bubble(m.pet.saying(), width-MascotWidth-1, "right")
+	room := width - 1 - MascotWidth // une colonne de marge à droite
+	bub := bubble(m.pet.saying(), min(room-1, max(28, room-1-min(need, width/2))), "right")
+	bw := 0
+	for _, b := range bub {
+		bw = max(bw, ansi.StringWidth(b))
+	}
 	off := max(0, (MascotHeight-len(bub))/2)
-	lines := make([]string, len(art))
 	for i, a := range art {
-		l := ""
+		corner := strings.Repeat(" ", bw) + a
 		if j := i - off; j >= 0 && j < len(bub) {
-			l = bub[j]
+			corner = bub[j] + strings.Repeat(" ", bw-ansi.StringWidth(bub[j])) + a
 		}
-		gap := width - MascotWidth - ansi.StringWidth(l)
-		lines[i] = l + strings.Repeat(" ", max(0, gap)) + a
+		avail := width - 1 - ansi.StringWidth(corner) - 1
+		left := ansi.Truncate(strings.TrimRight(lines[start+i], " "), max(0, avail), "…")
+		lines[start+i] = left + strings.Repeat(" ", max(0, width-1-ansi.StringWidth(left)-ansi.StringWidth(corner))) + corner
 	}
 	return lines
 }
@@ -88,19 +118,27 @@ func (m *Model) View() string {
 	case m.twoColumns():
 		left := fit(strings.Split(m.vp.View(), "\n"), m.leftWidth(), m.bodyHeight())
 		h := m.bodyHeight()
-		var right []string
-		if m.showMascot() {
-			// Une ligne vide au-dessus d'Octo et une colonne à sa droite :
-			// il ne touche ni les objectifs ni le bord.
-			top := h - MascotHeight - 1
-			right = fit(m.sideLines(m.rightWidth(), top), m.rightWidth(), top)
-			right = append(right, "")
-			right = append(right, m.petCorner(m.rightWidth()-1)...)
-			m.pet.place(m.leftWidth()+3+m.rightWidth()-1-MascotWidth, 1+h-MascotHeight)
-		} else {
-			right = fit(m.sideLines(m.rightWidth(), h), m.rightWidth(), h)
+		sw := m.sideWidth()
+		right := m.headLines(sw)
+		if !m.threeColumns() {
+			right = m.sideLines(sw, h)
 		}
-		right = fit(right, m.rightWidth(), h)
+		// Octo s'installe en bas à droite des objectifs, à côté du graphe,
+		// si les objectifs lui laissent la place (une ligne vide au-dessus).
+		if m.showMascot() && m.headCount(sw)+1 <= h-MascotHeight {
+			right = m.withPet(right, sw, h)
+			m.pet.place(m.leftWidth()+3+sw-1-MascotWidth, 1+h-MascotHeight)
+		} else {
+			m.pet.placed = false
+		}
+		right = fit(right, sw, h)
+		if m.threeColumns() {
+			gw := m.rightWidth() - sw - 3
+			g := fit(m.graphColumn(h), gw, h)
+			for i := range right {
+				right[i] += sDim.Render(" │ ") + g[i]
+			}
+		}
 		sep := sDim.Render(" │ ")
 		for i := range left {
 			body = append(body, left[i]+sep+right[i])
@@ -236,8 +274,8 @@ func (m *Model) nearText(n *engine.NearMiss) string {
 	return fmt.Sprintf(tr(m.lang, "near_"+n.Code), args...)
 }
 
-// sideLines remplit la colonne de droite : objectifs, indice, graphe.
-func (m *Model) sideLines(width, height int) []string {
+// headLines : le haut de la colonne de droite, objectifs et indice.
+func (m *Model) headLines(width int) []string {
 	lines := m.objectiveLines(width)
 	if m.busy {
 		lines = append(lines, "", sDim.Render(tr(m.lang, "preparing")))
@@ -247,6 +285,23 @@ func (m *Model) sideLines(width, height int) []string {
 		lines = append(lines, "", sWarn.Render(fmt.Sprintf(tr(m.lang, "hint"), m.hints, len(l.Hints))))
 		lines = append(lines, wrapText(l.Hints[m.hints-1], width, lipgloss.NewStyle(), sCode)...)
 	}
+	return lines
+}
+
+func (m *Model) headCount(width int) int { return len(m.headLines(width)) }
+
+// graphColumn : la colonne du graphe (terminaux larges).
+func (m *Model) graphColumn(height int) []string {
+	g := graphLines(m.lang, m.repo)
+	if len(g) > height-1 {
+		g = append(g[:max(0, height-2)], sDim.Render("⋮"))
+	}
+	return append([]string{sTitle.Render(tr(m.lang, "repo"))}, g...)
+}
+
+// sideLines remplit la colonne de droite : objectifs, indice, graphe.
+func (m *Model) sideLines(width, height int) []string {
+	lines := m.headLines(width)
 	// Le graphe n'apparaît que s'il reste au moins deux lignes.
 	if room := height - len(lines) - 2; room >= 1 {
 		lines = append(lines, "", sTitle.Render(tr(m.lang, "repo")))

@@ -58,3 +58,20 @@ func TestGraphLayout(t *testing.T) {
 		t.Fatalf("sans dépôt : %q", got)
 	}
 }
+
+// Le graphe reste visible avec Octo et un panneau de 14 lignes : à côté
+// d'Octo, ou dans sa propre colonne sur un terminal large.
+func TestGraphVisibleWithMascot(t *testing.T) {
+	for _, w := range []int{120, 180} {
+		m, _ := newTestModel(t, w, 14)
+		m.Update(m.open(m.cfg.Course.Index("m3-l9-defi"), true)())
+		pollNow(m)
+		v := plain(m)
+		if !m.showMascot() || !strings.Contains(v, "HEAD→main") && !strings.Contains(v, "feature/newsletter") {
+			t.Fatalf("largeur %d : graphe ou Octo absent :\n%s", w, v)
+		}
+		if w >= threeColumnsMin && !strings.Contains(v, "Crée la boutique") {
+			t.Fatalf("largeur %d : graphe complet attendu dans sa colonne :\n%s", w, v)
+		}
+	}
+}
