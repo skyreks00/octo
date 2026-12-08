@@ -1,14 +1,10 @@
-// Package board publie et lit le classement du défi du jour.
+// Package board parle au serveur du classement du défi du jour (un Worker
+// Cloudflare, voir server/). L'identité passe par GitHub : gg obtient un
+// jeton par le « device flow » (le joueur saisit un code sur github.com,
+// gg ne voit jamais son mot de passe), et le serveur vérifie ce jeton.
 //
-// Pas de serveur à faire tourner : le classement vit dans les issues d'un
-// dépôt GitHub public. Chaque défi a son issue (« gg #12 ») et chaque joueur
-// y publie son score en commentaire, sous son compte GitHub. La connexion
-// passe par le « device flow » : le joueur saisit un code sur github.com,
-// gg ne voit jamais son mot de passe.
-//
-// gg ne contacte le réseau que pour gg login, gg board et la publication
-// d'un score après connexion. Les scores sont déclaratifs, comme pour un
-// mot du jour : le classement est un jeu, pas un examen.
+// gg ne contacte le réseau que pour gg login, le classement, les groupes et
+// les parties classées du défi du jour.
 package board
 
 import (
@@ -21,27 +17,24 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"regexp"
-	"sort"
 	"strings"
 	"time"
 )
 
 // Valeurs par défaut, fixées à la compilation par les mainteneurs :
 //
-//	go build -ldflags "-X github.com/swilmus/gg/internal/board.ClientID=Iv1.xxx -X github.com/swilmus/gg/internal/board.Repo=owner/gg-classement"
+//	go build -ldflags "-X github.com/swilmus/gg/internal/board.ClientID=Ov23… -X github.com/swilmus/gg/internal/board.URL=https://gg-classement.<compte>.workers.dev"
 //
-// GG_GITHUB_CLIENT_ID et GG_BOARD_REPO les remplacent.
+// GG_GITHUB_CLIENT_ID et GG_BOARD_URL les remplacent.
 var (
 	ClientID = ""
-	Repo     = ""
+	URL      = ""
 )
 
 // Config décrit où se trouve le classement.
 type Config struct {
-	ClientID string // application GitHub (device flow activé)
-	Repo     string // dépôt public owner/nom qui héberge les issues
-	API      string // https://api.github.com
+	ClientID string // OAuth App GitHub, device flow activé
+	API      string // URL du serveur du classement
 	Web      string // https://github.com
 	Agent    string // User-Agent
 	HTTP     *http.Client
@@ -51,8 +44,7 @@ type Config struct {
 func DefaultConfig(agent string) Config {
 	return Config{
 		ClientID: or(os.Getenv("GG_GITHUB_CLIENT_ID"), ClientID),
-		Repo:     or(os.Getenv("GG_BOARD_REPO"), Repo),
-		API:      or(os.Getenv("GG_GITHUB_API"), "https://api.github.com"),
+		API:      strings.TrimRight(or(os.Getenv("GG_BOARD_URL"), URL), "/"),
 		Web:      or(os.Getenv("GG_GITHUB_WEB"), "https://github.com"),
 		Agent:    agent,
 		HTTP:     &http.Client{Timeout: 15 * time.Second},
@@ -66,96 +58,22 @@ func or(a, b string) string {
 	return b
 }
 
-// ErrDisabled signale une version de gg compilée sans classement.
-var ErrDisabled = errors.New("classement non configuré dans cette version de gg (voir « Classement » dans le README)")
-
-// ErrUnauthorized signale un jeton refusé par GitHub.
-var ErrUnauthorized = errors.New("connexion GitHub expirée ou révoquée : relance gg login")
-
-var repoRe = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
+// Erreurs remarquables.
+var (
+	ErrDisabled      = errors.New("classement non configuré dans cette version de gg (voir « Classement » dans le README)")
+	ErrUnauthorized  = errors.New("connexion GitHub expirée ou révoquée : relance gg login")
+	ErrAlreadyPlayed = errors.New("tu as déjà joué ce défi : un seul essai classé par jour")
+)
 
 // Check vérifie que le classement est configuré.
 func (c Config) Check() error {
-	if c.ClientID == "" || c.Repo == "" {
+	if c.ClientID == "" || c.API == "" {
 		return ErrDisabled
 	}
-	if !repoRe.MatchString(c.Repo) {
-		return fmt.Errorf("dépôt du classement invalide : %q (attendu owner/nom)", c.Repo)
+	if u, err := url.Parse(c.API); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+		return fmt.Errorf("adresse du classement invalide : %q", c.API)
 	}
 	return nil
-}
-
-// Score est le résultat publié pour un défi.
-type Score struct {
-	Number int    `json:"n"`
-	Puzzle string `json:"p"`
-	Secs   int    `json:"secs"`
-	Hints  int    `json:"hints"`
-	Stars  int    `json:"stars"`
-}
-
-func (s Score) valid() bool {
-	return s.Number > 0 && s.Secs > 0 && s.Hints >= 0 && s.Stars >= 1 && s.Stars <= 3
-}
-
-// Entry est une ligne du classement.
-type Entry struct {
-	Score
-	User string
-	At   time.Time
-}
-
-// Title est le titre de l'issue du défi n.
-func Title(n int) string { return fmt.Sprintf("gg #%d", n) }
-
-var payloadRe = regexp.MustCompile(`<!-- gg (\{[^\n]*?\}) -->`)
-
-// Comment écrit le commentaire publié : lisible sur GitHub, avec le score
-// en JSON dans un commentaire HTML invisible.
-func Comment(s Score, text string) string {
-	data, _ := json.Marshal(struct {
-		V int `json:"v"`
-		Score
-	}{1, s})
-	return fmt.Sprintf("%s\n\n<!-- gg %s -->\n", text, data)
-}
-
-// ParseComment relit un score publié.
-func ParseComment(body string) (Score, bool) {
-	m := payloadRe.FindStringSubmatch(body)
-	if m == nil {
-		return Score{}, false
-	}
-	var s Score
-	if err := json.Unmarshal([]byte(m[1]), &s); err != nil || !s.valid() {
-		return Score{}, false
-	}
-	return s, true
-}
-
-// Sort range le classement : plus d'étoiles (moins d'indices), puis le
-// temps le plus court, puis le premier publié.
-func Sort(entries []Entry) {
-	sort.SliceStable(entries, func(i, j int) bool {
-		a, b := entries[i], entries[j]
-		if a.Stars != b.Stars {
-			return a.Stars > b.Stars
-		}
-		if a.Secs != b.Secs {
-			return a.Secs < b.Secs
-		}
-		return a.At.Before(b.At)
-	})
-}
-
-// Rank renvoie la place de user (1 = premier), ou 0.
-func Rank(entries []Entry, user string) int {
-	for i, e := range entries {
-		if strings.EqualFold(e.User, user) {
-			return i + 1
-		}
-	}
-	return 0
 }
 
 // --- Connexion (device flow) ---
@@ -255,30 +173,26 @@ func (c Config) form(ctx context.Context, path string, values url.Values, out an
 	return json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(out)
 }
 
-// --- API GitHub ---
+// --- Serveur du classement ---
 
-// api appelle l'API REST. token peut être vide (lecture publique).
-func (c Config) api(ctx context.Context, method, path, token string, in, out any) (http.Header, error) {
+// call appelle le serveur. token peut être vide (lecture publique).
+func (c Config) call(ctx context.Context, method, path, token string, in, out any) error {
+	if err := c.Check(); err != nil {
+		return err
+	}
 	var body io.Reader
 	if in != nil {
 		data, err := json.Marshal(in)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		body = bytes.NewReader(data)
 	}
-	u := path
-	if !strings.HasPrefix(path, "http") {
-		u = c.API + path
-	} else if !strings.HasPrefix(path, c.API+"/") {
-		return nil, fmt.Errorf("lien de pagination inattendu : %s", path)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, u, body)
+	req, err := http.NewRequestWithContext(ctx, method, c.API+path, body)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", c.Agent)
 	if in != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -288,192 +202,161 @@ func (c Config) api(ctx context.Context, method, path, token string, in, out any
 	}
 	res, err := c.HTTP.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("GitHub injoignable : %w", err)
+		return fmt.Errorf("classement injoignable : %w", err)
 	}
 	defer res.Body.Close()
-	switch {
-	case res.StatusCode == http.StatusUnauthorized:
-		return nil, ErrUnauthorized
-	case res.StatusCode == http.StatusForbidden && res.Header.Get("X-RateLimit-Remaining") == "0":
-		return nil, errors.New("limite de requêtes GitHub atteinte, réessaie plus tard (ou connecte-toi : gg login)")
-	case res.StatusCode == http.StatusNotFound:
-		return nil, fmt.Errorf("dépôt du classement %s introuvable (ou application non installée dessus)", c.Repo)
-	case res.StatusCode >= 300:
-		msg, _ := io.ReadAll(io.LimitReader(res.Body, 512))
-		return nil, fmt.Errorf("GitHub : %s %s", res.Status, strings.TrimSpace(string(msg)))
+	data, err := io.ReadAll(io.LimitReader(res.Body, 4<<20))
+	if err != nil {
+		return err
+	}
+	if res.StatusCode >= 300 {
+		var e struct {
+			Error string `json:"error"`
+		}
+		_ = json.Unmarshal(data, &e)
+		switch {
+		case res.StatusCode == http.StatusUnauthorized:
+			return ErrUnauthorized
+		case res.StatusCode == http.StatusConflict && path == "/v1/start":
+			return ErrAlreadyPlayed
+		case e.Error != "":
+			return errors.New(e.Error)
+		}
+		return fmt.Errorf("classement : %s", res.Status)
 	}
 	if out != nil {
-		if err := json.NewDecoder(io.LimitReader(res.Body, 8<<20)).Decode(out); err != nil {
-			return nil, err
-		}
-	}
-	return res.Header, nil
-}
-
-// User renvoie le pseudo GitHub du jeton.
-func (c Config) User(ctx context.Context, token string) (string, error) {
-	var u struct {
-		Login string `json:"login"`
-	}
-	if _, err := c.api(ctx, http.MethodGet, "/user", token, nil, &u); err != nil {
-		return "", err
-	}
-	if u.Login == "" {
-		return "", errors.New("GitHub n'a pas renvoyé de pseudo")
-	}
-	return u.Login, nil
-}
-
-type issue struct {
-	Number      int       `json:"number"`
-	Title       string    `json:"title"`
-	PullRequest *struct{} `json:"pull_request"`
-}
-
-type comment struct {
-	Body      string    `json:"body"`
-	CreatedAt time.Time `json:"created_at"`
-	User      struct {
-		Login string `json:"login"`
-		Type  string `json:"type"`
-	} `json:"user"`
-}
-
-// maxPages borne la pagination (100 éléments par page).
-const maxPages = 10
-
-var nextRe = regexp.MustCompile(`<([^>]+)>;\s*rel="next"`)
-
-// pages suit la pagination de l'API à partir de path.
-func (c Config) pages(ctx context.Context, path, token string, each func(json.RawMessage) error) error {
-	for i := 0; path != "" && i < maxPages; i++ {
-		var items []json.RawMessage
-		h, err := c.api(ctx, http.MethodGet, path, token, nil, &items)
-		if err != nil {
-			return err
-		}
-		for _, it := range items {
-			if err := each(it); err != nil {
-				return err
-			}
-		}
-		path = ""
-		if m := nextRe.FindStringSubmatch(h.Get("Link")); m != nil {
-			path = m[1]
-		}
+		return json.Unmarshal(data, out)
 	}
 	return nil
 }
 
-// issues renvoie les issues du défi n, de la plus ancienne à la plus
-// récente. Il y en a normalement une ; deux joueurs qui l'ont créée en même
-// temps en font deux, et leurs commentaires comptent tous.
-func (c Config) issues(ctx context.Context, n int, token string) ([]int, error) {
-	var nums []int
-	path := fmt.Sprintf("/repos/%s/issues?state=all&sort=created&direction=desc&per_page=100", c.Repo)
-	// Les issues récentes suffisent : celle du jour est parmi les dernières.
-	var items []issue
-	if _, err := c.api(ctx, http.MethodGet, path, token, nil, &items); err != nil {
-		return nil, err
+// Me renvoie le pseudo GitHub du jeton, vérifié par le serveur (qui refuse
+// les comptes trop récents ou exclus).
+func (c Config) Me(ctx context.Context, token string) (string, error) {
+	var me struct {
+		Login string `json:"login"`
 	}
-	for _, it := range items {
-		if it.Title == Title(n) && it.PullRequest == nil {
-			nums = append(nums, it.Number)
-		}
+	if err := c.call(ctx, http.MethodGet, "/v1/me", token, nil, &me); err != nil {
+		return "", err
 	}
-	sort.Ints(nums)
-	return nums, nil
+	return me.Login, nil
 }
 
-// Fetch lit le classement du défi n. Seul le premier score de chaque joueur
-// compte ; les scores d'un autre modèle de défi (autre version de gg) sont
-// ignorés si puzzle est donné.
-func (c Config) Fetch(ctx context.Context, token string, n int, puzzle string) ([]Entry, error) {
-	if err := c.Check(); err != nil {
-		return nil, err
-	}
-	nums, err := c.issues(ctx, n, token)
-	if err != nil {
-		return nil, err
-	}
-	var all []Entry
-	for _, num := range nums {
-		path := fmt.Sprintf("/repos/%s/issues/%d/comments?per_page=100", c.Repo, num)
-		err := c.pages(ctx, path, token, func(raw json.RawMessage) error {
-			var cm comment
-			if json.Unmarshal(raw, &cm) != nil || cm.User.Type == "Bot" {
-				return nil
-			}
-			s, ok := ParseComment(cm.Body)
-			if !ok || s.Number != n || (puzzle != "" && s.Puzzle != puzzle) {
-				return nil
-			}
-			all = append(all, Entry{Score: s, User: cm.User.Login, At: cm.CreatedAt})
-			return nil
-		})
-		if err != nil {
-			return nil, err
-		}
-	}
-	sort.SliceStable(all, func(i, j int) bool { return all[i].At.Before(all[j].At) })
-	seen := map[string]bool{}
-	var entries []Entry
-	for _, e := range all {
-		if key := strings.ToLower(e.User); !seen[key] {
-			seen[key] = true
-			entries = append(entries, e)
-		}
-	}
-	Sort(entries)
-	return entries, nil
+// Attempt est une partie classée : graine et départ donnés par le serveur.
+type Attempt struct {
+	N       int    `json:"n"`
+	Puzzle  string `json:"puzzle"`
+	Seed    uint32 `json:"seed"`
+	Started int64  `json:"started"` // ms, horloge du serveur
+	Now     int64  `json:"now"`
 }
 
-// Submit publie le score de user, sauf s'il l'a déjà fait (un seul essai
-// par défi), et renvoie le classement à jour.
-func (c Config) Submit(ctx context.Context, token, user string, s Score, text string) ([]Entry, error) {
-	if !s.valid() {
-		return nil, fmt.Errorf("score invalide : %+v", s)
-	}
-	entries, err := c.Fetch(ctx, token, s.Number, "")
-	if err != nil {
+// Start commence (ou reprend) la partie classée du défi n.
+func (c Config) Start(ctx context.Context, token string, n int) (*Attempt, error) {
+	var a Attempt
+	if err := c.call(ctx, http.MethodPost, "/v1/start", token, map[string]int{"n": n}, &a); err != nil {
 		return nil, err
 	}
-	if Rank(entries, user) > 0 {
-		return c.filter(entries, s.Puzzle), nil
+	if a.Seed == 0 || a.Puzzle == "" {
+		return nil, errors.New("réponse du classement inattendue")
 	}
-	nums, err := c.issues(ctx, s.Number, token)
-	if err != nil {
-		return nil, err
-	}
-	var num int
-	if len(nums) > 0 {
-		num = nums[0]
-	} else {
-		var created issue
-		body := map[string]string{
-			"title": Title(s.Number),
-			"body":  "Classement du défi du jour **" + Title(s.Number) + "**. Les scores sont publiés par `gg daily` : un commentaire par joueur.",
-		}
-		if _, err := c.api(ctx, http.MethodPost, "/repos/"+c.Repo+"/issues", token, body, &created); err != nil {
-			return nil, err
-		}
-		num = created.Number
-	}
-	path := fmt.Sprintf("/repos/%s/issues/%d/comments", c.Repo, num)
-	if _, err := c.api(ctx, http.MethodPost, path, token, map[string]string{"body": Comment(s, text)}, nil); err != nil {
-		return nil, err
-	}
-	entries = append(entries, Entry{Score: s, User: user, At: time.Now()})
-	Sort(entries)
-	return c.filter(entries, s.Puzzle), nil
+	return &a, nil
 }
 
-func (c Config) filter(entries []Entry, puzzle string) []Entry {
-	var out []Entry
-	for _, e := range entries {
-		if e.Puzzle == puzzle {
-			out = append(out, e)
-		}
+// Result est le résultat enregistré par le serveur.
+type Result struct {
+	N      int    `json:"n"`
+	Puzzle string `json:"puzzle"`
+	Secs   int    `json:"secs"`
+	Hints  int    `json:"hints"`
+	Stars  int    `json:"stars"`
+	Rank   int    `json:"rank"`
+	Total  int    `json:"total"`
+}
+
+// Finish termine la partie : le serveur vérifie les preuves et chronomètre.
+func (c Config) Finish(ctx context.Context, token string, n, hints int, proofs []string) (*Result, error) {
+	var r Result
+	if proofs == nil {
+		proofs = []string{}
 	}
-	return out
+	in := map[string]any{"n": n, "hints": hints, "proofs": proofs}
+	if err := c.call(ctx, http.MethodPost, "/v1/finish", token, in, &r); err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
+// Group est un groupe de joueurs (une promo, une équipe…).
+type Group struct {
+	Code    string `json:"code"`
+	Name    string `json:"name"`
+	Members int    `json:"members"`
+}
+
+// Entry est une ligne du classement.
+type Entry struct {
+	Login string `json:"login"`
+	Secs  int    `json:"secs"`
+	Hints int    `json:"hints"`
+	Stars int    `json:"stars"`
+	Rank  int    `json:"rank"`
+}
+
+// Board est le classement d'un défi, général ou d'un groupe.
+type Board struct {
+	N       int     `json:"n"`
+	Puzzle  string  `json:"puzzle"`
+	Group   *Group  `json:"group"`
+	Entries []Entry `json:"entries"`
+	Total   int     `json:"total"`
+	Me      *Entry  `json:"me"`
+}
+
+// Board lit le classement du défi n (0 : celui du jour), éventuellement
+// restreint à un groupe.
+func (c Config) Board(ctx context.Context, token string, n int, group string) (*Board, error) {
+	q := url.Values{}
+	if n > 0 {
+		q.Set("n", fmt.Sprint(n))
+	}
+	if group != "" {
+		q.Set("group", group)
+	}
+	var b Board
+	if err := c.call(ctx, http.MethodGet, "/v1/board?"+q.Encode(), token, nil, &b); err != nil {
+		return nil, err
+	}
+	for i := range b.Entries {
+		b.Entries[i].Rank = i + 1
+	}
+	return &b, nil
+}
+
+// Groups liste les groupes du joueur.
+func (c Config) Groups(ctx context.Context, token string) ([]Group, error) {
+	var out struct {
+		Groups []Group `json:"groups"`
+	}
+	err := c.call(ctx, http.MethodGet, "/v1/groups", token, nil, &out)
+	return out.Groups, err
+}
+
+// CreateGroup crée un groupe ; son code sert à le rejoindre.
+func (c Config) CreateGroup(ctx context.Context, token, name string) (*Group, error) {
+	var g Group
+	err := c.call(ctx, http.MethodPost, "/v1/groups", token, map[string]string{"name": name}, &g)
+	return &g, err
+}
+
+// JoinGroup rejoint un groupe par son code.
+func (c Config) JoinGroup(ctx context.Context, token, code string) (*Group, error) {
+	var g Group
+	err := c.call(ctx, http.MethodPost, "/v1/groups/join", token, map[string]string{"code": code}, &g)
+	return &g, err
+}
+
+// LeaveGroup quitte un groupe.
+func (c Config) LeaveGroup(ctx context.Context, token, code string) error {
+	return c.call(ctx, http.MethodPost, "/v1/groups/leave", token, map[string]string{"code": code}, nil)
 }

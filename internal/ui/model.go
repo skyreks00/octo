@@ -40,10 +40,13 @@ type Config struct {
 
 // Daily configure le mode défi du jour.
 type Daily struct {
+	// Challenge.Seed non nul : partie classée (graine donnée par le serveur).
 	Challenge *daily.Challenge
-	// Publish publie le score et renvoie le message à afficher (rang…) ;
-	// nil quand le joueur n'est pas connecté.
+	// Publish envoie le résultat d'une partie classée et renvoie le message
+	// à afficher (rang…) ; nil hors classement.
 	Publish func(*progress.Daily) (string, error)
+	// Note explique pourquoi la partie n'est pas classée (affichée à l'ouverture).
+	Note string
 }
 
 // Model est le modèle Bubble Tea.
@@ -126,12 +129,16 @@ func (m *Model) daily() *progress.Daily {
 		return nil
 	}
 	c := m.cfg.Daily.Challenge
-	return m.cfg.Progress.StartDaily(c.Number, c.Puzzle, time.Now())
+	return m.cfg.Progress.StartDaily(c.Number, c.Puzzle, c.Seed, time.Now())
 }
 
 // Init prépare le bac à sable de la leçon courante sans l'effacer.
 func (m *Model) Init() tea.Cmd {
-	return m.open(m.idx, false)
+	cmd := m.open(m.idx, false)
+	if m.cfg.Daily != nil && m.cfg.Daily.Note != "" {
+		cmd = tea.Batch(cmd, m.setFlash(m.cfg.Daily.Note))
+	}
+	return cmd
 }
 
 // open ouvre la leçon i. fresh efface le bac à sable et relance le shell.
@@ -378,10 +385,13 @@ func (m *Model) completeDaily() tea.Cmd {
 	}
 	fmt.Fprintf(&b, "```\n%s\n```\n\n", share)
 	b.WriteString(c.Lesson.Recap)
-	if m.cfg.Daily.Publish != nil {
+	switch {
+	case d.Ranked():
 		b.WriteString(tr(m.lang, "daily_board"))
-	} else {
+	case m.cfg.Daily.Publish == nil && m.cfg.Daily.Note == "":
 		b.WriteString(tr(m.lang, "daily_login"))
+	default:
+		b.WriteString(tr(m.lang, "daily_unranked"))
 	}
 	m.setContent(b.String())
 
@@ -397,6 +407,17 @@ func (m *Model) completeDaily() tea.Cmd {
 		parts = append(parts, fmt.Sprintf(tr(m.lang, "level_up"), level))
 	}
 	cmd := m.setFlash(strings.Join(parts, " · "))
+	if !d.Ranked() {
+		return cmd
+	}
+	// Les preuves sont calculées tout de suite, sur le dépôt réussi, et
+	// gardées pour republier plus tard si le serveur ne répond pas.
+	proofs, err := daily.Prove(m.sb, c)
+	if err != nil {
+		return tea.Batch(cmd, m.setFlash(fmt.Sprintf(tr(m.lang, "publish_failed"), err)))
+	}
+	d.Proofs = proofs
+	_ = m.cfg.Progress.Save()
 	if publish := m.cfg.Daily.Publish; publish != nil && !d.Published {
 		snapshot := *d
 		cmd = tea.Batch(cmd, func() tea.Msg {

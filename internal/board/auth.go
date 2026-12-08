@@ -14,7 +14,7 @@ const AuthFile = "auth.json"
 type Auth struct {
 	User  string `json:"user"`
 	Token string `json:"token"`
-	Repo  string `json:"repo"` // dépôt du classement au moment de la connexion
+	URL   string `json:"url"` // serveur du classement au moment de la connexion
 }
 
 // LoadAuth lit la connexion ; nil si le joueur n'est pas connecté.

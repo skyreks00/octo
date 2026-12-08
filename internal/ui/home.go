@@ -1,0 +1,729 @@
+package ui
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/charmbracelet/bubbles/textinput"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/swilmus/gg/internal/board"
+	"github.com/swilmus/gg/internal/daily"
+	"github.com/swilmus/gg/internal/lesson"
+	"github.com/swilmus/gg/internal/progress"
+)
+
+// HomeAction est ce que le joueur a choisi sur l'écran d'accueil.
+type HomeAction int
+
+// Choix possibles.
+const (
+	HomeQuit HomeAction = iota
+	HomeCourse
+	HomeDaily
+)
+
+// HomeConfig regroupe ce dont l'écran d'accueil a besoin.
+type HomeConfig struct {
+	Course   *lesson.Course
+	Progress *progress.State
+	Daily    *daily.Challenge // défi du jour (tirage hors classement, pour le titre)
+	Board    board.Config
+	Auth     *board.Auth // nil : pas connecté
+	// SaveAuth et DeleteAuth enregistrent ou oublient la connexion ;
+	// AfterLogin renvoie les résultats en attente.
+	SaveAuth   func(*board.Auth) error
+	DeleteAuth func() error
+	AfterLogin func(*board.Auth)
+	// Notice s'affiche à l'ouverture (erreur de la session précédente…).
+	Notice  string
+	Version string
+}
+
+type homeScreen int
+
+const (
+	screenMenu homeScreen = iota
+	screenBoard
+	screenGroups
+	screenLogin
+)
+
+type menuItem int
+
+const (
+	itemCourse menuItem = iota
+	itemDaily
+	itemBoard
+	itemGroups
+	itemAccount
+	itemQuit
+)
+
+// Home est l'écran d'accueil de gg.
+type Home struct {
+	cfg    HomeConfig
+	lang   string
+	action HomeAction
+
+	screen        homeScreen
+	cursor        int
+	width, height int
+	flash         string
+	flashID       int
+
+	// Classement : onglet 0 = général, puis un onglet par groupe.
+	boardN   int
+	boardTab int
+	boardGen int
+	boardRes *board.Board
+	boardErr error
+	loading  bool
+
+	groups     []board.Group
+	groupsErr  error
+	groupCur   int
+	input      textinput.Model
+	inputMode  string // "", "create", "join", "leave"
+	loginCode  *board.DeviceCode
+	loginCtx   context.Context
+	loginStop  context.CancelFunc
+	loginError error
+}
+
+type (
+	boardMsg struct {
+		gen int
+		b   *board.Board
+		err error
+	}
+	groupsMsg struct {
+		gs  []board.Group
+		err error
+	}
+	groupDoneMsg struct {
+		text string
+		err  error
+	}
+	loginCodeMsg struct {
+		dc  *board.DeviceCode
+		err error
+	}
+	loginDoneMsg struct {
+		auth *board.Auth
+		err  error
+	}
+)
+
+// NewHome crée l'écran d'accueil.
+func NewHome(cfg HomeConfig) *Home {
+	in := textinput.New()
+	in.CharLimit = 40
+	return &Home{cfg: cfg, lang: cfg.Course.Lang, boardN: cfg.Daily.Number, input: in, flash: cfg.Notice}
+}
+
+// RunHome affiche l'écran d'accueil et renvoie le choix du joueur.
+func RunHome(cfg HomeConfig) (HomeAction, error) {
+	h := NewHome(cfg)
+	if _, err := tea.NewProgram(h, tea.WithAltScreen()).Run(); err != nil {
+		return HomeQuit, err
+	}
+	return h.action, nil
+}
+
+// Init charge les groupes du joueur connecté (pour les onglets du classement).
+func (h *Home) Init() tea.Cmd { return h.loadGroups() }
+
+func (h *Home) online() bool { return h.cfg.Board.Check() == nil }
+
+func (h *Home) token() string {
+	if h.cfg.Auth == nil {
+		return ""
+	}
+	return h.cfg.Auth.Token
+}
+
+func ctx20() (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.Background(), 20*time.Second)
+}
+
+func (h *Home) loadGroups() tea.Cmd {
+	if !h.online() || h.cfg.Auth == nil {
+		return nil
+	}
+	cfg, token := h.cfg.Board, h.token()
+	return func() tea.Msg {
+		ctx, cancel := ctx20()
+		defer cancel()
+		gs, err := cfg.Groups(ctx, token)
+		return groupsMsg{gs, err}
+	}
+}
+
+func (h *Home) loadBoard() tea.Cmd {
+	h.boardGen++
+	h.loading, h.boardErr = true, nil
+	cfg, token, n, gen := h.cfg.Board, h.token(), h.boardN, h.boardGen
+	code := ""
+	if h.boardTab > 0 && h.boardTab <= len(h.groups) {
+		code = h.groups[h.boardTab-1].Code
+	}
+	return func() tea.Msg {
+		ctx, cancel := ctx20()
+		defer cancel()
+		b, err := cfg.Board(ctx, token, n, code)
+		return boardMsg{gen, b, err}
+	}
+}
+
+func (h *Home) setFlash(s string) tea.Cmd {
+	h.flashID++
+	h.flash = s
+	id := h.flashID
+	return tea.Tick(5*time.Second, func(time.Time) tea.Msg { return flashOffMsg{id} })
+}
+
+// Update traite les messages.
+func (h *Home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		h.width, h.height = msg.Width, msg.Height
+		h.input.Width = min(40, max(10, msg.Width-30))
+	case flashOffMsg:
+		if msg.id == h.flashID {
+			h.flash = ""
+		}
+	case boardMsg:
+		if msg.gen == h.boardGen {
+			h.loading, h.boardRes, h.boardErr = false, msg.b, msg.err
+		}
+	case groupsMsg:
+		h.groups, h.groupsErr = msg.gs, msg.err
+		if h.groupCur >= len(h.groups) {
+			h.groupCur = max(0, len(h.groups)-1)
+		}
+	case groupDoneMsg:
+		if msg.err != nil {
+			return h, h.setFlash("✘ " + msg.err.Error())
+		}
+		return h, tea.Batch(h.setFlash(msg.text), h.loadGroups())
+	case loginCodeMsg:
+		if msg.err != nil {
+			h.loginError = msg.err
+			return h, nil
+		}
+		h.loginCode = msg.dc
+		return h, h.waitLogin(msg.dc)
+	case loginDoneMsg:
+		if h.screen != screenLogin {
+			return h, nil // connexion annulée entre-temps
+		}
+		if msg.err != nil {
+			h.loginError = msg.err
+			return h, nil
+		}
+		h.cfg.Auth = msg.auth
+		if h.cfg.SaveAuth != nil {
+			if err := h.cfg.SaveAuth(msg.auth); err != nil {
+				h.loginError = err
+				return h, nil
+			}
+		}
+		if h.cfg.AfterLogin != nil {
+			h.cfg.AfterLogin(msg.auth)
+		}
+		h.screen = screenMenu
+		return h, tea.Batch(h.setFlash(fmt.Sprintf(tr(h.lang, "home_logged_in"), msg.auth.User)), h.loadGroups())
+	case tea.KeyMsg:
+		if msg.String() == "ctrl+c" {
+			h.action = HomeQuit
+			return h, tea.Quit
+		}
+		if h.inputMode != "" {
+			return h, h.inputKey(msg)
+		}
+		switch h.screen {
+		case screenMenu:
+			return h, h.menuKey(msg)
+		case screenBoard:
+			return h, h.boardKey(msg)
+		case screenGroups:
+			return h, h.groupsKey(msg)
+		case screenLogin:
+			if k := msg.String(); k == "esc" || k == "q" {
+				h.cancelLogin()
+			}
+		}
+	}
+	return h, nil
+}
+
+func (h *Home) items() []menuItem {
+	return []menuItem{itemCourse, itemDaily, itemBoard, itemGroups, itemAccount, itemQuit}
+}
+
+func (h *Home) menuKey(k tea.KeyMsg) tea.Cmd {
+	items := h.items()
+	switch k.String() {
+	case "up", "k":
+		h.cursor = (h.cursor + len(items) - 1) % len(items)
+	case "down", "j", "tab":
+		h.cursor = (h.cursor + 1) % len(items)
+	case "q", "esc":
+		h.action = HomeQuit
+		return tea.Quit
+	case "c":
+		return h.choose(itemCourse)
+	case "d":
+		return h.choose(itemDaily)
+	case "enter", " ", "right", "l":
+		return h.choose(items[h.cursor])
+	}
+	return nil
+}
+
+func (h *Home) choose(it menuItem) tea.Cmd {
+	needOnline := func() bool {
+		if !h.online() {
+			h.flash = tr(h.lang, "home_offline")
+			return false
+		}
+		return true
+	}
+	switch it {
+	case itemCourse:
+		h.action = HomeCourse
+		return tea.Quit
+	case itemDaily:
+		h.action = HomeDaily
+		return tea.Quit
+	case itemQuit:
+		h.action = HomeQuit
+		return tea.Quit
+	case itemBoard:
+		if needOnline() {
+			h.screen, h.boardTab, h.boardN = screenBoard, 0, h.cfg.Daily.Number
+			return h.loadBoard()
+		}
+	case itemGroups:
+		if !needOnline() {
+			return nil
+		}
+		if h.cfg.Auth == nil {
+			return h.setFlash(tr(h.lang, "home_need_login"))
+		}
+		h.screen = screenGroups
+		return h.loadGroups()
+	case itemAccount:
+		if !needOnline() {
+			return nil
+		}
+		if h.cfg.Auth != nil {
+			if h.cfg.DeleteAuth != nil {
+				_ = h.cfg.DeleteAuth()
+			}
+			h.cfg.Auth, h.groups = nil, nil
+			return h.setFlash(tr(h.lang, "home_logged_out"))
+		}
+		return h.startLogin()
+	}
+	return nil
+}
+
+func (h *Home) startLogin() tea.Cmd {
+	h.screen, h.loginCode, h.loginError = screenLogin, nil, nil
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+	h.loginCtx, h.loginStop = ctx, cancel
+	cfg := h.cfg.Board
+	return func() tea.Msg {
+		dc, err := cfg.StartLogin(ctx)
+		return loginCodeMsg{dc, err}
+	}
+}
+
+func (h *Home) waitLogin(dc *board.DeviceCode) tea.Cmd {
+	cfg, ctx := h.cfg.Board, h.loginCtx
+	return func() tea.Msg {
+		token, err := cfg.WaitToken(ctx, dc)
+		if err != nil {
+			return loginDoneMsg{err: err}
+		}
+		ctx2, cancel := ctx20()
+		defer cancel()
+		user, err := cfg.Me(ctx2, token)
+		if err != nil {
+			return loginDoneMsg{err: err}
+		}
+		return loginDoneMsg{auth: &board.Auth{User: user, Token: token, URL: cfg.API}}
+	}
+}
+
+func (h *Home) cancelLogin() {
+	if h.loginStop != nil {
+		h.loginStop()
+		h.loginStop = nil
+	}
+	h.screen = screenMenu
+}
+
+func (h *Home) boardKey(k tea.KeyMsg) tea.Cmd {
+	tabs := 1 + len(h.groups)
+	switch k.String() {
+	case "esc", "q", "backspace":
+		h.screen = screenMenu
+	case "tab", "down", "j":
+		h.boardTab = (h.boardTab + 1) % tabs
+		return h.loadBoard()
+	case "shift+tab", "up", "k":
+		h.boardTab = (h.boardTab + tabs - 1) % tabs
+		return h.loadBoard()
+	case "left", "h":
+		if h.boardN > 1 {
+			h.boardN--
+			return h.loadBoard()
+		}
+	case "right", "l":
+		if h.boardN < h.cfg.Daily.Number {
+			h.boardN++
+			return h.loadBoard()
+		}
+	case "r":
+		return h.loadBoard()
+	}
+	return nil
+}
+
+func (h *Home) groupsKey(k tea.KeyMsg) tea.Cmd {
+	switch k.String() {
+	case "esc", "q", "backspace":
+		h.screen = screenMenu
+	case "up", "k":
+		if h.groupCur > 0 {
+			h.groupCur--
+		}
+	case "down", "j":
+		if h.groupCur < len(h.groups)-1 {
+			h.groupCur++
+		}
+	case "n", "c":
+		return h.ask("create", tr(h.lang, "home_group_name"))
+	case "a":
+		return h.ask("join", tr(h.lang, "home_group_code"))
+	case "x", "delete":
+		if len(h.groups) > 0 {
+			return h.ask("leave", fmt.Sprintf(tr(h.lang, "home_group_leave"), h.groups[h.groupCur].Name))
+		}
+	case "enter":
+		if len(h.groups) > 0 {
+			h.screen, h.boardTab, h.boardN = screenBoard, h.groupCur+1, h.cfg.Daily.Number
+			return h.loadBoard()
+		}
+	}
+	return nil
+}
+
+func (h *Home) ask(mode, prompt string) tea.Cmd {
+	h.inputMode = mode
+	h.input.Prompt = prompt + " "
+	h.input.SetValue("")
+	return h.input.Focus()
+}
+
+func (h *Home) inputKey(k tea.KeyMsg) tea.Cmd {
+	switch k.String() {
+	case "esc":
+		h.inputMode = ""
+		h.input.Blur()
+		return nil
+	case "enter":
+		mode, value := h.inputMode, strings.TrimSpace(h.input.Value())
+		h.inputMode = ""
+		h.input.Blur()
+		return h.groupAction(mode, value)
+	}
+	var cmd tea.Cmd
+	h.input, cmd = h.input.Update(k)
+	return cmd
+}
+
+func (h *Home) groupAction(mode, value string) tea.Cmd {
+	cfg, token, lang := h.cfg.Board, h.token(), h.lang
+	var code string
+	if len(h.groups) > 0 {
+		code = h.groups[h.groupCur].Code
+	}
+	switch {
+	case mode == "leave" && !strings.HasPrefix(strings.ToLower(value), "o") && !strings.HasPrefix(strings.ToLower(value), "y"):
+		return nil
+	case mode != "leave" && value == "":
+		return nil
+	}
+	return func() tea.Msg {
+		ctx, cancel := ctx20()
+		defer cancel()
+		switch mode {
+		case "create":
+			g, err := cfg.CreateGroup(ctx, token, value)
+			if err != nil {
+				return groupDoneMsg{err: err}
+			}
+			return groupDoneMsg{text: fmt.Sprintf(tr(lang, "home_group_created"), g.Name, g.Code)}
+		case "join":
+			g, err := cfg.JoinGroup(ctx, token, value)
+			if err != nil {
+				return groupDoneMsg{err: err}
+			}
+			return groupDoneMsg{text: fmt.Sprintf(tr(lang, "home_group_joined"), g.Name, g.Members)}
+		default:
+			return groupDoneMsg{text: tr(lang, "home_group_left"), err: cfg.LeaveGroup(ctx, token, code)}
+		}
+	}
+}
+
+// --- rendu ---
+
+// View dessine l'écran d'accueil.
+func (h *Home) View() string {
+	if h.width == 0 {
+		return ""
+	}
+	w := min(h.width, 90)
+	var body []string
+	switch h.screen {
+	case screenMenu:
+		body = h.menuView(w)
+	case screenBoard:
+		body = h.boardView(w)
+	case screenGroups:
+		body = h.groupsView(w)
+	case screenLogin:
+		body = h.loginView(w)
+	}
+	lines := append([]string{h.headerView(w), ""}, body...)
+	footer := sDim.Render(h.keys())
+	switch {
+	case h.inputMode != "":
+		footer = h.input.View()
+	case h.flash != "":
+		footer = sWarn.Render(h.flash)
+		if strings.HasPrefix(h.flash, "✔") {
+			footer = sOKBold.Render(h.flash)
+		}
+	}
+	lines = fit(lines, w, max(1, h.height-2))
+	lines = append(lines, "", footer)
+	pad := strings.Repeat(" ", max(0, (h.width-w)/2))
+	for i := range lines {
+		lines[i] = pad + lines[i]
+	}
+	return strings.Join(fit(lines, h.width, h.height), "\n")
+}
+
+func (h *Home) keys() string {
+	switch h.screen {
+	case screenBoard:
+		return tr(h.lang, "home_keys_board")
+	case screenGroups:
+		return tr(h.lang, "home_keys_groups")
+	case screenLogin:
+		return tr(h.lang, "home_keys_login")
+	}
+	return tr(h.lang, "home_keys")
+}
+
+func (h *Home) headerView(w int) string {
+	p := h.cfg.Progress
+	xp := p.TotalXP()
+	level, into, need := progress.Level(xp)
+	left := sTitle.Render(" gg ") + sDim.Render(tr(h.lang, "home_tagline"))
+	right := sTitle.Render(fmt.Sprintf(tr(h.lang, "level"), level)) + " " + bar(into, need, 8) + sDim.Render(fmt.Sprintf(" %d XP", xp))
+	if s := p.CurrentStreak(time.Now()); s > 0 {
+		right = sWarn.Render(fmt.Sprintf("🔥%d", s)) + sDim.Render(" · ") + right
+	}
+	if h.cfg.Auth != nil {
+		right = sOK.Render("@"+h.cfg.Auth.User) + sDim.Render(" · ") + right
+	}
+	return spread(left, right+" ", w)
+}
+
+func (h *Home) menuView(w int) []string {
+	p := h.cfg.Progress
+	done := 0
+	var ids []string
+	for _, l := range h.cfg.Course.Lessons {
+		ids = append(ids, l.ID)
+		if p.Done(l.ID) {
+			done++
+		}
+	}
+	resume := h.cfg.Course.Lessons[max(0, h.cfg.Course.Index(p.Resume(ids)))]
+	courseDesc := fmt.Sprintf(tr(h.lang, "home_course_desc"), resume.Module, resume.Number, resume.Title) +
+		sDim.Render(fmt.Sprintf("  %d/%d ", done, len(ids))) + bar(done, len(ids), 10)
+
+	c := h.cfg.Daily
+	d := p.Daily[c.Number]
+	dailyDesc := c.Lesson.Title + sDim.Render(" · ")
+	switch {
+	case d.Solved():
+		dailyDesc += sOK.Render(fmt.Sprintf(tr(h.lang, "home_daily_done"), daily.Duration(d.Secs))) + " " + starsStyled(d.Stars)
+	case d != nil:
+		dailyDesc += sWarn.Render(tr(h.lang, "home_daily_started"))
+	default:
+		dailyDesc += sWarn.Render(tr(h.lang, "home_daily_todo"))
+	}
+	if s := p.DailyStreak(c.Number); s > 0 {
+		dailyDesc += sWarn.Render(fmt.Sprintf("  🔥%d", s))
+	}
+	if h.cfg.Auth != nil && !d.Solved() {
+		dailyDesc += sDim.Render(" · " + tr(h.lang, "ranked"))
+	}
+
+	offline := sDim.Render(tr(h.lang, "home_not_configured"))
+	boardDesc, groupsDesc, account, accountDesc := offline, offline, tr(h.lang, "home_login"), offline
+	if h.online() {
+		boardDesc = sDim.Render(tr(h.lang, "home_board_desc"))
+		accountDesc = sDim.Render(tr(h.lang, "home_login_desc"))
+		groupsDesc = sDim.Render(tr(h.lang, "home_need_login"))
+		if h.cfg.Auth != nil {
+			account = tr(h.lang, "home_logout")
+			accountDesc = sDim.Render("@" + h.cfg.Auth.User)
+			groupsDesc = sDim.Render(fmt.Sprintf(tr(h.lang, "home_groups_desc"), len(h.groups)))
+			if len(h.groups) > 0 {
+				var names []string
+				for _, g := range h.groups {
+					names = append(names, g.Name)
+				}
+				groupsDesc = sDim.Render(strings.Join(names, ", "))
+			}
+		}
+	}
+	rows := map[menuItem][2]string{
+		itemCourse:  {tr(h.lang, "home_course"), courseDesc},
+		itemDaily:   {fmt.Sprintf(tr(h.lang, "home_daily"), c.Number), dailyDesc},
+		itemBoard:   {tr(h.lang, "home_board"), boardDesc},
+		itemGroups:  {tr(h.lang, "home_groups"), groupsDesc},
+		itemAccount: {account, accountDesc},
+		itemQuit:    {tr(h.lang, "home_quit"), ""},
+	}
+	labelW := 0
+	for _, r := range rows {
+		labelW = max(labelW, ansi.StringWidth(r[0]))
+	}
+	var lines []string
+	for i, it := range h.items() {
+		r := rows[it]
+		label := r[0] + strings.Repeat(" ", labelW-ansi.StringWidth(r[0]))
+		mark := "   "
+		if i == h.cursor {
+			mark = sTitle.Render(" ▸ ")
+			label = sCursor.Render(label)
+		} else {
+			label = sTitle.Render(label)
+		}
+		lines = append(lines, mark+label+"   "+r[1], "")
+	}
+	return lines
+}
+
+func (h *Home) tabsView() string {
+	names := []string{tr(h.lang, "home_board_all")}
+	for _, g := range h.groups {
+		names = append(names, g.Name)
+	}
+	var parts []string
+	for i, n := range names {
+		if i == h.boardTab {
+			parts = append(parts, sCursor.Render(" "+n+" "))
+		} else {
+			parts = append(parts, sDim.Render(" "+n+" "))
+		}
+	}
+	return " " + strings.Join(parts, " ")
+}
+
+func (h *Home) boardView(w int) []string {
+	title := fmt.Sprintf(tr(h.lang, "home_board_title"), h.boardN, daily.Date(h.boardN))
+	if h.boardN == h.cfg.Daily.Number {
+		title += sDim.Render(" · " + h.cfg.Daily.Lesson.Title)
+	}
+	lines := []string{" " + sTitle.Render(title), h.tabsView(), ""}
+	switch {
+	case h.loading:
+		return append(lines, sDim.Render("   "+tr(h.lang, "home_loading")))
+	case h.boardErr != nil:
+		return append(lines, sWarn.Render("   "+h.boardErr.Error()))
+	case h.boardRes == nil:
+		return lines
+	}
+	b := h.boardRes
+	if len(b.Entries) == 0 {
+		lines = append(lines, sDim.Render("   "+tr(h.lang, "home_board_empty")))
+	}
+	row := func(en board.Entry, me bool) string {
+		mark := "   "
+		name := fmt.Sprintf("%-20s", ansi.Truncate(en.Login, 20, "…"))
+		if me {
+			mark, name = sTitle.Render(" ▸ "), sTitle.Render(name)
+		}
+		return fmt.Sprintf("%s%4d. %s %s  %7s", mark, en.Rank, name, starsStyled(en.Stars), daily.Duration(en.Secs))
+	}
+	room := max(3, h.height-10)
+	shownMe := false
+	for i, en := range b.Entries {
+		me := b.Me != nil && en.Login == b.Me.Login
+		if i >= room && !me {
+			continue
+		}
+		shownMe = shownMe || me
+		lines = append(lines, row(en, me))
+	}
+	if b.Me != nil && !shownMe {
+		lines = append(lines, sDim.Render("    …"), row(*b.Me, true))
+	}
+	if b.Total > 0 {
+		lines = append(lines, "", sDim.Render(fmt.Sprintf("   "+tr(h.lang, "home_board_total"), b.Total)))
+	}
+	if h.cfg.Auth == nil {
+		lines = append(lines, sDim.Render("   "+tr(h.lang, "home_board_login")))
+	}
+	return lines
+}
+
+func (h *Home) groupsView(w int) []string {
+	lines := []string{" " + sTitle.Render(tr(h.lang, "home_groups")), ""}
+	if h.groupsErr != nil {
+		lines = append(lines, sWarn.Render("   "+h.groupsErr.Error()))
+	}
+	if len(h.groups) == 0 {
+		lines = append(lines, sDim.Render("   "+tr(h.lang, "home_groups_empty")))
+	}
+	for i, g := range h.groups {
+		name := fmt.Sprintf("%-28s", ansi.Truncate(g.Name, 28, "…"))
+		mark := "   "
+		if i == h.groupCur {
+			mark, name = sTitle.Render(" ▸ "), sCursor.Render(name)
+		}
+		lines = append(lines, fmt.Sprintf("%s%s  %s  %s", mark, name, sCode.Render(g.Code), sDim.Render(fmt.Sprintf(tr(h.lang, "home_members"), g.Members))))
+	}
+	return append(lines, "", sDim.Render("   "+tr(h.lang, "home_groups_help")))
+}
+
+func (h *Home) loginView(w int) []string {
+	lines := []string{" " + sTitle.Render(tr(h.lang, "home_login")), ""}
+	switch {
+	case h.loginError != nil:
+		return append(lines, sWarn.Render("   "+h.loginError.Error()))
+	case h.loginCode == nil:
+		return append(lines, sDim.Render("   "+tr(h.lang, "home_loading")))
+	}
+	return append(lines,
+		"   "+fmt.Sprintf(tr(h.lang, "home_login_open"), sCode.Render(h.loginCode.VerificationURI)),
+		"   "+fmt.Sprintf(tr(h.lang, "home_login_code"), sTitle.Render(h.loginCode.UserCode)),
+		"",
+		sDim.Render("   "+tr(h.lang, "home_login_privacy")),
+		sDim.Render("   "+tr(h.lang, "home_login_wait")),
+	)
+}

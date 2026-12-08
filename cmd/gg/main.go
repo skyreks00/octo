@@ -16,6 +16,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"golang.org/x/term"
 
+	"github.com/swilmus/gg/internal/board"
 	"github.com/swilmus/gg/internal/daily"
 	"github.com/swilmus/gg/internal/doctor"
 	"github.com/swilmus/gg/internal/engine"
@@ -31,10 +32,12 @@ const version = "0.1.0"
 const usage = `gg : apprendre git dans le terminal
 
 Usage :
-  gg [start]   lance le cours (interface en haut, ton shell en bas)
+  gg           écran d'accueil : cours, défi du jour, classement, groupes
+  gg start     reprend le cours directement (interface en haut, ton shell en bas)
   gg daily     le défi du jour : le même pour tout le monde, chronométré
-  gg board     le classement du défi du jour (option -n N : défi n° N)
-  gg login     connexion GitHub, pour publier tes scores au classement
+  gg board     le classement du défi du jour (-n N : défi n° N, -g CODE : groupe)
+  gg group     tes groupes (create <nom>, join <code>, leave <code>)
+  gg login     connexion GitHub, pour être classé
   gg logout    oublie la connexion GitHub
   gg doctor    vérifie que git et tmux sont prêts
   gg list      liste les leçons et ta progression
@@ -53,12 +56,18 @@ Dans gg : F1 indice · F2 leçon suivante · F3 leçons · F4 recommencer
 
 func main() {
 	args := os.Args[1:]
+	// Sans commande, dans un terminal : l'écran d'accueil.
 	cmd := "start"
+	if term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd())) {
+		cmd = "home"
+	}
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		cmd, args = args[0], args[1:]
 	}
 	var err error
 	switch cmd {
+	case "home":
+		err = cmdHome(args)
 	case "start":
 		err = cmdStart(args)
 	case "ui":
@@ -71,6 +80,8 @@ func main() {
 		err = cmdLogin()
 	case "logout":
 		err = cmdLogout()
+	case "group", "groups":
+		err = cmdGroup(args)
 	case "doctor":
 		err = cmdDoctor()
 	case "list":
@@ -99,6 +110,8 @@ type common struct {
 	tmux     string
 	lesson   string
 	daily    int
+	seed     uint
+	note     string
 	isolated bool
 }
 
@@ -114,6 +127,8 @@ func parseFlags(name string, args []string, withTmux bool) (*common, error) {
 		fs.StringVar(&c.tmux, "tmux", "", "binaire tmux (interne)")
 		fs.StringVar(&c.lesson, "lesson", "", "leçon à ouvrir (interne)")
 		fs.IntVar(&c.daily, "daily", 0, "numéro du défi du jour à ouvrir (interne)")
+		fs.UintVar(&c.seed, "seed", 0, "graine de la partie classée (interne)")
+		fs.StringVar(&c.note, "note", "", "message à l'ouverture (interne)")
 	}
 	if err := fs.Parse(args); err != nil {
 		return nil, err
@@ -165,20 +180,11 @@ func cmdStart(args []string) error {
 	if err != nil {
 		return err
 	}
-	id := e.progress.Resume(e.ids())
-	l := e.course.Lessons[e.course.Index(id)]
-	sb, err := e.ws.Sandbox(id)
+	l, err := courseSession(e, opts, tmuxPath)
 	if err != nil {
 		return err
 	}
-	if err := sb.Ensure(l.Setup); err != nil {
-		return err
-	}
-	e.progress.Current = id
-	if err := e.progress.Save(); err != nil {
-		return err
-	}
-	return launch(e, opts, tmuxPath, sb, "--lesson", id)
+	return l.Start()
 }
 
 // cmdDaily lance le défi du jour, comme le cours mais avec un seul exercice.
@@ -187,22 +193,107 @@ func cmdDaily(args []string) error {
 	if err != nil {
 		return err
 	}
-	c, err := daily.Load(lessons.FS, e.course.Lang, daily.Number(time.Now()))
+	l, err := dailySession(e, opts, tmuxPath)
 	if err != nil {
 		return err
+	}
+	return l.Start()
+}
+
+// cmdHome affiche l'écran d'accueil, et y revient après chaque session.
+func cmdHome(args []string) error {
+	opts, _, tmuxPath, err := prepare("home", args)
+	if err != nil {
+		return err
+	}
+	notice := ""
+	for {
+		e, err := load(opts.lang)
+		if err != nil {
+			return err
+		}
+		c, err := daily.Load(lessons.FS, e.course.Lang, daily.Number(time.Now()), 0)
+		if err != nil {
+			return err
+		}
+		cfg := boardConfig()
+		auth, _ := board.LoadAuth(e.dataDir)
+		action, err := ui.RunHome(ui.HomeConfig{
+			Course:     e.course,
+			Progress:   e.progress,
+			Daily:      c,
+			Board:      cfg,
+			Auth:       auth,
+			SaveAuth:   func(a *board.Auth) error { return board.SaveAuth(e.dataDir, a) },
+			DeleteAuth: func() error { return board.DeleteAuth(e.dataDir) },
+			AfterLogin: func(a *board.Auth) { publishPending(e, a, cfg) },
+			Notice:     notice,
+			Version:    version,
+		})
+		if err != nil {
+			return err
+		}
+		var l *tmuxctl.Launch
+		switch action {
+		case ui.HomeCourse:
+			l, err = courseSession(e, opts, tmuxPath)
+		case ui.HomeDaily:
+			l, err = dailySession(e, opts, tmuxPath)
+		default:
+			return nil
+		}
+		if err == nil {
+			err = l.Run()
+		}
+		notice = ""
+		if err != nil {
+			notice = "✘ " + err.Error()
+		}
+	}
+}
+
+// courseSession prépare la leçon à reprendre.
+func courseSession(e *env, opts *common, tmuxPath string) (*tmuxctl.Launch, error) {
+	id := e.progress.Resume(e.ids())
+	l := e.course.Lessons[e.course.Index(id)]
+	sb, err := e.ws.Sandbox(id)
+	if err != nil {
+		return nil, err
+	}
+	if err := sb.Ensure(l.Setup); err != nil {
+		return nil, err
+	}
+	e.progress.Current = id
+	if err := e.progress.Save(); err != nil {
+		return nil, err
+	}
+	return launcher(e, opts, tmuxPath, sb, "--lesson", id)
+}
+
+// dailySession prépare le défi du jour, classé si le joueur est connecté.
+func dailySession(e *env, opts *common, tmuxPath string) (*tmuxctl.Launch, error) {
+	n := daily.Number(time.Now())
+	seed, started, note := rankedSeed(e, n)
+	c, err := daily.Load(lessons.FS, e.course.Lang, n, seed)
+	if err != nil {
+		return nil, err
 	}
 	sb, err := e.ws.Sandbox(daily.SandboxID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := sb.Ensure(c.Lesson.Setup); err != nil {
-		return err
+		return nil, err
 	}
-	e.progress.StartDaily(c.Number, c.Puzzle, time.Now())
+	e.progress.StartDaily(c.Number, c.Puzzle, c.Seed, started)
 	if err := e.progress.Save(); err != nil {
-		return err
+		return nil, err
 	}
-	return launch(e, opts, tmuxPath, sb, "--daily", strconv.Itoa(c.Number))
+	args := []string{"--daily", strconv.Itoa(c.Number), "--seed", strconv.FormatUint(uint64(c.Seed), 10)}
+	if note != "" {
+		args = append(args, "--note", note)
+	}
+	return launcher(e, opts, tmuxPath, sb, args...)
 }
 
 // prepare vérifie l'environnement et charge les données avant un lancement.
@@ -233,11 +324,12 @@ func prepare(name string, args []string) (*common, *env, string, error) {
 	return opts, e, tmuxPath, nil
 }
 
-// launch ouvre tmux : gg ui en haut, le shell du joueur dans sb en bas.
-func launch(e *env, opts *common, tmuxPath string, sb *engine.Sandbox, uiArgs ...string) error {
+// launcher décrit la session tmux : gg ui en haut, le shell du joueur dans
+// sb en bas.
+func launcher(e *env, opts *common, tmuxPath string, sb *engine.Sandbox, uiArgs ...string) (*tmuxctl.Launch, error) {
 	exe, err := os.Executable()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	uiCmd := append([]string{exe, "ui", "--lang", e.course.Lang, "--tmux", tmuxPath}, uiArgs...)
 	if opts.light {
@@ -255,7 +347,7 @@ func launch(e *env, opts *common, tmuxPath string, sb *engine.Sandbox, uiArgs ..
 	if w, h, err := term.GetSize(int(os.Stdout.Fd())); err == nil {
 		l.Cols, l.Rows = w, h
 	}
-	return l.Start()
+	return l, nil
 }
 
 func cmdUI(args []string) error {
@@ -279,11 +371,11 @@ func cmdUI(args []string) error {
 		cfg.Tmux = &tmuxctl.Client{Tmux: opts.tmux}
 	}
 	if opts.daily > 0 {
-		c, err := daily.Load(lessons.FS, e.course.Lang, opts.daily)
+		c, err := daily.Load(lessons.FS, e.course.Lang, opts.daily, uint32(opts.seed))
 		if err != nil {
 			return err
 		}
-		cfg.Daily = &ui.Daily{Challenge: c, Publish: publisher(e, c)}
+		cfg.Daily = &ui.Daily{Challenge: c, Publish: publisher(e, c), Note: opts.note}
 	}
 	p := tea.NewProgram(ui.New(cfg), tea.WithAltScreen(), tea.WithMouseCellMotion(), tea.WithReportFocus())
 	_, err = p.Run()

@@ -17,9 +17,13 @@ import (
 )
 
 // Le classement est la seule partie de gg qui utilise le réseau, et
-// seulement après gg login (ou pour lire le classement avec gg board).
+// seulement après gg login (ou pour lire le classement).
 
 func boardConfig() board.Config { return board.DefaultConfig("gg/" + version) }
+
+func timeout() (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.Background(), 20*time.Second)
+}
 
 // ordinal écrit une place : 1er, 2e, 3e…
 func ordinal(n int) string {
@@ -29,55 +33,83 @@ func ordinal(n int) string {
 	return fmt.Sprintf("%de", n)
 }
 
-func scoreOf(c *daily.Challenge, d *progress.Daily) board.Score {
-	return board.Score{Number: c.Number, Puzzle: c.Puzzle, Secs: d.Secs, Hints: d.Hints, Stars: d.Stars}
+// login renvoie la connexion du joueur, ou une erreur qui explique quoi faire.
+func login(e *env) (*board.Auth, board.Config, error) {
+	cfg := boardConfig()
+	if err := cfg.Check(); err != nil {
+		return nil, cfg, err
+	}
+	auth, err := board.LoadAuth(e.dataDir)
+	if err != nil {
+		return nil, cfg, err
+	}
+	if auth == nil {
+		return nil, cfg, errors.New("pas connecté : gg login")
+	}
+	return auth, cfg, nil
 }
 
-// publisher renvoie la fonction qui publie un score, ou nil si le joueur
-// n'est pas connecté (le défi se joue alors entièrement hors ligne).
+// rankedSeed démarre la partie classée du défi n et renvoie sa graine et
+// son heure de départ, recalée sur l'horloge du serveur. Hors connexion ou
+// sans réseau, la partie se joue hors classement (graine 0) et note dit
+// pourquoi.
+func rankedSeed(e *env, n int) (seed uint32, started time.Time, note string) {
+	started = time.Now()
+	if d := e.progress.Daily[n]; d.Solved() {
+		return d.Seed, d.StartedAt, "" // défi déjà réussi : on rejoue la même partie
+	}
+	auth, cfg, err := login(e)
+	if err != nil {
+		return 0, started, "" // pas de classement : rien à signaler
+	}
+	ctx, cancel := timeout()
+	defer cancel()
+	a, err := cfg.Start(ctx, auth.Token, n)
+	if err != nil {
+		return 0, started, "Hors classement : " + err.Error()
+	}
+	return a.Seed, started.Add(-time.Duration(a.Now-a.Started) * time.Millisecond), ""
+}
+
+// publisher renvoie la fonction qui envoie le résultat d'une partie classée.
 func publisher(e *env, c *daily.Challenge) func(*progress.Daily) (string, error) {
-	cfg := boardConfig()
-	if cfg.Check() != nil {
+	if c.Seed == 0 {
 		return nil
 	}
-	auth, _ := board.LoadAuth(e.dataDir)
-	if auth == nil {
+	auth, cfg, err := login(e)
+	if err != nil {
 		return nil
 	}
 	return func(d *progress.Daily) (string, error) {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		ctx, cancel := timeout()
 		defer cancel()
-		entries, err := cfg.Submit(ctx, auth.Token, auth.User, scoreOf(c, d), daily.Share(c.Number, d.Secs, d.Stars, 0))
+		r, err := cfg.Finish(ctx, auth.Token, c.Number, d.Hints, d.Proofs)
 		if err != nil {
 			return "", err
 		}
-		return fmt.Sprintf("Classement : %s sur %d (gg board)", ordinal(board.Rank(entries, auth.User)), len(entries)), nil
+		return fmt.Sprintf("Classement : %s sur %d en %s (gg board)", ordinal(r.Rank), r.Total, daily.Duration(r.Secs)), nil
 	}
 }
 
-// publishPending publie les défis réussis hors ligne (hier et aujourd'hui).
-func publishPending(e *env, auth *board.Auth) {
+// publishPending renvoie les parties classées réussies dont le résultat
+// n'a pas pu partir (hier et aujourd'hui).
+func publishPending(e *env, auth *board.Auth, cfg board.Config) {
 	today := daily.Number(time.Now())
 	for n := today - 1; n <= today; n++ {
 		d := e.progress.Daily[n]
-		if !d.Solved() || d.Published {
+		if !d.Ranked() || !d.Solved() || d.Published || len(d.Proofs) == 0 {
 			continue
 		}
-		c, err := daily.Load(lessons.FS, e.course.Lang, n)
-		if err != nil || c.Puzzle != d.Puzzle {
-			continue
-		}
-		cfg := boardConfig()
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		_, err = cfg.Submit(ctx, auth.Token, auth.User, scoreOf(c, d), daily.Share(n, d.Secs, d.Stars, 0))
+		ctx, cancel := timeout()
+		_, err := cfg.Finish(ctx, auth.Token, n, d.Hints, d.Proofs)
 		cancel()
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "Score du défi #%d non publié : %v\n", n, err)
+		if err != nil && !strings.Contains(err.Error(), "déjà enregistré") {
+			fmt.Fprintf(os.Stderr, "Résultat du défi #%d non envoyé : %v\n", n, err)
 			continue
 		}
 		d.Published = true
 		_ = e.progress.Save()
-		fmt.Printf("Score du défi #%d publié.\n", n)
+		fmt.Printf("Résultat du défi #%d envoyé.\n", n)
 	}
 }
 
@@ -99,32 +131,41 @@ func cmdLogin() error {
 	fmt.Printf("Connexion GitHub pour le classement du défi du jour.\n\n")
 	fmt.Printf("  1. Ouvre %s\n", dc.VerificationURI)
 	fmt.Printf("  2. Saisis le code : %s\n\n", dc.UserCode)
-	fmt.Printf("Seront publiés, dans les issues publiques de %s : ton pseudo GitHub,\n", cfg.Repo)
-	fmt.Printf("le numéro du défi, ton temps et tes indices. Rien d'autre.\n\n")
+	fmt.Println("Le classement ne garde que ton pseudo GitHub et tes résultats (temps, indices).")
 	fmt.Println("En attente de la connexion… (Ctrl+C pour annuler)")
+	user, err := finishLogin(ctx, e, cfg, dc)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Connecté : @%s. Tes défis du jour seront classés.\n", user)
+	return nil
+}
+
+// finishLogin attend le code saisi, fait vérifier le compte par le serveur
+// et enregistre la connexion.
+func finishLogin(ctx context.Context, e *env, cfg board.Config, dc *board.DeviceCode) (string, error) {
 	if dc.ExpiresIn > 0 {
-		var c2 context.CancelFunc
-		ctx, c2 = context.WithTimeout(ctx, time.Duration(dc.ExpiresIn)*time.Second)
-		defer c2()
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, time.Duration(dc.ExpiresIn)*time.Second)
+		defer cancel()
 	}
 	token, err := cfg.WaitToken(ctx, dc)
 	if errors.Is(err, context.DeadlineExceeded) {
-		return errors.New("code expiré : relance gg login")
+		return "", errors.New("code expiré : relance la connexion")
 	}
 	if err != nil {
-		return err
+		return "", err
 	}
-	user, err := cfg.User(ctx, token)
+	user, err := cfg.Me(ctx, token)
 	if err != nil {
-		return err
+		return "", err
 	}
-	auth := &board.Auth{User: user, Token: token, Repo: cfg.Repo}
+	auth := &board.Auth{User: user, Token: token, URL: cfg.API}
 	if err := board.SaveAuth(e.dataDir, auth); err != nil {
-		return err
+		return "", err
 	}
-	fmt.Printf("Connecté : @%s. Tes prochains défis du jour seront publiés au classement.\n", user)
-	publishPending(e, auth)
-	return nil
+	publishPending(e, auth, cfg)
+	return user, nil
 }
 
 func cmdLogout() error {
@@ -135,7 +176,7 @@ func cmdLogout() error {
 	if err := board.DeleteAuth(dir); err != nil {
 		return err
 	}
-	fmt.Println("Déconnecté : gg ne publiera plus tes scores.")
+	fmt.Println("Déconnecté : tes prochains défis du jour seront hors classement.")
 	fmt.Println("Pour révoquer aussi l'accès côté GitHub : https://github.com/settings/applications")
 	return nil
 }
@@ -143,6 +184,8 @@ func cmdLogout() error {
 func cmdBoard(args []string) error {
 	fs := flag.NewFlagSet("board", flag.ContinueOnError)
 	n := fs.Int("n", 0, "numéro du défi (défaut : celui du jour)")
+	group := fs.String("group", "", "code du groupe")
+	fs.StringVar(group, "g", "", "code du groupe (court)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -154,60 +197,131 @@ func cmdBoard(args []string) error {
 	if err != nil {
 		return err
 	}
-	today := daily.Number(time.Now())
-	if *n <= 0 || *n > today {
-		*n = today
+	token := ""
+	if auth, _ := board.LoadAuth(e.dataDir); auth != nil {
+		token = auth.Token
+		publishPending(e, auth, cfg)
 	}
-	c, err := daily.Load(lessons.FS, e.course.Lang, *n)
-	if err != nil {
-		return err
+	if *n <= 0 {
+		*n = daily.Number(time.Now())
 	}
-	auth, _ := board.LoadAuth(e.dataDir)
-	token, me := "", ""
-	if auth != nil {
-		token, me = auth.Token, auth.User
-		publishPending(e, auth)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := timeout()
 	defer cancel()
-	entries, err := cfg.Fetch(ctx, token, c.Number, c.Puzzle)
+	b, err := cfg.Board(ctx, token, *n, *group)
 	if err != nil {
 		return err
 	}
-
-	fmt.Printf("Classement · gg #%d · %s (%s)\n\n", c.Number, c.Lesson.Title, daily.Date(c.Number))
-	if len(entries) == 0 {
-		fmt.Println("  Personne n'a encore publié de score pour ce défi.")
-	}
-	const top = 20
-	rank := board.Rank(entries, me)
-	for i, en := range entries {
-		if i >= top && i+1 != rank {
-			continue
-		}
-		if i == top && rank > top+1 {
-			fmt.Println("  …")
-		}
-		mark := "  "
-		if i+1 == rank {
-			mark = "▸ "
-		}
-		stars := strings.Repeat("★", en.Stars) + strings.Repeat("☆", progress.MaxStars-en.Stars)
-		fmt.Printf("%s%3d. %-20s %s  %7s\n", mark, i+1, en.User, stars, daily.Duration(en.Secs))
-	}
-	if len(entries) > top && rank <= top {
-		fmt.Printf("  … %d autres joueurs\n", len(entries)-top)
-	}
-	fmt.Println()
-	d := e.progress.Daily[c.Number]
-	switch {
-	case d.Solved():
-		fmt.Println("Ton résultat : " + daily.Share(c.Number, d.Secs, d.Stars, e.progress.DailyStreak(c.Number)))
-		if auth == nil {
-			fmt.Println("Pour y figurer : gg login")
-		}
-	case c.Number == today:
-		fmt.Println("Pas encore joué : gg daily")
-	}
+	fmt.Print(formatBoard(e, b))
 	return nil
+}
+
+// formatBoard met en forme un classement pour le terminal.
+func formatBoard(e *env, b *board.Board) string {
+	var s strings.Builder
+	title := "Classement général"
+	if b.Group != nil {
+		title = fmt.Sprintf("Groupe %s (%s)", b.Group.Name, b.Group.Code)
+	}
+	puzzle := b.Puzzle
+	if c, err := daily.Load(lessons.FS, e.course.Lang, b.N, 0); err == nil {
+		puzzle = c.Lesson.Title
+	}
+	fmt.Fprintf(&s, "%s · gg #%d · %s (%s)\n\n", title, b.N, puzzle, daily.Date(b.N))
+	if len(b.Entries) == 0 {
+		s.WriteString("  Personne n'a encore terminé ce défi.\n")
+	}
+	line := func(mark string, en board.Entry) {
+		stars := strings.Repeat("★", en.Stars) + strings.Repeat("☆", progress.MaxStars-en.Stars)
+		fmt.Fprintf(&s, "%s%4d. %-20s %s  %7s\n", mark, en.Rank, en.Login, stars, daily.Duration(en.Secs))
+	}
+	shownMe := false
+	for _, en := range b.Entries {
+		mark := "  "
+		if b.Me != nil && en.Login == b.Me.Login {
+			mark, shownMe = "▸ ", true
+		}
+		line(mark, en)
+	}
+	if b.Me != nil && !shownMe {
+		s.WriteString("   …\n")
+		line("▸ ", *b.Me)
+	}
+	if b.Total > len(b.Entries) {
+		fmt.Fprintf(&s, "\n%d joueurs au total.\n", b.Total)
+	}
+	n := daily.Number(time.Now())
+	if d := e.progress.Daily[b.N]; d.Solved() {
+		fmt.Fprintf(&s, "\nTon résultat : %s", daily.Share(b.N, d.Secs, d.Stars, e.progress.DailyStreak(b.N)))
+		if !d.Ranked() {
+			s.WriteString(" (hors classement)")
+		}
+		s.WriteString("\n")
+	} else if b.N == n {
+		s.WriteString("\nPas encore joué : gg daily\n")
+	}
+	return s.String()
+}
+
+const groupUsage = `Usage :
+  gg group                 liste tes groupes
+  gg group create <nom>    crée un groupe et donne son code
+  gg group join <code>     rejoint un groupe
+  gg group leave <code>    quitte un groupe
+  gg board -g <code>       classement du groupe
+`
+
+func cmdGroup(args []string) error {
+	e, err := load(os.Getenv("GG_LANG"))
+	if err != nil {
+		return err
+	}
+	auth, cfg, err := login(e)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := timeout()
+	defer cancel()
+	sub := "list"
+	if len(args) > 0 {
+		sub, args = args[0], args[1:]
+	}
+	arg := strings.TrimSpace(strings.Join(args, " "))
+	switch {
+	case sub == "list":
+		gs, err := cfg.Groups(ctx, auth.Token)
+		if err != nil {
+			return err
+		}
+		if len(gs) == 0 {
+			fmt.Print("Tu n'es dans aucun groupe.\n\n" + groupUsage)
+			return nil
+		}
+		for _, g := range gs {
+			fmt.Printf("  %-30s %-24s %d membre(s)\n", g.Name, g.Code, g.Members)
+		}
+		return nil
+	case sub == "create" && arg != "":
+		g, err := cfg.CreateGroup(ctx, auth.Token, arg)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("Groupe « %s » créé. Code à partager : %s\n", g.Name, g.Code)
+		fmt.Printf("Les autres le rejoignent avec : gg group join %s\n", g.Code)
+		return nil
+	case sub == "join" && arg != "":
+		g, err := cfg.JoinGroup(ctx, auth.Token, arg)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("Tu fais partie de « %s » (%d membres). Classement : gg board -g %s\n", g.Name, g.Members, g.Code)
+		return nil
+	case sub == "leave" && arg != "":
+		if err := cfg.LeaveGroup(ctx, auth.Token, arg); err != nil {
+			return err
+		}
+		fmt.Println("Groupe quitté.")
+		return nil
+	}
+	fmt.Print(groupUsage)
+	return errors.New("commande de groupe invalide")
 }

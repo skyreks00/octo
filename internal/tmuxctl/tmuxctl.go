@@ -156,13 +156,33 @@ func run(tmux string, args ...string) error {
 // Start (re)crée la session gg puis remplace le processus courant par
 // « tmux attach ». Ne revient qu'en cas d'erreur.
 func (l *Launch) Start() error {
-	if err := os.WriteFile(l.ConfPath, []byte(Conf(l.Height, DefaultTerminal())), 0o644); err != nil {
-		return err
-	}
-	if err := l.Prepare(); err != nil {
+	if err := l.create(); err != nil {
 		return err
 	}
 	return syscall.Exec(l.Tmux, l.AttachArgs(), Env())
+}
+
+// Run (re)crée la session gg, s'y attache et rend la main quand elle se
+// termine (F10) : l'écran d'accueil de gg reprend alors.
+func (l *Launch) Run() error {
+	if err := l.create(); err != nil {
+		return err
+	}
+	cmd := exec.Command(l.Tmux, l.AttachArgs()[1:]...)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	cmd.Env = Env()
+	var exit *exec.ExitError
+	if err := cmd.Run(); err != nil && !errors.As(err, &exit) {
+		return err
+	}
+	return nil // la session fermée par F10 n'est pas une erreur
+}
+
+func (l *Launch) create() error {
+	if err := os.WriteFile(l.ConfPath, []byte(Conf(l.Height, DefaultTerminal())), 0o644); err != nil {
+		return err
+	}
+	return l.Prepare()
 }
 
 // ErrOpen signale que gg est déjà ouvert dans un autre terminal.

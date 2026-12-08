@@ -250,7 +250,7 @@ func TestNearTextsComplete(t *testing.T) {
 	}
 }
 
-func newDailyModel(t *testing.T, publish func(*progress.Daily) (string, error)) (*Model, *progress.State) {
+func newDailyModel(t *testing.T, seed uint32, publish func(*progress.Daily) (string, error)) (*Model, *progress.State) {
 	t.Helper()
 	dir := t.TempDir()
 	ws, err := engine.OpenWorkspace(dir)
@@ -259,7 +259,7 @@ func newDailyModel(t *testing.T, publish func(*progress.Daily) (string, error)) 
 	}
 	course, _ := lesson.Load(lessons.FS, "fr")
 	prog, _ := progress.Load(dir)
-	c, err := daily.Load(lessons.FS, "fr", daily.Number(time.Now()))
+	c, err := daily.Load(lessons.FS, "fr", daily.Number(time.Now()), seed)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +271,7 @@ func newDailyModel(t *testing.T, publish func(*progress.Daily) (string, error)) 
 
 func TestDailyMode(t *testing.T) {
 	var published *progress.Daily
-	m, prog := newDailyModel(t, func(d *progress.Daily) (string, error) {
+	m, prog := newDailyModel(t, 1234, func(d *progress.Daily) (string, error) {
 		published = d
 		return "Classement : 1er sur 1", nil
 	})
@@ -281,7 +281,7 @@ func TestDailyMode(t *testing.T) {
 	}
 	pollNow(m)
 	v := plain(m)
-	if !strings.Contains(v, fmt.Sprintf("Défi du jour #%d", c.Number)) || !strings.Contains(v, "⏱ 0:0") || strings.Contains(v, "F3") {
+	if !strings.Contains(v, fmt.Sprintf("Défi du jour #%d", c.Number)) || !strings.Contains(v, "⏱ 0:0") || !strings.Contains(v, "classé") || strings.Contains(v, "F3") {
 		t.Fatalf("en-tête du défi attendu :\n%s", v)
 	}
 	if m.key(tea.KeyMsg{Type: tea.KeyF2}); !strings.Contains(m.flash, "gg start") {
@@ -315,7 +315,7 @@ func TestDailyMode(t *testing.T) {
 			m.Update(p)
 		}
 	}
-	if published == nil || published.Secs != d.Secs || !d.Published || !strings.Contains(m.flash, "1er sur 1") {
+	if published == nil || published.Secs != d.Secs || len(published.Proofs) == 0 || !d.Published || !strings.Contains(m.flash, "1er sur 1") {
 		t.Fatalf("publication : %+v, %+v, flash %q", published, d, m.flash)
 	}
 
@@ -332,7 +332,7 @@ func TestDailyMode(t *testing.T) {
 }
 
 func TestDailyWithoutLogin(t *testing.T) {
-	m, _ := newDailyModel(t, nil)
+	m, _ := newDailyModel(t, 0, nil)
 	for _, cmd := range m.cfg.Daily.Challenge.Lesson.Solution {
 		m.sb.Run(cmd)
 	}

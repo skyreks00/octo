@@ -109,7 +109,11 @@ func (m *Model) dailyHeader() string {
 	if streak > 0 {
 		flame = sWarn.Render(fmt.Sprintf("🔥%d", streak))
 	}
-	return spread(left, clock+sDim.Render(" · ")+flame+" ", m.width)
+	ranked := sDim.Render(tr(m.lang, "unranked"))
+	if d.Ranked() {
+		ranked = sOK.Render(tr(m.lang, "ranked"))
+	}
+	return spread(left, clock+sDim.Render(" · ")+ranked+sDim.Render(" · ")+flame+" ", m.width)
 }
 
 func (m *Model) footer() string {
