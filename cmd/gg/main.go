@@ -22,6 +22,7 @@ import (
 	"github.com/swilmus/gg/internal/engine"
 	"github.com/swilmus/gg/internal/lesson"
 	"github.com/swilmus/gg/internal/progress"
+	"github.com/swilmus/gg/internal/settings"
 	"github.com/swilmus/gg/internal/tmuxctl"
 	"github.com/swilmus/gg/internal/ui"
 	"github.com/swilmus/gg/lessons"
@@ -117,12 +118,24 @@ type common struct {
 
 func parseFlags(name string, args []string, withTmux bool) (*common, error) {
 	c := &common{}
+	// Priorité : options > variables d'environnement > réglages > défauts.
+	st := &settings.Settings{Height: tmuxctl.DefaultHeight}
+	if dir, err := engine.DefaultDataDir(); err == nil {
+		st = settings.Load(dir)
+	}
+	light, isolated := st.Light, st.Isolated
+	if v := os.Getenv("GG_THEME"); v != "" {
+		light = v == "light"
+	}
+	if v := os.Getenv("GG_ISOLATED"); v != "" {
+		isolated = v == "1"
+	}
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.Usage = func() { fmt.Fprint(os.Stderr, usage) }
-	fs.StringVar(&c.lang, "lang", os.Getenv("GG_LANG"), "langue du cours")
-	fs.BoolVar(&c.light, "light", os.Getenv("GG_THEME") == "light", "thème clair")
-	fs.IntVar(&c.height, "height", tmuxctl.DefaultHeight, "hauteur du panneau du haut")
-	fs.BoolVar(&c.isolated, "isolated", os.Getenv("GG_ISOLATED") == "1", "ignorer la config git personnelle")
+	fs.StringVar(&c.lang, "lang", or(os.Getenv("GG_LANG"), st.Lang), "langue du cours")
+	fs.BoolVar(&c.light, "light", light, "thème clair")
+	fs.IntVar(&c.height, "height", st.Height, "hauteur du panneau du haut")
+	fs.BoolVar(&c.isolated, "isolated", isolated, "ignorer la config git personnelle")
 	if withTmux {
 		fs.StringVar(&c.tmux, "tmux", "", "binaire tmux (interne)")
 		fs.StringVar(&c.lesson, "lesson", "", "leçon à ouvrir (interne)")
@@ -203,14 +216,22 @@ func cmdDaily(args []string) error {
 
 // cmdHome affiche l'écran d'accueil, et y revient après chaque session.
 func cmdHome(args []string) error {
-	opts, _, tmuxPath, err := prepare("home", args)
+	_, _, tmuxPath, err := prepare("home", args)
 	if err != nil {
 		return err
 	}
 	notice := ""
 	for {
+		// Les réglages ont pu changer depuis l'accueil : on relit tout.
+		opts, err := parseFlags("home", args, false)
+		if err != nil {
+			return err
+		}
 		e, err := load(opts.lang)
 		if err != nil {
+			return err
+		}
+		if err := e.ws.UseUserGitConfig(!opts.isolated); err != nil {
 			return err
 		}
 		c, err := daily.Load(lessons.FS, e.course.Lang, daily.Number(time.Now()), 0)
@@ -228,6 +249,7 @@ func cmdHome(args []string) error {
 			SaveAuth:   func(a *board.Auth) error { return board.SaveAuth(e.dataDir, a) },
 			DeleteAuth: func() error { return board.DeleteAuth(e.dataDir) },
 			AfterLogin: func(a *board.Auth) { publishPending(e, a, cfg) },
+			Settings:   settings.Load(e.dataDir),
 			Notice:     notice,
 			Version:    version,
 		})
@@ -236,6 +258,8 @@ func cmdHome(args []string) error {
 		}
 		var l *tmuxctl.Launch
 		switch action {
+		case ui.HomeReload:
+			continue
 		case ui.HomeCourse:
 			l, err = courseSession(e, opts, tmuxPath)
 		case ui.HomeDaily:
@@ -521,4 +545,11 @@ func cmdReset(args []string) error {
 	}
 	fmt.Println("Progression et bacs à sable effacés.")
 	return nil
+}
+
+func or(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
 }

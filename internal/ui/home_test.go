@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/swilmus/gg/internal/daily"
 	"github.com/swilmus/gg/internal/lesson"
 	"github.com/swilmus/gg/internal/progress"
+	"github.com/swilmus/gg/internal/settings"
 	"github.com/swilmus/gg/lessons"
 )
 
@@ -66,7 +68,7 @@ func newHome(t *testing.T, cfg board.Config, auth *board.Auth) (*Home, *progress
 	}
 	var saved *board.Auth
 	h := NewHome(HomeConfig{Course: course, Progress: prog, Daily: c, Board: cfg, Auth: auth,
-		SaveAuth: func(a *board.Auth) error { saved = a; return nil }})
+		SaveAuth: func(a *board.Auth) error { saved = a; return nil }, Settings: settings.Load(t.TempDir())})
 	_ = saved
 	h.Update(tea.WindowSizeMsg{Width: 110, Height: 24})
 	run(h, h.Init())
@@ -175,4 +177,74 @@ func TestHomeLoginGroupsBoard(t *testing.T) {
 func pollFast(t *testing.T) {
 	// Le device flow attend « interval » secondes entre deux essais.
 	board.SetPollUnitForTest(t, time.Millisecond)
+}
+
+func TestMascot(t *testing.T) {
+	for mood, px := range mascotFrames {
+		if len(px) != 14 {
+			t.Fatalf("%s : %d lignes de pixels", mood, len(px))
+		}
+		for _, row := range px {
+			if len(row) != MascotWidth {
+				t.Fatalf("%s : ligne %q de %d pixels", mood, row, len(row))
+			}
+		}
+		for _, l := range mascot(mood) {
+			if w := ansi.StringWidth(l); w != MascotWidth {
+				t.Fatalf("%s : ligne rendue de %d colonnes", mood, w)
+			}
+		}
+	}
+}
+
+func TestHomeMascotAndSettings(t *testing.T) {
+	h, prog := newHome(t, board.Config{}, nil)
+	v := homeText(h)
+	if !strings.Contains(v, "Gigi") || !strings.ContainsAny(v, "▀▄█") {
+		t.Fatalf("mascotte absente de l'accueil :\n%s", v)
+	}
+	if h.mood() != "open" {
+		t.Fatalf("expression %q", h.mood())
+	}
+	h.Update(blinkMsg{closed: true})
+	if h.mood() != "blink" {
+		t.Fatal("la mascotte doit cligner des yeux")
+	}
+	h.Update(blinkMsg{closed: false})
+	prog.StartDaily(h.cfg.Daily.Number, h.cfg.Daily.Puzzle, 0, time.Now())
+	prog.SolveDaily(h.cfg.Daily.Number, 30, time.Now().Add(time.Minute))
+	if h.mood() != "happy" || !strings.Contains(homeText(h), "réussi en") {
+		t.Fatal("défi réussi : la mascotte est contente et le dit")
+	}
+
+	// Réglages : masquer la mascotte, enregistré aussitôt.
+	key(h, "r")
+	if h.screen != screenSettings || !strings.Contains(homeText(h), "Mascotte") {
+		t.Fatalf("écran des réglages :\n%s", homeText(h))
+	}
+	for range 4 {
+		key(h, "down")
+	}
+	key(h, "enter")
+	if !h.cfg.Settings.HideMascot || settings.Load(filepath.Dir(h.cfg.Settings.Path())).HideMascot != true {
+		t.Fatal("réglage non enregistré")
+	}
+	if strings.ContainsAny(homeText(h), "▀▄█") {
+		t.Fatal("la mascotte masquée s'affiche encore")
+	}
+	// Hauteur : ← et → la font varier, dans ses bornes.
+	key(h, "up")
+	key(h, "up")
+	for range 30 {
+		key(h, "right")
+	}
+	if h.cfg.Settings.Height != settings.MaxHeight {
+		t.Fatalf("hauteur %d", h.cfg.Settings.Height)
+	}
+	// La langue demande de tout recharger.
+	h.setCur = 0
+	key(h, "enter")
+	if h.action != HomeReload || h.cfg.Settings.Lang != "en" {
+		t.Fatalf("changer de langue : action %d, %q", h.action, h.cfg.Settings.Lang)
+	}
 }

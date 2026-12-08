@@ -14,6 +14,7 @@ import (
 	"github.com/swilmus/gg/internal/daily"
 	"github.com/swilmus/gg/internal/lesson"
 	"github.com/swilmus/gg/internal/progress"
+	"github.com/swilmus/gg/internal/settings"
 )
 
 // HomeAction est ce que le joueur a choisi sur l'écran d'accueil.
@@ -24,6 +25,8 @@ const (
 	HomeQuit HomeAction = iota
 	HomeCourse
 	HomeDaily
+	// HomeReload : un réglage demande de tout recharger (la langue).
+	HomeReload
 )
 
 // HomeConfig regroupe ce dont l'écran d'accueil a besoin.
@@ -38,6 +41,8 @@ type HomeConfig struct {
 	SaveAuth   func(*board.Auth) error
 	DeleteAuth func() error
 	AfterLogin func(*board.Auth)
+	// Settings sont les réglages du joueur, enregistrés à chaque changement.
+	Settings *settings.Settings
 	// Notice s'affiche à l'ouverture (erreur de la session précédente…).
 	Notice  string
 	Version string
@@ -50,6 +55,7 @@ const (
 	screenBoard
 	screenGroups
 	screenLogin
+	screenSettings
 )
 
 type menuItem int
@@ -60,6 +66,7 @@ const (
 	itemBoard
 	itemGroups
 	itemAccount
+	itemSettings
 	itemQuit
 )
 
@@ -92,6 +99,9 @@ type Home struct {
 	loginCtx   context.Context
 	loginStop  context.CancelFunc
 	loginError error
+
+	setCur int  // réglage sélectionné
+	blink  bool // la mascotte cligne des yeux
 }
 
 type (
@@ -116,6 +126,7 @@ type (
 		auth *board.Auth
 		err  error
 	}
+	blinkMsg struct{ closed bool }
 )
 
 // NewHome crée l'écran d'accueil.
@@ -134,8 +145,18 @@ func RunHome(cfg HomeConfig) (HomeAction, error) {
 	return h.action, nil
 }
 
-// Init charge les groupes du joueur connecté (pour les onglets du classement).
-func (h *Home) Init() tea.Cmd { return h.loadGroups() }
+// Init charge les groupes du joueur connecté (pour les onglets du
+// classement) et lance le clignement de la mascotte.
+func (h *Home) Init() tea.Cmd { return tea.Batch(h.loadGroups(), blinkLater(false)) }
+
+// blinkLater programme le prochain clignement (ou la réouverture des yeux).
+func blinkLater(closed bool) tea.Cmd {
+	d := 4 * time.Second
+	if !closed {
+		d = 180 * time.Millisecond
+	}
+	return tea.Tick(d, func(time.Time) tea.Msg { return blinkMsg{closed} })
+}
 
 func (h *Home) online() bool { return h.cfg.Board.Check() == nil }
 
@@ -196,6 +217,9 @@ func (h *Home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.id == h.flashID {
 			h.flash = ""
 		}
+	case blinkMsg:
+		h.blink = msg.closed
+		return h, blinkLater(!msg.closed)
 	case boardMsg:
 		if msg.gen == h.boardGen {
 			h.loading, h.boardRes, h.boardErr = false, msg.b, msg.err
@@ -256,13 +280,19 @@ func (h *Home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if k := msg.String(); k == "esc" || k == "q" {
 				h.cancelLogin()
 			}
+		case screenSettings:
+			return h, h.settingsKey(msg)
 		}
 	}
 	return h, nil
 }
 
 func (h *Home) items() []menuItem {
-	return []menuItem{itemCourse, itemDaily, itemBoard, itemGroups, itemAccount, itemQuit}
+	items := []menuItem{itemCourse, itemDaily, itemBoard, itemGroups, itemAccount, itemQuit}
+	if h.cfg.Settings != nil {
+		items = []menuItem{itemCourse, itemDaily, itemBoard, itemGroups, itemAccount, itemSettings, itemQuit}
+	}
+	return items
 }
 
 func (h *Home) menuKey(k tea.KeyMsg) tea.Cmd {
@@ -279,6 +309,8 @@ func (h *Home) menuKey(k tea.KeyMsg) tea.Cmd {
 		return h.choose(itemCourse)
 	case "d":
 		return h.choose(itemDaily)
+	case "r":
+		return h.choose(itemSettings)
 	case "enter", " ", "right", "l":
 		return h.choose(items[h.cursor])
 	}
@@ -303,6 +335,11 @@ func (h *Home) choose(it menuItem) tea.Cmd {
 	case itemQuit:
 		h.action = HomeQuit
 		return tea.Quit
+	case itemSettings:
+		if h.cfg.Settings != nil {
+			h.screen, h.setCur = screenSettings, 0
+		}
+		return nil
 	case itemBoard:
 		if needOnline() {
 			h.screen, h.boardTab, h.boardN = screenBoard, 0, h.cfg.Daily.Number
@@ -501,8 +538,11 @@ func (h *Home) View() string {
 		body = h.groupsView(w)
 	case screenLogin:
 		body = h.loginView(w)
+	case screenSettings:
+		body = h.settingsView(w)
 	}
-	lines := append([]string{h.headerView(w), ""}, body...)
+	lines := append(h.headerBlock(w), "")
+	lines = append(lines, body...)
 	footer := sDim.Render(h.keys())
 	switch {
 	case h.inputMode != "":
@@ -530,6 +570,8 @@ func (h *Home) keys() string {
 		return tr(h.lang, "home_keys_groups")
 	case screenLogin:
 		return tr(h.lang, "home_keys_login")
+	case screenSettings:
+		return tr(h.lang, "home_keys_settings")
 	}
 	return tr(h.lang, "home_keys")
 }
@@ -601,12 +643,13 @@ func (h *Home) menuView(w int) []string {
 		}
 	}
 	rows := map[menuItem][2]string{
-		itemCourse:  {tr(h.lang, "home_course"), courseDesc},
-		itemDaily:   {fmt.Sprintf(tr(h.lang, "home_daily"), c.Number), dailyDesc},
-		itemBoard:   {tr(h.lang, "home_board"), boardDesc},
-		itemGroups:  {tr(h.lang, "home_groups"), groupsDesc},
-		itemAccount: {account, accountDesc},
-		itemQuit:    {tr(h.lang, "home_quit"), ""},
+		itemCourse:   {tr(h.lang, "home_course"), courseDesc},
+		itemDaily:    {fmt.Sprintf(tr(h.lang, "home_daily"), c.Number), dailyDesc},
+		itemBoard:    {tr(h.lang, "home_board"), boardDesc},
+		itemGroups:   {tr(h.lang, "home_groups"), groupsDesc},
+		itemAccount:  {account, accountDesc},
+		itemSettings: {tr(h.lang, "home_settings"), sDim.Render(tr(h.lang, "home_settings_desc"))},
+		itemQuit:     {tr(h.lang, "home_quit"), ""},
 	}
 	labelW := 0
 	for _, r := range rows {
@@ -623,7 +666,10 @@ func (h *Home) menuView(w int) []string {
 		} else {
 			label = sTitle.Render(label)
 		}
-		lines = append(lines, mark+label+"   "+r[1], "")
+		lines = append(lines, mark+label+"   "+r[1])
+		if h.roomy() {
+			lines = append(lines, "")
+		}
 	}
 	return lines
 }
@@ -726,4 +772,183 @@ func (h *Home) loginView(w int) []string {
 		sDim.Render("   "+tr(h.lang, "home_login_privacy")),
 		sDim.Render("   "+tr(h.lang, "home_login_wait")),
 	)
+}
+
+// --- mascotte et réglages ---
+
+// showMascot indique si la mascotte a la place (et le droit) de s'afficher.
+func (h *Home) showMascot(w int) bool {
+	hide := h.cfg.Settings != nil && h.cfg.Settings.HideMascot
+	return !hide && w >= 64 && h.height >= 22
+}
+
+// roomy indique s'il reste de la place pour aérer le menu.
+func (h *Home) roomy() bool {
+	need := 2 + 2*len(h.items()) + 3
+	if h.showMascot(min(h.width, 90)) {
+		need += 6
+	}
+	return h.height >= need
+}
+
+// mood choisit l'expression de la mascotte.
+func (h *Home) mood() string {
+	switch {
+	case h.blink:
+		return "blink"
+	case h.cfg.Progress.Daily[h.cfg.Daily.Number].Solved():
+		return "happy"
+	}
+	return "open"
+}
+
+// speech est ce que dit la mascotte : le défi du jour, la série, la suite.
+func (h *Home) speech() []string {
+	p, c := h.cfg.Progress, h.cfg.Daily
+	var lines []string
+	switch d := p.Daily[c.Number]; {
+	case len(p.Lessons) == 0 && len(p.Daily) == 0:
+		lines = append(lines, tr(h.lang, "gigi_hello"))
+	case d.Solved():
+		lines = append(lines, fmt.Sprintf(tr(h.lang, "gigi_daily_done"), daily.Duration(d.Secs)))
+	default:
+		lines = append(lines, fmt.Sprintf(tr(h.lang, "gigi_daily_todo"), c.Number))
+	}
+	if s := p.CurrentStreak(time.Now()); s > 1 {
+		lines = append(lines, fmt.Sprintf(tr(h.lang, "gigi_streak"), s))
+	} else {
+		var ids []string
+		for _, l := range h.cfg.Course.Lessons {
+			ids = append(ids, l.ID)
+		}
+		if i := h.cfg.Course.Index(p.Resume(ids)); i >= 0 && !p.Done(ids[i]) {
+			lines = append(lines, fmt.Sprintf(tr(h.lang, "gigi_next"), h.cfg.Course.Lessons[i].Title))
+		}
+	}
+	return lines
+}
+
+// headerBlock dessine l'en-tête : la mascotte à gauche quand elle a la
+// place, le titre, les statistiques et ce que dit la mascotte à droite.
+func (h *Home) headerBlock(w int) []string {
+	if !h.showMascot(w) {
+		return []string{h.headerView(w)}
+	}
+	art := mascot(h.mood())
+	right := []string{
+		sTitle.Render("gg ") + sDim.Render(strings.TrimPrefix(tr(h.lang, "home_tagline"), "· ")),
+		h.statsView(),
+		"",
+	}
+	for i, l := range h.speech() {
+		if i == 0 {
+			l = "« " + l + " »"
+		}
+		right = append(right, sCode.Render(l))
+	}
+	var lines []string
+	for i, a := range art {
+		r := ""
+		if i < len(right) {
+			r = right[i]
+		}
+		lines = append(lines, " "+a+"   "+ansi.Truncate(r, w-MascotWidth-4, "…"))
+	}
+	return lines
+}
+
+// statsView : pseudo, série, niveau et XP.
+func (h *Home) statsView() string {
+	p := h.cfg.Progress
+	xp := p.TotalXP()
+	level, into, need := progress.Level(xp)
+	s := sTitle.Render(fmt.Sprintf(tr(h.lang, "level"), level)) + " " + bar(into, need, 10) + sDim.Render(fmt.Sprintf(" %d XP", xp))
+	if st := p.CurrentStreak(time.Now()); st > 0 {
+		s += sDim.Render(" · ") + sWarn.Render(fmt.Sprintf("🔥%d", st))
+	}
+	if h.cfg.Auth != nil {
+		s += sDim.Render(" · ") + sOK.Render("@"+h.cfg.Auth.User)
+	}
+	return s
+}
+
+type settingRow struct {
+	label, value string
+	change       func(dir int) bool // renvoie true si tout doit être rechargé
+}
+
+func (h *Home) settingRows() []settingRow {
+	st := h.cfg.Settings
+	onOff := func(on bool, yes, no string) string {
+		if on {
+			return tr(h.lang, yes)
+		}
+		return tr(h.lang, no)
+	}
+	lang := map[string]string{"": "Français", "fr": "Français", "en": "English"}[st.Lang]
+	return []settingRow{
+		{tr(h.lang, "set_lang"), lang, func(int) bool {
+			if st.Lang == "en" {
+				st.Lang = "fr"
+			} else {
+				st.Lang = "en"
+			}
+			return true
+		}},
+		{tr(h.lang, "set_theme"), onOff(st.Light, "set_light", "set_dark"), func(int) bool { st.Light = !st.Light; return false }},
+		{tr(h.lang, "set_height"), fmt.Sprintf(tr(h.lang, "set_lines"), st.Height), func(dir int) bool {
+			st.Height = min(settings.MaxHeight, max(settings.MinHeight, st.Height+dir))
+			return false
+		}},
+		{tr(h.lang, "set_gitconfig"), onOff(!st.Isolated, "set_included", "set_ignored"), func(int) bool { st.Isolated = !st.Isolated; return false }},
+		{tr(h.lang, "set_mascot"), onOff(!st.HideMascot, "set_shown", "set_hidden"), func(int) bool { st.HideMascot = !st.HideMascot; return false }},
+	}
+}
+
+func (h *Home) settingsKey(k tea.KeyMsg) tea.Cmd {
+	rows := h.settingRows()
+	dir := 0
+	switch k.String() {
+	case "esc", "q", "backspace":
+		h.screen = screenMenu
+		return nil
+	case "up", "k":
+		h.setCur = (h.setCur + len(rows) - 1) % len(rows)
+	case "down", "j", "tab":
+		h.setCur = (h.setCur + 1) % len(rows)
+	case "left", "h", "-":
+		dir = -1
+	case "right", "l", "+", "enter", " ":
+		dir = 1
+	}
+	if dir == 0 {
+		return nil
+	}
+	reload := rows[h.setCur].change(dir)
+	if err := h.cfg.Settings.Save(); err != nil {
+		return h.setFlash("✘ " + err.Error())
+	}
+	if reload {
+		h.action = HomeReload
+		return tea.Quit
+	}
+	return h.setFlash(tr(h.lang, "set_saved"))
+}
+
+func (h *Home) settingsView(w int) []string {
+	lines := []string{" " + sTitle.Render(tr(h.lang, "home_settings")), ""}
+	rows := h.settingRows()
+	labelW := 0
+	for _, r := range rows {
+		labelW = max(labelW, ansi.StringWidth(r.label))
+	}
+	for i, r := range rows {
+		label := r.label + strings.Repeat(" ", labelW-ansi.StringWidth(r.label))
+		mark, value := "   ", sCode.Render(r.value)
+		if i == h.setCur {
+			mark, label, value = sTitle.Render(" ▸ "), sCursor.Render(label), sTitle.Render("‹ "+r.value+" ›")
+		}
+		lines = append(lines, mark+label+"   "+value)
+	}
+	return append(lines, "", sDim.Render("   "+tr(h.lang, "set_note")))
 }

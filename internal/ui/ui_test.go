@@ -363,7 +363,7 @@ func runBatch(cmd tea.Cmd) []tea.Msg {
 			return out
 		}
 		return []tea.Msg{msg}
-	case <-time.After(time.Second):
+	case <-time.After(300 * time.Millisecond):
 		return nil // un minuteur
 	}
 }
