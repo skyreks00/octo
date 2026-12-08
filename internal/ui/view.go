@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/swilmus/gg/internal/daily"
 	"github.com/swilmus/gg/internal/engine"
 	"github.com/swilmus/gg/internal/progress"
 )
@@ -73,6 +74,9 @@ func (m *Model) View() string {
 }
 
 func (m *Model) header() string {
+	if m.cfg.Daily != nil {
+		return m.dailyHeader()
+	}
 	l := m.lesson()
 	mod := ""
 	if mm := m.cfg.Course.Module(l.Module); mm != nil {
@@ -92,6 +96,22 @@ func (m *Model) header() string {
 	return spread(left, right, m.width)
 }
 
+// dailyHeader : numéro du défi, chrono et série de défis réussis.
+func (m *Model) dailyHeader() string {
+	c, d := m.cfg.Daily.Challenge, m.daily()
+	left := sTitle.Render(" gg ") + sDim.Render(fmt.Sprintf(tr(m.lang, "daily"), c.Number)+" │ ") + sTitle.Render(c.Lesson.Title)
+	clock := sWarn.Render("⏱ " + daily.Duration(d.Elapsed(time.Now())))
+	if d.Solved() {
+		clock = sOKBold.Render("⏱ "+daily.Duration(d.Secs)) + " " + starsStyled(d.Stars)
+	}
+	streak := m.cfg.Progress.DailyStreak(c.Number)
+	flame := sDim.Render(fmt.Sprintf("🔥%d", streak))
+	if streak > 0 {
+		flame = sWarn.Render(fmt.Sprintf("🔥%d", streak))
+	}
+	return spread(left, clock+sDim.Render(" · ")+flame+" ", m.width)
+}
+
 func (m *Model) footer() string {
 	if m.flash != "" {
 		style := sWarn
@@ -103,12 +123,19 @@ func (m *Model) footer() string {
 	k := func(key, label string) string { return sKey.Render(key) + " " + sDim.Render(tr(m.lang, label)) }
 	parts := []string{k("F1", "key_hint"), k("F2", "key_next"), k("F3", "key_menu"), k("F4", "key_reset"),
 		k("⇧↑↓", "key_scroll"), k("F10", "key_quit")}
+	if m.cfg.Daily != nil {
+		parts = []string{k("F1", "key_hint"), k("F4", "key_reset"), k("⇧↑↓", "key_scroll"), k("F10", "key_quit")}
+	}
 	if m.focused && m.cfg.Tmux != nil {
 		parts = append(parts, k("Échap", "key_back"))
 	}
 	left := " " + strings.Join(parts, sDim.Render("  "))
 	if m.solved {
-		return spread(left, sOKBold.Render(tr(m.lang, "solved_bar"))+" ", m.width)
+		bar := tr(m.lang, "solved_bar")
+		if m.cfg.Daily != nil {
+			bar = tr(m.lang, "daily_bar")
+		}
+		return spread(left, sOKBold.Render(bar)+" ", m.width)
 	}
 	if !m.menu && m.vp.TotalLineCount() > m.vp.Height && !m.vp.AtBottom() {
 		return spread(left, sWarn.Render(fmt.Sprintf(tr(m.lang, "more"), int(m.vp.ScrollPercent()*100)))+" ", m.width)

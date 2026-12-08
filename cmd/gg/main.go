@@ -9,12 +9,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"golang.org/x/term"
 
+	"github.com/swilmus/gg/internal/daily"
 	"github.com/swilmus/gg/internal/doctor"
 	"github.com/swilmus/gg/internal/engine"
 	"github.com/swilmus/gg/internal/lesson"
@@ -30,6 +32,10 @@ const usage = `gg : apprendre git dans le terminal
 
 Usage :
   gg [start]   lance le cours (interface en haut, ton shell en bas)
+  gg daily     le défi du jour : le même pour tout le monde, chronométré
+  gg board     le classement du défi du jour (option -n N : défi n° N)
+  gg login     connexion GitHub, pour publier tes scores au classement
+  gg logout    oublie la connexion GitHub
   gg doctor    vérifie que git et tmux sont prêts
   gg list      liste les leçons et ta progression
   gg reset     efface ta progression et les bacs à sable
@@ -57,6 +63,14 @@ func main() {
 		err = cmdStart(args)
 	case "ui":
 		err = cmdUI(args)
+	case "daily":
+		err = cmdDaily(args)
+	case "board":
+		err = cmdBoard(args)
+	case "login":
+		err = cmdLogin()
+	case "logout":
+		err = cmdLogout()
 	case "doctor":
 		err = cmdDoctor()
 	case "list":
@@ -84,6 +98,7 @@ type common struct {
 	height   int
 	tmux     string
 	lesson   string
+	daily    int
 	isolated bool
 }
 
@@ -98,6 +113,7 @@ func parseFlags(name string, args []string, withTmux bool) (*common, error) {
 	if withTmux {
 		fs.StringVar(&c.tmux, "tmux", "", "binaire tmux (interne)")
 		fs.StringVar(&c.lesson, "lesson", "", "leçon à ouvrir (interne)")
+		fs.IntVar(&c.daily, "daily", 0, "numéro du défi du jour à ouvrir (interne)")
 	}
 	if err := fs.Parse(args); err != nil {
 		return nil, err
@@ -145,27 +161,8 @@ func (e *env) ids() []string {
 }
 
 func cmdStart(args []string) error {
-	opts, err := parseFlags("start", args, false)
+	opts, e, tmuxPath, err := prepare("start", args)
 	if err != nil {
-		return err
-	}
-	if os.Getenv("GG_SANDBOX") != "" {
-		return errors.New("tu es déjà dans gg (F10 pour quitter)")
-	}
-	gitCheck, _ := doctor.Git()
-	tmuxCheck, tmuxPath := doctor.Tmux()
-	for _, c := range []doctor.Check{gitCheck, tmuxCheck} {
-		if !c.OK {
-			return fmt.Errorf("%s : %s\n  → %s\n  (gg doctor pour un diagnostic complet)", c.Name, c.Detail, c.Fix)
-		}
-	}
-	e, err := load(opts.lang)
-	if err != nil {
-		return err
-	}
-	// Le shell du joueur lit sa config git (alias…) en lecture seule, sauf
-	// en mode isolé. Le moteur, lui, ne la lit jamais.
-	if err := e.ws.UseUserGitConfig(!opts.isolated); err != nil {
 		return err
 	}
 	id := e.progress.Resume(e.ids())
@@ -181,29 +178,84 @@ func cmdStart(args []string) error {
 	if err := e.progress.Save(); err != nil {
 		return err
 	}
+	return launch(e, opts, tmuxPath, sb, "--lesson", id)
+}
 
+// cmdDaily lance le défi du jour, comme le cours mais avec un seul exercice.
+func cmdDaily(args []string) error {
+	opts, e, tmuxPath, err := prepare("daily", args)
+	if err != nil {
+		return err
+	}
+	c, err := daily.Load(lessons.FS, e.course.Lang, daily.Number(time.Now()))
+	if err != nil {
+		return err
+	}
+	sb, err := e.ws.Sandbox(daily.SandboxID)
+	if err != nil {
+		return err
+	}
+	if err := sb.Ensure(c.Lesson.Setup); err != nil {
+		return err
+	}
+	e.progress.StartDaily(c.Number, c.Puzzle, time.Now())
+	if err := e.progress.Save(); err != nil {
+		return err
+	}
+	return launch(e, opts, tmuxPath, sb, "--daily", strconv.Itoa(c.Number))
+}
+
+// prepare vérifie l'environnement et charge les données avant un lancement.
+func prepare(name string, args []string) (*common, *env, string, error) {
+	opts, err := parseFlags(name, args, false)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	if os.Getenv("GG_SANDBOX") != "" {
+		return nil, nil, "", errors.New("tu es déjà dans gg (F10 pour quitter)")
+	}
+	gitCheck, _ := doctor.Git()
+	tmuxCheck, tmuxPath := doctor.Tmux()
+	for _, c := range []doctor.Check{gitCheck, tmuxCheck} {
+		if !c.OK {
+			return nil, nil, "", fmt.Errorf("%s : %s\n  → %s\n  (gg doctor pour un diagnostic complet)", c.Name, c.Detail, c.Fix)
+		}
+	}
+	e, err := load(opts.lang)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	// Le shell du joueur lit sa config git (alias…) en lecture seule, sauf
+	// en mode isolé. Le moteur, lui, ne la lit jamais.
+	if err := e.ws.UseUserGitConfig(!opts.isolated); err != nil {
+		return nil, nil, "", err
+	}
+	return opts, e, tmuxPath, nil
+}
+
+// launch ouvre tmux : gg ui en haut, le shell du joueur dans sb en bas.
+func launch(e *env, opts *common, tmuxPath string, sb *engine.Sandbox, uiArgs ...string) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	uiCmd := []string{exe, "ui", "--lang", e.course.Lang, "--tmux", tmuxPath, "--lesson", id}
+	uiCmd := append([]string{exe, "ui", "--lang", e.course.Lang, "--tmux", tmuxPath}, uiArgs...)
 	if opts.light {
 		uiCmd = append(uiCmd, "--light")
 	}
-	shell := tmuxctl.UserShell()
-	launch := &tmuxctl.Launch{
+	l := &tmuxctl.Launch{
 		Tmux:       tmuxPath,
 		ConfPath:   filepath.Join(e.dataDir, "tmux.conf"),
 		UI:         uiCmd,
-		Shell:      shell,
+		Shell:      tmuxctl.UserShell(),
 		ShellEnv:   e.ws.ShellEnv(sb),
 		SandboxDir: sb.Dir,
 		Height:     opts.height,
 	}
 	if w, h, err := term.GetSize(int(os.Stdout.Fd())); err == nil {
-		launch.Cols, launch.Rows = w, h
+		l.Cols, l.Rows = w, h
 	}
-	return launch.Start()
+	return l.Start()
 }
 
 func cmdUI(args []string) error {
@@ -225,6 +277,13 @@ func cmdUI(args []string) error {
 	}
 	if opts.tmux != "" {
 		cfg.Tmux = &tmuxctl.Client{Tmux: opts.tmux}
+	}
+	if opts.daily > 0 {
+		c, err := daily.Load(lessons.FS, e.course.Lang, opts.daily)
+		if err != nil {
+			return err
+		}
+		cfg.Daily = &ui.Daily{Challenge: c, Publish: publisher(e, c)}
 	}
 	p := tea.NewProgram(ui.New(cfg), tea.WithAltScreen(), tea.WithMouseCellMotion(), tea.WithReportFocus())
 	_, err = p.Run()
@@ -331,6 +390,12 @@ func cmdList(args []string) error {
 	level, into, need := progress.Level(xp)
 	fmt.Printf("\nNiveau %d (%d/%d) · %d XP · série 🔥 %d jour(s), record %d\n",
 		level, into, need, xp, e.progress.CurrentStreak(time.Now()), e.progress.BestStreak)
+	n := daily.Number(time.Now())
+	if d := e.progress.Daily[n]; d.Solved() {
+		fmt.Println("Défi du jour : " + daily.Share(n, d.Secs, d.Stars, e.progress.DailyStreak(n)))
+	} else {
+		fmt.Printf("Défi du jour #%d : à faire (gg daily)\n", n)
+	}
 	return nil
 }
 

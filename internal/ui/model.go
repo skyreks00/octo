@@ -11,6 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/glamour"
 
+	"github.com/swilmus/gg/internal/daily"
 	"github.com/swilmus/gg/internal/engine"
 	"github.com/swilmus/gg/internal/lesson"
 	"github.com/swilmus/gg/internal/progress"
@@ -33,6 +34,16 @@ type Config struct {
 	Light bool
 	// Start est l'id de la leçon à ouvrir.
 	Start string
+	// Daily, s'il est donné, remplace le cours par le défi du jour.
+	Daily *Daily
+}
+
+// Daily configure le mode défi du jour.
+type Daily struct {
+	Challenge *daily.Challenge
+	// Publish publie le score et renvoie le message à afficher (rang…) ;
+	// nil quand le joueur n'est pas connecté.
+	Publish func(*progress.Daily) (string, error)
 }
 
 // Model est le modèle Bubble Tea.
@@ -79,11 +90,19 @@ type (
 		gen int
 		err error
 	}
-	flashOffMsg struct{ id int }
+	flashOffMsg  struct{ id int }
+	publishedMsg struct {
+		text string
+		err  error
+	}
 )
 
 // New crée le modèle.
 func New(cfg Config) *Model {
+	if cfg.Daily != nil {
+		cfg.Course = &lesson.Course{Lang: cfg.Course.Lang, Lessons: []*lesson.Lesson{cfg.Daily.Challenge.Lesson}}
+		cfg.Start = cfg.Daily.Challenge.Lesson.ID
+	}
 	m := &Model{cfg: cfg, lang: cfg.Course.Lang, vp: viewport.New(0, 0)}
 	for _, l := range cfg.Course.Lessons {
 		m.ids = append(m.ids, l.ID)
@@ -100,6 +119,16 @@ func New(cfg Config) *Model {
 
 func (m *Model) lesson() *lesson.Lesson { return m.cfg.Course.Lessons[m.idx] }
 
+// daily renvoie le résultat du défi du jour en cours (démarre son chrono),
+// ou nil hors du mode défi du jour.
+func (m *Model) daily() *progress.Daily {
+	if m.cfg.Daily == nil {
+		return nil
+	}
+	c := m.cfg.Daily.Challenge
+	return m.cfg.Progress.StartDaily(c.Number, c.Puzzle, time.Now())
+}
+
 // Init prépare le bac à sable de la leçon courante sans l'effacer.
 func (m *Model) Init() tea.Cmd {
 	return m.open(m.idx, false)
@@ -115,10 +144,18 @@ func (m *Model) open(i int, fresh bool) tea.Cmd {
 	m.menu = false
 	l := m.lesson()
 	m.setContent(l.Explanation)
-	m.cfg.Progress.Current = l.ID
+	id := l.ID
+	if d := m.daily(); d != nil {
+		// Le chrono démarre à la première ouverture ; les indices déjà vus
+		// restent affichés (et comptés) après F4.
+		id = daily.SandboxID
+		m.hints = min(d.Hints, len(l.Hints))
+	} else {
+		m.cfg.Progress.Current = l.ID
+	}
 	_ = m.cfg.Progress.Save()
 
-	sb, err := m.cfg.WS.Sandbox(l.ID)
+	sb, err := m.cfg.WS.Sandbox(id)
 	if err != nil {
 		return m.setFlash(fmt.Sprintf(tr(m.lang, "error"), err))
 	}
@@ -237,6 +274,16 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, next
 
+	case publishedMsg:
+		if msg.err != nil {
+			return m, m.setFlash(fmt.Sprintf(tr(m.lang, "publish_failed"), msg.err))
+		}
+		if d := m.daily(); d != nil {
+			d.Published = true
+			_ = m.cfg.Progress.Save()
+		}
+		return m, m.setFlash(msg.text)
+
 	case flashOffMsg:
 		if msg.id == m.flashID {
 			m.flash = ""
@@ -273,6 +320,9 @@ func allOK(rs []engine.Result) bool {
 // sans indice vaut toujours le maximum.
 func (m *Model) complete() tea.Cmd {
 	m.solved = true
+	if m.cfg.Daily != nil {
+		return m.completeDaily()
+	}
 	l := m.lesson()
 	stars := progress.MaxStars
 	if !l.NoHints {
@@ -311,6 +361,52 @@ func (m *Model) complete() tea.Cmd {
 	return m.setFlash(strings.Join(parts, " · "))
 }
 
+// completeDaily enregistre le défi du jour (seule la première réussite
+// compte), affiche le résultat à partager et le publie si possible.
+func (m *Model) completeDaily() tea.Cmd {
+	c, d := m.cfg.Daily.Challenge, m.daily()
+	r, first := m.cfg.Progress.SolveDaily(c.Number, c.Lesson.XP, time.Now())
+	_ = m.cfg.Progress.Save()
+	streak := m.cfg.Progress.DailyStreak(c.Number)
+	share := daily.Share(c.Number, d.Secs, d.Stars, streak)
+
+	var b strings.Builder
+	if first {
+		fmt.Fprintf(&b, tr(m.lang, "daily_title"), c.Number, starsPlain(d.Stars))
+	} else {
+		fmt.Fprintf(&b, tr(m.lang, "daily_again"), daily.Duration(d.Secs), starsPlain(d.Stars))
+	}
+	fmt.Fprintf(&b, "```\n%s\n```\n\n", share)
+	b.WriteString(c.Lesson.Recap)
+	if m.cfg.Daily.Publish != nil {
+		b.WriteString(tr(m.lang, "daily_board"))
+	} else {
+		b.WriteString(tr(m.lang, "daily_login"))
+	}
+	m.setContent(b.String())
+
+	if !first {
+		return m.setFlash(tr(m.lang, "daily_kept"))
+	}
+	parts := []string{fmt.Sprintf(tr(m.lang, "daily_solved"), daily.Duration(d.Secs), starsPlain(d.Stars)), fmt.Sprintf(tr(m.lang, "xp_gain"), r.XP)}
+	if r.StreakUp {
+		parts = append(parts, fmt.Sprintf(tr(m.lang, "streak_up"), r.Streak))
+	}
+	if r.LevelUp {
+		level, _, _ := progress.Level(m.cfg.Progress.TotalXP())
+		parts = append(parts, fmt.Sprintf(tr(m.lang, "level_up"), level))
+	}
+	cmd := m.setFlash(strings.Join(parts, " · "))
+	if publish := m.cfg.Daily.Publish; publish != nil && !d.Published {
+		snapshot := *d
+		cmd = tea.Batch(cmd, func() tea.Msg {
+			text, err := publish(&snapshot)
+			return publishedMsg{text, err}
+		})
+	}
+	return cmd
+}
+
 // moduleDone indique si toutes les leçons du module sont réussies.
 func (m *Model) moduleDone(n int) bool {
 	mod := m.cfg.Course.Module(n)
@@ -336,9 +432,13 @@ func (m *Model) key(k tea.KeyMsg) tea.Cmd {
 	switch k.String() {
 	case "f1":
 		return m.nextHint()
-	case "f2":
-		return m.next()
-	case "f3":
+	case "f2", "f3":
+		if m.cfg.Daily != nil {
+			return m.setFlash(tr(m.lang, "daily_only"))
+		}
+		if k.String() == "f2" {
+			return m.next()
+		}
 		m.openMenu()
 		return nil
 	case "f4":
@@ -371,9 +471,18 @@ func (m *Model) nextHint() tea.Cmd {
 		return m.setFlash(tr(m.lang, "no_more"))
 	}
 	m.hints++
-	m.cfg.Progress.UseHint(l.ID)
+	used, cost := m.hints, "hint_cost"
+	if d := m.daily(); d != nil {
+		if d.Solved() {
+			return nil // score déjà acquis : l'indice est gratuit
+		}
+		m.cfg.Progress.DailyHint(m.cfg.Daily.Challenge.Number)
+		used, cost = d.Hints, "daily_hint_cost"
+	} else {
+		m.cfg.Progress.UseHint(l.ID)
+	}
 	_ = m.cfg.Progress.Save()
-	return m.setFlash(fmt.Sprintf(tr(m.lang, "hint_cost"), m.hints, len(l.Hints), starsPlain(progress.StarsFor(m.hints))))
+	return m.setFlash(fmt.Sprintf(tr(m.lang, cost), m.hints, len(l.Hints), starsPlain(progress.StarsFor(used))))
 }
 
 func (m *Model) next() tea.Cmd {

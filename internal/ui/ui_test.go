@@ -5,12 +5,14 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/muesli/termenv"
 
+	"github.com/swilmus/gg/internal/daily"
 	"github.com/swilmus/gg/internal/engine"
 	"github.com/swilmus/gg/internal/lesson"
 	"github.com/swilmus/gg/internal/progress"
@@ -245,5 +247,120 @@ func TestNearTextsComplete(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func newDailyModel(t *testing.T, publish func(*progress.Daily) (string, error)) (*Model, *progress.State) {
+	t.Helper()
+	dir := t.TempDir()
+	ws, err := engine.OpenWorkspace(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	course, _ := lesson.Load(lessons.FS, "fr")
+	prog, _ := progress.Load(dir)
+	c, err := daily.Load(lessons.FS, "fr", daily.Number(time.Now()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := New(Config{Course: course, WS: ws, Progress: prog, Daily: &Daily{Challenge: c, Publish: publish}})
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 16})
+	m.Update(m.Init()())
+	return m, prog
+}
+
+func TestDailyMode(t *testing.T) {
+	var published *progress.Daily
+	m, prog := newDailyModel(t, func(d *progress.Daily) (string, error) {
+		published = d
+		return "Classement : 1er sur 1", nil
+	})
+	c := m.cfg.Daily.Challenge
+	if m.sb.ID != daily.SandboxID {
+		t.Fatalf("bac à sable %q", m.sb.ID)
+	}
+	pollNow(m)
+	v := plain(m)
+	if !strings.Contains(v, fmt.Sprintf("Défi du jour #%d", c.Number)) || !strings.Contains(v, "⏱ 0:0") || strings.Contains(v, "F3") {
+		t.Fatalf("en-tête du défi attendu :\n%s", v)
+	}
+	if m.key(tea.KeyMsg{Type: tea.KeyF2}); !strings.Contains(m.flash, "gg start") {
+		t.Fatalf("F2 en mode défi : %q", m.flash)
+	}
+
+	// Un indice coûte une étoile, même après F4.
+	m.key(tea.KeyMsg{Type: tea.KeyF1})
+	m.Update(m.open(0, true)())
+	if m.hints != 1 || prog.Daily[c.Number].Hints != 1 {
+		t.Fatalf("indice oublié après F4 : %d / %+v", m.hints, prog.Daily[c.Number])
+	}
+
+	for _, cmd := range c.Lesson.Solution {
+		if out, err := m.sb.Run(cmd); err != nil {
+			t.Fatalf("%s : %v\n%s", cmd, err, out)
+		}
+	}
+	msg := m.poll()()
+	_, cmd := m.Update(msg)
+	d := prog.Daily[c.Number]
+	if !d.Solved() || d.Stars != 2 || prog.TotalXP() != daily.XP*2/3 {
+		t.Fatalf("défi non enregistré : %+v, XP %d", d, prog.TotalXP())
+	}
+	if !strings.Contains(m.content, fmt.Sprintf("gg #%d · ⏱ ", c.Number)) || !strings.Contains(m.content, "gg board") {
+		t.Fatalf("résultat à partager attendu :\n%s", m.content)
+	}
+	// La publication part en arrière-plan.
+	for _, msg := range runBatch(cmd) {
+		if p, ok := msg.(publishedMsg); ok {
+			m.Update(p)
+		}
+	}
+	if published == nil || published.Secs != d.Secs || !d.Published || !strings.Contains(m.flash, "1er sur 1") {
+		t.Fatalf("publication : %+v, %+v, flash %q", published, d, m.flash)
+	}
+
+	// Rejouer ne change rien au score.
+	secs := d.Secs
+	m.Update(m.open(0, true)())
+	for _, cmd := range c.Lesson.Solution {
+		m.sb.Run(cmd)
+	}
+	m.Update(m.poll()())
+	if d.Secs != secs || !strings.Contains(m.content, "seule la première réussite compte") {
+		t.Fatalf("score modifié par une 2e réussite :\n%s", m.content)
+	}
+}
+
+func TestDailyWithoutLogin(t *testing.T) {
+	m, _ := newDailyModel(t, nil)
+	for _, cmd := range m.cfg.Daily.Challenge.Lesson.Solution {
+		m.sb.Run(cmd)
+	}
+	m.Update(m.poll()())
+	if !m.solved || !strings.Contains(m.content, "gg login") {
+		t.Fatalf("invitation à se connecter attendue :\n%s", m.content)
+	}
+}
+
+// runBatch exécute une commande Bubble Tea et ses sous-commandes, sans les
+// minuteurs (tick, flash), et renvoie les messages produits.
+func runBatch(cmd tea.Cmd) []tea.Msg {
+	if cmd == nil {
+		return nil
+	}
+	done := make(chan tea.Msg, 1)
+	go func() { done <- cmd() }()
+	select {
+	case msg := <-done:
+		if b, ok := msg.(tea.BatchMsg); ok {
+			var out []tea.Msg
+			for _, c := range b {
+				out = append(out, runBatch(c)...)
+			}
+			return out
+		}
+		return []tea.Msg{msg}
+	case <-time.After(time.Second):
+		return nil // un minuteur
 	}
 }

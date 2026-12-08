@@ -31,7 +31,8 @@ Stage la modification de  recette.txt , et rien d'autre.     │
 ~/.local/share/gg/sandboxes/m1-l2-git-status main $ ▌
 ```
 
-Pas de réseau, pas de compte, pas de thème de jeu : un vrai cours, sobre.
+Pas de compte, pas de thème de jeu : un vrai cours, sobre. Le cours et le
+défi du jour marchent sans réseau ; seul le classement, facultatif, en utilise.
 
 ## Installation
 
@@ -87,6 +88,84 @@ Sur macOS, les touches F peuvent demander `fn` selon les réglages du clavier.
 
 Autres commandes : `gg list` (leçons et progression), `gg reset` (efface la
 progression et les bacs à sable), `gg version`.
+
+## Défi du jour
+
+```sh
+gg daily    # le défi du jour, chronométré
+gg board    # le classement du jour (gg board -n 3 : celui du défi n° 3)
+gg login    # facultatif : connexion GitHub pour entrer au classement
+gg logout
+```
+
+Un défi par jour, **le même pour tout le monde**, comme un mot du jour : une
+situation de la vraie vie (push refusé, conflit au pull, secret commité,
+commit perdu, branche de la collègue à relire…). Les noms de branches et de
+fichiers changent chaque jour, et la rotation complète passe avant qu'une
+situation revienne.
+
+- Le chrono part à la première ouverture du défi et s'arrête quand tous les
+  objectifs sont cochés. Quitter puis revenir ne le remet pas à zéro.
+- Les indices (F1) coûtent des étoiles, même après F4.
+- Seule la première réussite compte. Tu peux rejouer, mais ton score reste.
+- À la fin, gg affiche un résultat à partager : `gg #12 · ⏱ 2:31 · ★★★ · 🔥4`.
+- La série 🔥 du défi compte les jours d'affilée où tu l'as réussi.
+
+### Classement
+
+Le classement n'a pas de serveur à faire tourner. Il vit dans les issues d'un
+dépôt GitHub public, une issue par défi (« gg #12 »). Après `gg login`, chaque
+défi réussi y est publié en commentaire, sous ton pseudo. Seuls ton pseudo, le
+numéro du défi, ton temps et tes indices sont publiés.
+
+- **Connexion** : elle passe par le *device flow* de GitHub. Tu saisis un code
+  sur github.com, et gg ne voit jamais ton mot de passe.
+- **Jeton** : il est rangé dans `auth.json` (droits 0600). L'application ne
+  peut écrire que dans les issues du dépôt du classement.
+- **Classement** : plus d'étoiles d'abord, puis le temps le plus court, et un
+  seul score par joueur. Il est déclaratif, comme pour un mot du jour.
+- **Hors ligne** : un score fait hors ligne est publié au prochain `gg board`
+  ou `gg login`.
+
+**Mettre en place le classement** (une fois, pour les mainteneurs) :
+
+1. Créer un dépôt public vide, par exemple `gg-classement`.
+2. Créer une *GitHub App* (Settings → Developer settings → GitHub Apps) :
+   - cocher **Enable Device Flow** ;
+   - décocher le webhook ;
+   - permission **Issues : Read and write**, et rien d'autre ;
+   - décocher **Expire user authorization tokens**.
+3. Installer l'app sur le seul dépôt du classement.
+4. Compiler gg avec son *Client ID* et le dépôt :
+
+   ```sh
+   go build -ldflags "-X github.com/swilmus/gg/internal/board.ClientID=Iv23… \
+     -X github.com/swilmus/gg/internal/board.Repo=owner/gg-classement" ./cmd/gg
+   ```
+
+   ou, sans recompiler : `GG_GITHUB_CLIENT_ID=… GG_BOARD_REPO=owner/gg-classement gg login`.
+
+Sans cette configuration, `gg login` et `gg board` l'expliquent, et le défi du
+jour se joue normalement.
+
+### Ajouter un défi du jour
+
+Un défi est un modèle YAML dans `lessons/fr/daily/`. Il suit le format d'une
+leçon, sans `module`, et ajoute des variables `vars`, tirées au sort chaque
+jour (le même tirage pour tout le monde) :
+
+```yaml
+id: mauvaise-branche
+vars:
+  Branch: [feature/login, feature/profil, feature/theme]
+title: "Pas sur la bonne branche"
+explanation: |
+  Déplace tes deux commits sur `{{.Branch}}`…
+```
+
+`{{.Nom}}` est remplacé partout : énoncé, setup, objectifs, indices, solution.
+Une valeur peut être un objet (`{{.Typo.bad}}`). `go test ./lessons` rejoue
+chaque défi avec plusieurs tirages.
 
 ## Le cours
 
@@ -166,8 +245,10 @@ Données (`$XDG_DATA_HOME/gg`, par défaut `~/.local/share/gg`, ou
 `$GG_DATA_DIR`) :
 
 ```
-progress.json        progression (XP, date de complétion, indices utilisés)
+progress.json        progression (leçons, défis du jour, XP, séries)
+auth.json            connexion GitHub du classement (après gg login, 0600)
 sandboxes/<leçon>/   un dépôt jetable par leçon
+sandboxes/defi-du-jour/  le dépôt du défi du jour
 sandboxes/<leçon>.remotes/  le serveur simulé de la leçon (serveur:…)
 git/config           réglages imposés par gg (utilisés par le moteur)
 git/shell.config     config git du shell (inclut la tienne, puis git/config)
@@ -282,14 +363,16 @@ les textes de l'interface dans `internal/ui/i18n.go`.
 ## Architecture
 
 ```
-cmd/gg            commandes : start, ui (interne), doctor, list, reset, version
+cmd/gg            commandes : start, daily, board, login, ui (interne), doctor…
 internal/engine   bacs à sable, isolation git, checks (sans UI ni tmux)
 internal/lesson   schéma et chargement des leçons
-internal/progress progression JSON
+internal/daily    tirage du défi du jour (modèles + variables)
+internal/board    classement : device flow GitHub, issues, scores
+internal/progress progression JSON (leçons, défis du jour)
 internal/tmuxctl  serveur tmux dédié, panneaux, raccourcis
 internal/doctor   vérification de l'environnement
 internal/ui       interface Bubble Tea, Lip Gloss, Glamour
-lessons/          contenu du cours (fr, en)
+lessons/          contenu du cours (fr, en) et défis du jour (fr/daily)
 ```
 
 Choix techniques :
