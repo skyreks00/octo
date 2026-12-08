@@ -428,3 +428,20 @@ func initModel(m *Model) {
 		}
 	}
 }
+
+// Les panneaux de gg ont leur propre fond, rétabli après chaque style.
+func TestPaint(t *testing.T) {
+	old := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	defer lipgloss.SetColorProfile(old)
+	out := paint("a " + sOK.Render("ok") + " b\nligne 2")
+	bg := "48;2;26;27;38"
+	for _, l := range strings.Split(out, "\n") {
+		if !strings.HasPrefix(l, "\x1b["+bg) {
+			t.Fatalf("ligne sans le fond de gg : %q", l)
+		}
+	}
+	if strings.Count(out, bg) < 3 {
+		t.Fatalf("fond non rétabli après un style : %q", out)
+	}
+}

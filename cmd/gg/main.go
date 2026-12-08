@@ -48,7 +48,6 @@ Usage :
 Options de start :
   --lang fr|en   langue du cours (ou variable GG_LANG)
   --height N     hauteur du panneau du haut (défaut 14)
-  --light        couleurs pour terminal à fond clair
   --isolated     ne pas lire ta config git personnelle (alias, pager…)
 
 Dans gg : F1 indice · F2 leçon suivante · F3 leçons · F4 recommencer
@@ -106,7 +105,6 @@ func main() {
 // common regroupe les options partagées par start et ui.
 type common struct {
 	lang     string
-	light    bool
 	height   int
 	tmux     string
 	lesson   string
@@ -130,7 +128,6 @@ func parseFlags(name string, args []string, withTmux bool) (*common, error) {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.Usage = func() { fmt.Fprint(os.Stderr, usage) }
 	fs.StringVar(&c.lang, "lang", or(os.Getenv("GG_LANG"), st.Lang), "langue du cours")
-	fs.BoolVar(&c.light, "light", os.Getenv("GG_THEME") == "light", "thème clair")
 	fs.IntVar(&c.height, "height", st.Height, "hauteur du panneau du haut")
 	fs.BoolVar(&c.isolated, "isolated", isolated, "ignorer la config git personnelle")
 	if withTmux {
@@ -356,9 +353,6 @@ func launcher(e *env, opts *common, tmuxPath string, sb *engine.Sandbox, uiArgs 
 		return nil, err
 	}
 	uiCmd := append([]string{exe, "ui", "--lang", e.course.Lang, "--tmux", tmuxPath}, uiArgs...)
-	if opts.light {
-		uiCmd = append(uiCmd, "--light")
-	}
 	l := &tmuxctl.Launch{
 		Tmux:       tmuxPath,
 		ConfPath:   filepath.Join(e.dataDir, "tmux.conf"),
@@ -388,7 +382,6 @@ func cmdUI(args []string) error {
 		WS:       e.ws,
 		Progress: e.progress,
 		Shell:    tmuxctl.UserShell(),
-		Light:    opts.light,
 		Start:    opts.lesson,
 		Mascot:   settings.Load(e.dataDir).Mascot,
 	}

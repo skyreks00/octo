@@ -33,7 +33,6 @@ type Config struct {
 	// Tmux pilote le shell du bas ; nil quand l'interface tourne seule.
 	Tmux  *tmuxctl.Client
 	Shell []string
-	Light bool
 	// Start est l'id de la leçon à ouvrir.
 	Start string
 	// Daily, s'il est donné, remplace le cours par le défi du jour.
@@ -269,7 +268,7 @@ func (m *Model) renderContent() {
 		return
 	}
 	if m.md == nil || m.mdWidth != w {
-		md, err := newMarkdown(w-1, m.cfg.Light)
+		md, err := newMarkdown(w - 1)
 		if err != nil {
 			m.vp.SetContent(m.content)
 			return

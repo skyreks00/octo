@@ -32,7 +32,7 @@ func (m *Model) rightWidth() int { return m.width - m.leftWidth() - 3 }
 // place le permet.
 func (m *Model) showMascot() bool {
 	return m.cfg.Mascot != settings.NoMascot && !m.menu && m.twoColumns() &&
-		m.rightWidth() >= MascotWidth+22 && m.bodyHeight() >= MascotHeight+4
+		m.rightWidth() >= MascotWidth+23 && m.bodyHeight() >= MascotHeight+5
 }
 
 // petCorner dessine le coin d'Octo : sa bulle à gauche, Octo à droite.
@@ -86,9 +86,13 @@ func (m *Model) View() string {
 		h := m.bodyHeight()
 		var right []string
 		if m.showMascot() {
-			right = fit(m.sideLines(m.rightWidth(), h-MascotHeight), m.rightWidth(), h-MascotHeight)
-			right = append(right, m.petCorner(m.rightWidth())...)
-			m.pet.place(m.leftWidth()+3+m.rightWidth()-MascotWidth, 1+h-MascotHeight)
+			// Une ligne vide au-dessus d'Octo et une colonne à sa droite :
+			// il ne touche ni les objectifs ni le bord.
+			top := h - MascotHeight - 1
+			right = fit(m.sideLines(m.rightWidth(), top), m.rightWidth(), top)
+			right = append(right, "")
+			right = append(right, m.petCorner(m.rightWidth()-1)...)
+			m.pet.place(m.leftWidth()+3+m.rightWidth()-1-MascotWidth, 1+h-MascotHeight)
 		} else {
 			right = fit(m.sideLines(m.rightWidth(), h), m.rightWidth(), h)
 		}
@@ -104,7 +108,7 @@ func (m *Model) View() string {
 	}
 	out := append([]string{m.header()}, body...)
 	out = append(out, m.footer())
-	return strings.Join(fit(out, m.width, m.height), "\n")
+	return paint(strings.Join(fit(out, m.width, m.height), "\n"))
 }
 
 func (m *Model) header() string {

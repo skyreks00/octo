@@ -12,7 +12,13 @@ import (
 )
 
 func TestConf(t *testing.T) {
-	conf := Conf(14, "tmux-256color")
+	if strings.Contains(Conf(14, "tmux-256color", false), "RGB") {
+		t.Fatal("RGB forcé sur un terminal qui ne l'annonce pas")
+	}
+	conf := Conf(14, "tmux-256color", true)
+	if !strings.Contains(conf, ":RGB") {
+		t.Fatal("RGB absent pour un terminal 24 bits")
+	}
 	for _, want := range []string{
 		"bind-key -n F1 send-keys -t gg:0.0 F1",
 		"bind-key -n F4 send-keys -t gg:0.0 F4",
@@ -85,7 +91,7 @@ func TestIntegration(t *testing.T) {
 		SandboxDir: dir,
 		Height:     10, Cols: 100, Rows: 40,
 	}
-	if err := os.WriteFile(l.ConfPath, []byte(Conf(l.Height, DefaultTerminal())), 0o644); err != nil {
+	if err := os.WriteFile(l.ConfPath, []byte(Conf(l.Height, DefaultTerminal(), false)), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := l.Prepare(); err != nil {

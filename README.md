@@ -86,8 +86,9 @@ directement, sans passer par l'accueil.
 
 Le cours reprend à la dernière leçon non terminée. Options :
 `--lang en`, `--height 18` (hauteur du panneau du haut, 14 par défaut),
-`--light` (terminal à fond clair), `--isolated` (sans ta config git
-personnelle).
+`--isolated` (sans ta config git personnelle). gg a ses propres couleurs,
+exactes, et son propre fond : le thème de ton terminal ne les change pas. Le
+shell du bas, lui, garde ton thème.
 
 Les touches fonctionnent depuis ton shell, sans préfixe :
 

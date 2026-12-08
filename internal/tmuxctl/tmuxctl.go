@@ -25,8 +25,9 @@ const (
 )
 
 // Conf renvoie la configuration tmux générée. Elle est chargée avec -f par
-// le serveur dédié : le ~/.tmux.conf du joueur n'est pas lu.
-func Conf(height int, terminal string) string {
+// le serveur dédié : le ~/.tmux.conf du joueur n'est pas lu. rgb indique un
+// terminal qui affiche les couleurs exactes (24 bits).
+func Conf(height int, terminal string, rgb bool) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `# Généré par gg : serveur tmux dédié (tmux -L %s).
 # Ta propre configuration tmux n'est pas lue.
@@ -42,9 +43,12 @@ set -g base-index 0
 set -g pane-base-index 0
 set -g history-limit 10000
 set -g window-size latest
-set -g pane-border-style "fg=colour240"
-set -g pane-active-border-style "fg=colour244"
+set -g pane-border-style "fg=#3B4261"
+set -g pane-active-border-style "fg=#565F89"
 `, Socket, terminal)
+	if rgb {
+		b.WriteString("set -as terminal-features \",*:RGB\"\n")
+	}
 	// Raccourcis globaux sans préfixe : ils sont relayés à l'interface,
 	// quel que soit le panneau actif.
 	for _, k := range []string{"F1", "F2", "F3", "F4"} {
@@ -59,6 +63,12 @@ set -g pane-active-border-style "fg=colour244"
 	// Quitter l'interface ou le shell ferme tout.
 	b.WriteString("set-hook -g pane-exited 'kill-server'\n")
 	return b.String()
+}
+
+// TrueColor indique si le terminal du joueur annonce les couleurs 24 bits.
+func TrueColor() bool {
+	c := strings.ToLower(os.Getenv("COLORTERM"))
+	return c == "truecolor" || c == "24bit"
 }
 
 // DefaultTerminal choisit le TERM des panneaux : tmux-256color s'il est
@@ -179,7 +189,7 @@ func (l *Launch) Run() error {
 }
 
 func (l *Launch) create() error {
-	if err := os.WriteFile(l.ConfPath, []byte(Conf(l.Height, DefaultTerminal())), 0o644); err != nil {
+	if err := os.WriteFile(l.ConfPath, []byte(Conf(l.Height, DefaultTerminal(), TrueColor())), 0o644); err != nil {
 		return err
 	}
 	return l.Prepare()

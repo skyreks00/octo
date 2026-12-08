@@ -558,12 +558,12 @@ func (h *Home) View() string {
 	lines = append(lines, "", footer)
 	pad := strings.Repeat(" ", max(0, (h.width-w)/2))
 	if h.showMascot(w) {
-		h.pet.place(len(pad)+1, 1) // sous la ligne de titre, après une marge
+		h.pet.place(len(pad)+1, 2) // sous le titre et une ligne vide
 	}
 	for i := range lines {
 		lines[i] = pad + lines[i]
 	}
-	return strings.Join(fit(lines, h.width, h.height), "\n")
+	return paint(strings.Join(fit(lines, h.width, h.height), "\n"))
 }
 
 func (h *Home) keys() string {
@@ -790,7 +790,7 @@ func (h *Home) showMascot(w int) bool {
 func (h *Home) roomy() bool {
 	need := 2 + 2*len(h.items()) + 3
 	if h.showMascot(min(h.width, 90)) {
-		need += MascotHeight
+		need += MascotHeight + 1
 	}
 	return h.height >= need
 }
@@ -820,6 +820,7 @@ func (h *Home) headerBlock(w int) []string {
 	if !h.showMascot(w) {
 		return lines
 	}
+	lines = append(lines, "") // de l'air entre le titre et Octo
 	text := h.pet.saying()
 	if text == "" {
 		text = h.speech()

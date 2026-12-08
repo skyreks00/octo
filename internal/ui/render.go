@@ -9,15 +9,22 @@ import (
 	"github.com/charmbracelet/glamour/styles"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/muesli/termenv"
 )
 
-// Palette en couleurs 256, lisible sur fond sombre comme clair.
+// Palette de gg : des couleurs exactes (hex), pour que le thème du
+// terminal du joueur ne les change pas. Les panneaux de gg ont aussi leur
+// propre fond (paint) ; seul le shell du bas garde le thème du joueur.
 var (
-	cAccent = lipgloss.Color("39")
-	cOK     = lipgloss.Color("42")
-	cWarn   = lipgloss.Color("214")
-	cDim    = lipgloss.Color("244")
-	cCode   = lipgloss.Color("180")
+	cBg     = lipgloss.Color("#1A1B26")
+	cFg     = lipgloss.Color("#C8CCE0")
+	cAccent = lipgloss.Color("#7AA2F7")
+	cOK     = lipgloss.Color("#4ADE80")
+	cWarn   = lipgloss.Color("#E0AF68")
+	cDim    = lipgloss.Color("#7A7F99")
+	cCode   = lipgloss.Color("#FF9E64")
+	cCodeBg = lipgloss.Color("#24283B")
+	cCursor = lipgloss.Color("#2F3350")
 
 	sTitle  = lipgloss.NewStyle().Bold(true).Foreground(cAccent)
 	sDim    = lipgloss.NewStyle().Foreground(cDim)
@@ -26,15 +33,42 @@ var (
 	sWarn   = lipgloss.NewStyle().Foreground(cWarn)
 	sCode   = lipgloss.NewStyle().Foreground(cCode)
 	sKey    = lipgloss.NewStyle().Bold(true)
-	sCursor = lipgloss.NewStyle().Reverse(true)
+	sCursor = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#FFFFFF")).Background(cCursor)
 )
 
-// newMarkdown crée un rendu Glamour à style fixe : pas de détection
+// paint pose le fond et la couleur de texte de gg sur toute la vue : après
+// chaque remise à zéro des styles, ils sont rétablis.
+func paint(view string) string {
+	p := lipgloss.ColorProfile()
+	if p == termenv.Ascii {
+		return view
+	}
+	start := termenv.CSI + p.Color(string(cBg)).Sequence(true) + ";" + p.Color(string(cFg)).Sequence(false) + "m"
+	reset := termenv.CSI + termenv.ResetSeq + "m"
+	lines := strings.Split(view, "\n")
+	for i, l := range lines {
+		lines[i] = start + strings.ReplaceAll(l, reset, reset+start) + reset
+	}
+	return strings.Join(lines, "\n")
+}
+
+func strPtr(s lipgloss.Color) *string { v := string(s); return &v }
+
+// newMarkdown crée un rendu Glamour aux couleurs de gg : pas de détection
 // automatique du fond, qui interroge le terminal et se passe mal dans tmux.
-func newMarkdown(width int, light bool) (*glamour.TermRenderer, error) {
+func newMarkdown(width int) (*glamour.TermRenderer, error) {
 	cfg := styles.DarkStyleConfig
-	if light {
-		cfg = styles.LightStyleConfig
+	cfg.Document.Color = strPtr(cFg)
+	cfg.Heading.Color = strPtr(cAccent)
+	cfg.H1.Color, cfg.H1.BackgroundColor = strPtr(cAccent), nil
+	cfg.HorizontalRule.Color = strPtr(cDim)
+	cfg.Link.Color, cfg.LinkText.Color = strPtr(cAccent), strPtr(cAccent)
+	cfg.Code.Color, cfg.Code.BackgroundColor = strPtr(cCode), strPtr(cCodeBg)
+	cfg.CodeBlock.Color = strPtr(cFg)
+	if cfg.CodeBlock.Chroma != nil {
+		ch := *cfg.CodeBlock.Chroma
+		ch.Text.Color = strPtr(cFg)
+		cfg.CodeBlock.Chroma = &ch
 	}
 	zero := uint(0)
 	cfg.Document.Margin = &zero
@@ -42,7 +76,7 @@ func newMarkdown(width int, light bool) (*glamour.TermRenderer, error) {
 	cfg.Document.BlockSuffix = ""
 	cfg.CodeBlock.Margin = &zero
 	cfg.CodeBlock.StyleBlock = withIndent(cfg.CodeBlock.StyleBlock, 2)
-	return glamour.NewTermRenderer(glamour.WithStyles(cfg), glamour.WithWordWrap(width))
+	return glamour.NewTermRenderer(glamour.WithStyles(cfg), glamour.WithWordWrap(width), glamour.WithColorProfile(lipgloss.ColorProfile()))
 }
 
 func withIndent(b gansi.StyleBlock, n uint) gansi.StyleBlock {
