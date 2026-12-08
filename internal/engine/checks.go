@@ -176,8 +176,6 @@ func Evaluate(s *Sandbox, specs []CheckSpec) []Result {
 	return res
 }
 
-// --- validation -----------------------------------------------------------
-
 func validRef(name, v string) error {
 	if v == "" {
 		return fmt.Errorf("champ %q requis", name)
@@ -361,8 +359,6 @@ func compile(p string) (*regexp.Regexp, error) {
 	reCache[p] = re
 	return re, nil
 }
-
-// --- évaluation -----------------------------------------------------------
 
 func requireRepo(s *Sandbox) error {
 	if !s.IsRepo() {
@@ -669,8 +665,6 @@ func evalAny(s *Sandbox, c *CheckSpec) (bool, error) {
 	}
 	return false, nil
 }
-
-// --- dépôts distants ------------------------------------------------------
 
 func remoteOf(c *CheckSpec) string { return cmp.Or(c.Remote, "origin") }
 

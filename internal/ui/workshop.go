@@ -90,12 +90,10 @@ func NewWorkshop(cfg WorkshopConfig) *Workshop {
 	return w
 }
 
-// Init : rien à lancer, l'atelier attend les touches.
 func (w *Workshop) Init() tea.Cmd { return nil }
 
 func (w *Workshop) setFlash(s string) tea.Cmd { return w.flash.set(s, 5*time.Second) }
 
-// Update traite les messages.
 func (w *Workshop) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
@@ -333,9 +331,6 @@ func slugify(s string) string {
 	return out
 }
 
-// --- affichage ---
-
-// View dessine l'atelier.
 func (w *Workshop) View() string {
 	if w.width == 0 || w.height == 0 {
 		return ""

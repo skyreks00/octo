@@ -224,7 +224,6 @@ func (h *Home) loadBoard() tea.Cmd {
 
 func (h *Home) setFlash(s string) tea.Cmd { return h.flash.set(s, 5*time.Second) }
 
-// Update traite les messages.
 func (h *Home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
@@ -639,9 +638,6 @@ func (h *Home) groupAction(mode, value string) tea.Cmd {
 	}
 }
 
-// --- rendu ---
-
-// View dessine l'écran d'accueil.
 func (h *Home) View() string {
 	if h.width == 0 {
 		return ""
@@ -897,8 +893,6 @@ func (h *Home) loginView(w int) []string {
 	)
 }
 
-// --- mascotte et réglages ---
-
 // showMascot indique si Octo a la place (et le droit) de s'afficher.
 func (h *Home) showMascot(w int) bool {
 	hidden := h.cfg.Settings != nil && h.cfg.Settings.Mascot == settings.NoMascot
@@ -914,7 +908,6 @@ func (h *Home) roomy() bool {
 	return h.height >= need
 }
 
-// speech est ce que dit Octo : le défi du jour, la série, la suite.
 // speech : ce que dit Octo, selon l'écran et, sur le menu, l'élément
 // sélectionné.
 func (h *Home) speech() string {
@@ -1133,8 +1126,6 @@ func (h *Home) settingsView(w int) []string {
 	}
 	return append(lines, "", sDim.Render("   "+tr(h.lang, "set_note")))
 }
-
-// --- humeur d'Octo, profil (calendrier et succès) ---
 
 // petMood choisit l'humeur d'Octo : endormie la nuit (jusqu'à un clic),
 // contente quand le défi du jour est réussi, triste quand la série est

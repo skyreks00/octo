@@ -17,8 +17,7 @@ const version = 2
 // MaxStars est le meilleur score d'une leçon.
 const MaxStars = 3
 
-// Lesson est l'état d'une leçon. XP et CompletedAt préparent un futur
-// classement.
+// Lesson est l'état d'une leçon.
 type Lesson struct {
 	Completed   bool       `json:"completed"`
 	CompletedAt *time.Time `json:"completed_at,omitempty"`

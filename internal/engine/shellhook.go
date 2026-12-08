@@ -8,14 +8,12 @@ import (
 	"strings"
 )
 
-// Intégration du shell du joueur : un petit crochet note chaque commande
-// tapée (son code de sortie et le dossier courant) dans le journal du bac à
-// sable, que
-// l'interface lit pour qu'Octo commente et pour comparer la solution du
-// joueur à celle de référence. Le crochet n'exécute rien d'autre : il
-// charge d'abord la configuration habituelle du shell, puis ajoute une
-// ligne au journal après chaque commande. zsh, bash et fish sont pris en
-// charge ; les autres shells se lancent tels quels, sans journal.
+// Intégration du shell du joueur : après chaque commande, un crochet note
+// son code de sortie, le dossier courant et la commande dans le journal du
+// bac à sable. Octo s'en sert pour commenter et pour comparer la solution du
+// joueur à celle de référence. Le crochet charge d'abord la configuration
+// habituelle du shell et n'exécute rien d'autre. zsh, bash et fish sont pris
+// en charge ; les autres shells se lancent tels quels, sans journal.
 
 const zshEnv = `# Généré par Octo : charge ton .zshenv habituel.
 OCTO_ZDOTDIR=$ZDOTDIR

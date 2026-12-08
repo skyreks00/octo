@@ -16,10 +16,6 @@ import (
 	"github.com/swilmus/octo/internal/ui"
 )
 
-// Défis de la communauté : on les crée en jouant dans l'atelier, on les
-// partage par un code. Un défi ne contient que des données (voir
-// internal/community) : en jouer un ne peut rien exécuter sur ta machine.
-
 // workshopSession prépare l'atelier : un bac à sable vide.
 func workshopSession(e *env, opts *common, tmuxPath string) (*tmuxctl.Launch, error) {
 	sb, err := e.ws.Sandbox("atelier")

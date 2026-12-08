@@ -3,8 +3,8 @@
 // jeton par le « device flow » (le joueur saisit un code sur github.com,
 // Octo ne voit jamais son mot de passe), et le serveur vérifie ce jeton.
 //
-// Octo ne contacte le réseau que pour octo login, le classement, les groupes et
-// les parties classées du défi du jour.
+// Octo ne contacte le réseau qu'après octo login (ou pour lire le classement
+// et les défis de la communauté).
 package board
 
 import (
@@ -75,8 +75,6 @@ func (c Config) Check() error {
 	}
 	return nil
 }
-
-// --- Connexion (device flow) ---
 
 // DeviceCode est le code à saisir sur github.com.
 type DeviceCode struct {
@@ -181,8 +179,6 @@ func (c Config) form(ctx context.Context, path string, values url.Values, out an
 	}
 	return json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(out)
 }
-
-// --- Serveur du classement ---
 
 // call appelle le serveur. token peut être vide (lecture publique).
 func (c Config) call(ctx context.Context, method, path, token string, in, out any) error {

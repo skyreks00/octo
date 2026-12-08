@@ -237,8 +237,6 @@ func (c *Challenge) Save(path string) error {
 // Dir est le dossier des défis de la communauté (téléchargés ou créés).
 func Dir(dataDir string) string { return filepath.Join(dataDir, "communaute") }
 
-// --- création : déduire les objectifs ---
-
 type state struct {
 	branches map[string]string // branche → hash
 	tags     map[string]string

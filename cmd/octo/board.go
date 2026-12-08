@@ -16,10 +16,6 @@ import (
 	"github.com/swilmus/octo/lessons"
 )
 
-// Le compte est la seule partie d'Octo qui utilise le réseau, et seulement
-// après octo login (ou pour lire le classement) : classement, groupes et
-// progression enregistrée sur le compte.
-
 func boardConfig() board.Config { return board.DefaultConfig("octo/" + version) }
 
 // ordinal écrit une place : 1er, 2e, 3e…

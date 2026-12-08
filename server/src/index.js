@@ -92,12 +92,25 @@ export async function handle(req, env, deps = {}) {
   }
 }
 
-async function body(ctx) {
+// body lit un objet JSON d'au plus max octets.
+async function body(ctx, max = 64 * 1024, tooBig = "requête trop volumineuse") {
+  const text = await ctx.req.text();
+  if (text.length > max) throw new HttpError(413, tooBig);
   try {
-    const b = await ctx.req.json();
-    if (b && typeof b === "object") return b;
+    const b = JSON.parse(text);
+    if (b && typeof b === "object" && !Array.isArray(b)) return b;
   } catch {}
   throw new HttpError(400, "corps JSON attendu");
+}
+
+// insertWithCode insère une ligne sous un code « nom-xxxx » libre, et le
+// renvoie.
+async function insertWithCode(ctx, name, insert, what) {
+  for (let i = 0; i < 5; i++) {
+    const code = `${slug(name)}-${randomSuffix()}`;
+    if ((await insert(code)).meta.changes) return code;
+  }
+  throw new HttpError(500, `impossible de créer ${what}, réessaie`);
 }
 
 const db = (ctx, sql, ...args) => ctx.env.DB.prepare(sql).bind(...args);
@@ -269,20 +282,17 @@ async function createGroup(ctx) {
   const owned = await db(ctx, "SELECT COUNT(*) AS c FROM teams WHERE owner = ?", user.id).first();
   if (owned.c >= MAX_GROUPS_OWNED) throw new HttpError(403, `${MAX_GROUPS_OWNED} groupes créés au maximum`);
   if ((await joinedCount(ctx, user)) >= MAX_GROUPS_JOINED) throw new HttpError(403, `${MAX_GROUPS_JOINED} groupes au maximum`);
-  let code;
-  for (let i = 0; i < 5 && !code; i++) {
-    const c = `${slug(name)}-${randomSuffix()}`;
-    const r = await db(ctx, "INSERT INTO teams (code, name, owner, created) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING", c, name, user.id, ctx.now).run();
-    if (r.meta.changes) code = c;
-  }
-  if (!code) throw new HttpError(500, "impossible de créer le groupe, réessaie");
+  const code = await insertWithCode(ctx, name, (c) =>
+    db(ctx, "INSERT INTO teams (code, name, owner, created) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING", c, name, user.id, ctx.now).run(), "le groupe");
   await db(ctx, "INSERT INTO team_members (code, user_id, joined) VALUES (?, ?, ?)", code, user.id, ctx.now).run();
   return groupInfo(ctx, code);
 }
 
+const codeParam = async (ctx) => String((await body(ctx)).code ?? "").trim().toLowerCase();
+
 async function joinGroup(ctx) {
   const user = await auth(ctx);
-  const code = String((await body(ctx)).code ?? "").trim().toLowerCase();
+  const code = await codeParam(ctx);
   const g = await groupInfo(ctx, (await group(ctx, code)).code);
   if (await db(ctx, "SELECT 1 FROM team_members WHERE code = ? AND user_id = ?", code, user.id).first()) return g;
   if (g.members >= MAX_MEMBERS) throw new HttpError(403, `groupe complet (${MAX_MEMBERS} membres)`);
@@ -293,13 +303,11 @@ async function joinGroup(ctx) {
 
 async function leaveGroup(ctx) {
   const user = await auth(ctx);
-  const code = String((await body(ctx)).code ?? "").trim().toLowerCase();
+  const code = await codeParam(ctx);
   const r = await db(ctx, "DELETE FROM team_members WHERE code = ? AND user_id = ?", code, user.id).run();
   if (!r.meta.changes) throw new HttpError(404, `tu n'es pas dans le groupe « ${code} »`);
   return { code, left: true };
 }
-
-// --- Progression du compte ---
 
 async function getProgress(ctx) {
   const user = await auth(ctx, false, { young: true });
@@ -311,13 +319,8 @@ async function getProgress(ctx) {
 // celle du serveur avec la sienne.
 async function putProgress(ctx) {
   const user = await auth(ctx, false, { young: true });
-  const text = await ctx.req.text();
-  if (text.length > MAX_PROGRESS) throw new HttpError(413, "progression trop volumineuse");
-  let p = null;
-  try {
-    p = JSON.parse(text);
-  } catch {}
-  if (!p || typeof p !== "object" || Array.isArray(p) || typeof p.lessons !== "object") {
+  const p = await body(ctx, MAX_PROGRESS, "progression trop volumineuse");
+  if (typeof p.lessons !== "object") {
     throw new HttpError(400, "progression invalide");
   }
   await db(ctx,
@@ -326,35 +329,23 @@ async function putProgress(ctx) {
   return { updated: ctx.now };
 }
 
-// --- Défis de la communauté ---
-// Le serveur ne fait que ranger les défis : Octo vérifie leur contenu (pas
-// de code, checks en lecture seule) avant de les jouer.
+// Défis de la communauté : le serveur les range, Octo vérifie leur contenu
+// (pas de code, checks en lecture seule) avant de les jouer.
 
 async function createChallenge(ctx) {
   const user = await auth(ctx);
-  const text = await ctx.req.text();
-  if (text.length > MAX_CHALLENGE) throw new HttpError(413, "défi trop volumineux (1 Mio au plus)");
-  let c = null;
-  try {
-    c = JSON.parse(text);
-  } catch {}
-  const title = typeof c?.title === "string" ? c.title.trim() : "";
-  if (!c || c.version !== 1 || title.length < 3 || title.length > 60 || !Array.isArray(c.objectives) ||
+  const c = await body(ctx, MAX_CHALLENGE, "défi trop volumineux (1 Mio au plus)");
+  const title = typeof c.title === "string" ? c.title.trim() : "";
+  if (c.version !== 1 || title.length < 3 || title.length > 60 || !Array.isArray(c.objectives) ||
       c.objectives.length === 0 || c.objectives.length > 12 || typeof c.start?.bundle !== "string") {
     throw new HttpError(400, "défi invalide");
   }
   const lang = c.lang === "en" ? "en" : "fr";
   const owned = await db(ctx, "SELECT COUNT(*) AS c FROM challenges WHERE author = ? AND hidden = 0", user.id).first();
   if (owned.c >= MAX_CHALLENGES_OWNED) throw new HttpError(403, `${MAX_CHALLENGES_OWNED} défis publiés au maximum`);
-  let code;
-  for (let i = 0; i < 5 && !code; i++) {
-    const k = `${slug(title)}-${randomSuffix()}`;
-    const data = JSON.stringify({ ...c, code: k, author: user.login, lang });
-    const r = await db(ctx, "INSERT INTO challenges (code, author, lang, title, data, created) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
-      k, user.id, lang, title, data, ctx.now).run();
-    if (r.meta.changes) code = k;
-  }
-  if (!code) throw new HttpError(500, "impossible de publier le défi, réessaie");
+  const code = await insertWithCode(ctx, title, (k) =>
+    db(ctx, "INSERT INTO challenges (code, author, lang, title, data, created) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+      k, user.id, lang, title, JSON.stringify({ ...c, code: k, author: user.login, lang }), ctx.now).run(), "le défi");
   return { code, title, author: user.login };
 }
 

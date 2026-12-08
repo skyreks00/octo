@@ -1,6 +1,5 @@
-// Package ui est l'interface du panneau du haut : cours, objectifs validés
-// en direct et menu des leçons. Pas de graphe du dépôt : on apprend à le
-// lire avec git log.
+// Package ui est l'interface d'Octo : accueil, panneau du cours (objectifs
+// validés en direct, menu des leçons) et atelier de création de défis.
 package ui
 
 import (
@@ -186,7 +185,6 @@ func (m *Model) Init() tea.Cmd {
 
 // open ouvre la leçon i. fresh efface le bac à sable et relance le shell.
 func (m *Model) open(i int, fresh bool) tea.Cmd {
-	// La leçon qu'on quitte est-elle réussie ? (voir plus bas)
 	leaving := m.sb != nil && (m.solved || m.cfg.Progress.Done(m.ids[m.idx]))
 	m.idx = i
 	m.gen++
@@ -333,7 +331,6 @@ func (m *Model) renderContent() {
 	m.vp.SetContent(out)
 }
 
-// Update traite les messages.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
@@ -461,8 +458,6 @@ func allOK(rs []engine.Result) bool {
 }
 
 // complete enregistre la réussite et affiche le récap.
-// Le score dépend des indices utilisés pendant cette tentative ; un défi
-// sans indice vaut toujours le maximum.
 func (m *Model) complete() tea.Cmd {
 	m.solved = true
 	if m.cfg.Daily != nil {

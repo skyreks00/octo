@@ -63,9 +63,9 @@ func migrate(old, dir string) {
 //   - git/config, utilisée par le moteur : uniquement les réglages d'Octo,
 //     régénérée à chaque ouverture pour que la validation soit prévisible ;
 //   - git/shell.config, utilisée par le shell du joueur : elle inclut en
-//     lecture seule sa configuration personnelle (git/user.inc), puis impose
-//     git/config par-dessus. Elle n'est écrite que si elle n'existe pas, pour
-//     garder ce que le joueur y ajoute avec git config --global.
+//     lecture seule sa configuration personnelle (git/user.inc), puis
+//     git/config dans les bacs à sable seulement. Seul son en-tête est
+//     réécrit : ce que le joueur ajoute avec git config --global reste.
 func OpenWorkspace(root string) (*Workspace, error) {
 	abs, err := filepath.Abs(root)
 	if err != nil {

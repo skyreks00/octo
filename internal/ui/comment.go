@@ -29,11 +29,8 @@ func commentFor(lang string, cmds []engine.Typed, before, after *engine.Repo) re
 	last := cmds[len(cmds)-1]
 	// Sur une ligne « a && git b ; c », on commente le dernier git.
 	git, sub := false, ""
-	for _, part := range strings.FieldsFunc(last.Command, func(r rune) bool { return strings.ContainsRune("&|;", r) }) {
+	for _, part := range segments(last.Command) {
 		words := strings.Fields(part)
-		if len(words) == 0 {
-			continue
-		}
 		if typos[words[0]] {
 			return remark{key: "cmt_typo"}
 		}

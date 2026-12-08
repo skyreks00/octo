@@ -205,8 +205,6 @@ func halfBlock(top, bottom byte) string {
 	return lipgloss.NewStyle().Foreground(t).Background(b).Render("▀")
 }
 
-// --- comportement : clignement, animation au clic, bulles ---
-
 // pet est l'état d'Octo, partagé par l'accueil et le panneau du cours.
 type pet struct {
 	acc    string // accessoire porté

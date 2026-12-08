@@ -87,7 +87,6 @@ func (m *Model) layout() {
 	m.vp.Height = h
 }
 
-// View dessine l'interface.
 func (m *Model) View() string {
 	if m.width == 0 || m.height == 0 {
 		return ""
@@ -101,8 +100,7 @@ func (m *Model) View() string {
 		h := m.bodyHeight()
 		rw := m.rightWidth()
 		right := m.headLines(rw)
-		// Octo s'installe en bas à droite, sous les objectifs, s'ils lui
-		// laissent la place (une ligne vide au-dessus).
+		// Une ligne vide au moins entre les objectifs et Octo.
 		if m.showMascot() && len(right)+1 <= h-MascotHeight {
 			right = m.withPet(right, rw, h)
 			m.pet.place(m.leftWidth()+3+rw-1-MascotWidth, 1+h-MascotHeight)
