@@ -57,8 +57,8 @@ npx wrangler@4.171.1 deploy
 4. Compile Octo avec ces deux valeurs :
 
    ```sh
-   go build -ldflags "-X github.com/swilmus/octo/internal/board.ClientID=Ov23… \
-     -X github.com/swilmus/octo/internal/board.URL=https://gg-classement.<compte>.workers.dev" \
+   go build -ldflags "-X github.com/skyreks00/octo/internal/board.ClientID=Ov23… \
+     -X github.com/skyreks00/octo/internal/board.URL=https://gg-classement.<compte>.workers.dev" \
      -o octo ./cmd/octo
    ```
 

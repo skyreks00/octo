@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/swilmus/octo/internal/daily"
-	"github.com/swilmus/octo/internal/engine"
-	"github.com/swilmus/octo/internal/lesson"
-	"github.com/swilmus/octo/lessons"
+	"github.com/skyreks00/octo/internal/daily"
+	"github.com/skyreks00/octo/internal/engine"
+	"github.com/skyreks00/octo/internal/lesson"
+	"github.com/skyreks00/octo/lessons"
 )
 
 // Chaque défi du jour, avec plusieurs tirages de ses variables : setup →

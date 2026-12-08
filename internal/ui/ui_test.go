@@ -12,11 +12,11 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/muesli/termenv"
 
-	"github.com/swilmus/octo/internal/daily"
-	"github.com/swilmus/octo/internal/engine"
-	"github.com/swilmus/octo/internal/lesson"
-	"github.com/swilmus/octo/internal/progress"
-	"github.com/swilmus/octo/lessons"
+	"github.com/skyreks00/octo/internal/daily"
+	"github.com/skyreks00/octo/internal/engine"
+	"github.com/skyreks00/octo/internal/lesson"
+	"github.com/skyreks00/octo/internal/progress"
+	"github.com/skyreks00/octo/lessons"
 )
 
 func newTestModel(t *testing.T, width, height int) (*Model, *progress.State) {

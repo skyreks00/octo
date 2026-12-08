@@ -9,7 +9,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/swilmus/octo/internal/jsonfile"
+	"github.com/skyreks00/octo/internal/jsonfile"
 )
 
 // FileName est le nom du fichier de réglages.

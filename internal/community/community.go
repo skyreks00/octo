@@ -19,9 +19,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/swilmus/octo/internal/engine"
-	"github.com/swilmus/octo/internal/jsonfile"
-	"github.com/swilmus/octo/internal/lesson"
+	"github.com/skyreks00/octo/internal/engine"
+	"github.com/skyreks00/octo/internal/jsonfile"
+	"github.com/skyreks00/octo/internal/lesson"
 )
 
 // Version du format des défis.

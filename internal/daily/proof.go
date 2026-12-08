@@ -11,8 +11,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/swilmus/octo/internal/engine"
-	"github.com/swilmus/octo/internal/lesson"
+	"github.com/skyreks00/octo/internal/engine"
+	"github.com/skyreks00/octo/internal/lesson"
 )
 
 // Preuves : pour une partie classée, Octo envoie au serveur une empreinte du

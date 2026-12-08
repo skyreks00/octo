@@ -7,11 +7,11 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/swilmus/octo/internal/community"
-	"github.com/swilmus/octo/internal/engine"
-	"github.com/swilmus/octo/internal/lesson"
-	"github.com/swilmus/octo/internal/progress"
-	"github.com/swilmus/octo/lessons"
+	"github.com/skyreks00/octo/internal/community"
+	"github.com/skyreks00/octo/internal/engine"
+	"github.com/skyreks00/octo/internal/lesson"
+	"github.com/skyreks00/octo/internal/progress"
+	"github.com/skyreks00/octo/lessons"
 )
 
 // press envoie une touche et exécute la commande produite (sans les

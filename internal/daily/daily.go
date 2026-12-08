@@ -16,7 +16,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/swilmus/octo/internal/lesson"
+	"github.com/skyreks00/octo/internal/lesson"
 )
 
 // Dir est le dossier des modèles de défis dans chaque langue.

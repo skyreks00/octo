@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/swilmus/octo/internal/engine"
+	"github.com/skyreks00/octo/internal/engine"
 )
 
 // À la fin d'une leçon, Octo montre les commandes git du joueur à côté de

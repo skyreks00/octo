@@ -10,9 +10,9 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/swilmus/octo/internal/community"
-	"github.com/swilmus/octo/internal/engine"
-	"github.com/swilmus/octo/internal/tmuxctl"
+	"github.com/skyreks00/octo/internal/community"
+	"github.com/skyreks00/octo/internal/engine"
+	"github.com/skyreks00/octo/internal/tmuxctl"
 )
 
 // L'atelier : 1. on prépare le dépôt de départ dans le shell ; 2. on le

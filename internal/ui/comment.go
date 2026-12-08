@@ -4,7 +4,7 @@ import (
 	"cmp"
 	"strings"
 
-	"github.com/swilmus/octo/internal/engine"
+	"github.com/skyreks00/octo/internal/engine"
 )
 
 // Octo commente les commandes tapées dans le shell : il compare l'état du

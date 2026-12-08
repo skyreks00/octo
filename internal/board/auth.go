@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/swilmus/octo/internal/jsonfile"
+	"github.com/skyreks00/octo/internal/jsonfile"
 )
 
 // AuthFile est le fichier de connexion, lisible par le seul joueur.

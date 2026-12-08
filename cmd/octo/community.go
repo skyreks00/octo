@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/swilmus/octo/internal/board"
-	"github.com/swilmus/octo/internal/community"
-	"github.com/swilmus/octo/internal/tmuxctl"
-	"github.com/swilmus/octo/internal/ui"
+	"github.com/skyreks00/octo/internal/board"
+	"github.com/skyreks00/octo/internal/community"
+	"github.com/skyreks00/octo/internal/tmuxctl"
+	"github.com/skyreks00/octo/internal/ui"
 )
 
 // workshopSession prépare l'atelier : un bac à sable vide.

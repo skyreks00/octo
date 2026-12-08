@@ -11,11 +11,11 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/swilmus/octo/internal/board"
-	"github.com/swilmus/octo/internal/daily"
-	"github.com/swilmus/octo/internal/lesson"
-	"github.com/swilmus/octo/internal/progress"
-	"github.com/swilmus/octo/internal/settings"
+	"github.com/skyreks00/octo/internal/board"
+	"github.com/skyreks00/octo/internal/daily"
+	"github.com/skyreks00/octo/internal/lesson"
+	"github.com/skyreks00/octo/internal/progress"
+	"github.com/skyreks00/octo/internal/settings"
 )
 
 // HomeAction est ce que le joueur a choisi sur l'écran d'accueil.

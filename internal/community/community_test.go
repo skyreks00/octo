@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/swilmus/octo/internal/engine"
+	"github.com/skyreks00/octo/internal/engine"
 )
 
 func sandbox(t *testing.T, ws *engine.Workspace, id string, cmds ...string) *engine.Sandbox {

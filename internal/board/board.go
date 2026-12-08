@@ -25,7 +25,7 @@ import (
 // Classement officiel d'Octo. Ces valeurs sont publiques (le device flow
 // n'utilise pas de secret). Un fork peut les changer à la compilation :
 //
-//	go build -ldflags "-X github.com/swilmus/octo/internal/board.ClientID=Ov23… -X github.com/swilmus/octo/internal/board.URL=https://…"
+//	go build -ldflags "-X github.com/skyreks00/octo/internal/board.ClientID=Ov23… -X github.com/skyreks00/octo/internal/board.URL=https://…"
 //
 // OCTO_GITHUB_CLIENT_ID et OCTO_BOARD_URL les remplacent sans recompiler.
 var (

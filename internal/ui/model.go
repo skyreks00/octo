@@ -11,13 +11,13 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/glamour"
 
-	"github.com/swilmus/octo/internal/community"
-	"github.com/swilmus/octo/internal/daily"
-	"github.com/swilmus/octo/internal/engine"
-	"github.com/swilmus/octo/internal/lesson"
-	"github.com/swilmus/octo/internal/progress"
-	"github.com/swilmus/octo/internal/settings"
-	"github.com/swilmus/octo/internal/tmuxctl"
+	"github.com/skyreks00/octo/internal/community"
+	"github.com/skyreks00/octo/internal/daily"
+	"github.com/skyreks00/octo/internal/engine"
+	"github.com/skyreks00/octo/internal/lesson"
+	"github.com/skyreks00/octo/internal/progress"
+	"github.com/skyreks00/octo/internal/settings"
+	"github.com/skyreks00/octo/internal/tmuxctl"
 )
 
 // PollInterval est la période d'inspection du bac à sable.

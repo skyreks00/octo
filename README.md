@@ -50,13 +50,13 @@ Prérequis :
 # Arch :          sudo pacman -S git tmux
 # Fedora :        sudo dnf install git tmux
 # macOS :         brew install git tmux
-go install github.com/swilmus/octo/cmd/octo@latest
+go install github.com/skyreks00/octo/cmd/octo@latest
 ```
 
 Ou depuis les sources :
 
 ```sh
-git clone https://github.com/swilmus/octo && cd Octo
+git clone https://github.com/skyreks00/octo && cd octo
 go build -o octo ./cmd/octo
 ```
 

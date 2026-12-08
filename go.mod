@@ -1,4 +1,4 @@
-module github.com/swilmus/octo
+module github.com/skyreks00/octo
 
 go 1.24.2
 

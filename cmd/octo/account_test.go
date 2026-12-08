@@ -13,14 +13,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/swilmus/octo/internal/board"
-	"github.com/swilmus/octo/internal/community"
-	"github.com/swilmus/octo/internal/daily"
-	"github.com/swilmus/octo/internal/engine"
-	"github.com/swilmus/octo/internal/progress"
-	"github.com/swilmus/octo/internal/tmuxctl"
-	"github.com/swilmus/octo/internal/ui"
-	"github.com/swilmus/octo/lessons"
+	"github.com/skyreks00/octo/internal/board"
+	"github.com/skyreks00/octo/internal/community"
+	"github.com/skyreks00/octo/internal/daily"
+	"github.com/skyreks00/octo/internal/engine"
+	"github.com/skyreks00/octo/internal/progress"
+	"github.com/skyreks00/octo/internal/tmuxctl"
+	"github.com/skyreks00/octo/internal/ui"
+	"github.com/skyreks00/octo/lessons"
 )
 
 // fakeServer imite le serveur d'Octo : progression, défis de la communauté.

@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/swilmus/octo/internal/engine"
-	"github.com/swilmus/octo/internal/lesson"
-	"github.com/swilmus/octo/internal/progress"
-	"github.com/swilmus/octo/lessons"
+	"github.com/skyreks00/octo/internal/engine"
+	"github.com/skyreks00/octo/internal/lesson"
+	"github.com/skyreks00/octo/internal/progress"
+	"github.com/skyreks00/octo/lessons"
 )
 
 func TestCleanSandboxes(t *testing.T) {

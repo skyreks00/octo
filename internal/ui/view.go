@@ -8,9 +8,9 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/swilmus/octo/internal/daily"
-	"github.com/swilmus/octo/internal/engine"
-	"github.com/swilmus/octo/internal/settings"
+	"github.com/skyreks00/octo/internal/daily"
+	"github.com/skyreks00/octo/internal/engine"
+	"github.com/skyreks00/octo/internal/settings"
 )
 
 // En dessous de cette largeur, l'interface passe sur une seule colonne.

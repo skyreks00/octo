@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/swilmus/octo/internal/board"
-	"github.com/swilmus/octo/internal/browser"
-	"github.com/swilmus/octo/internal/daily"
-	"github.com/swilmus/octo/internal/progress"
-	"github.com/swilmus/octo/lessons"
+	"github.com/skyreks00/octo/internal/board"
+	"github.com/skyreks00/octo/internal/browser"
+	"github.com/skyreks00/octo/internal/daily"
+	"github.com/skyreks00/octo/internal/progress"
+	"github.com/skyreks00/octo/lessons"
 )
 
 func boardConfig() board.Config { return board.DefaultConfig("octo/" + version) }

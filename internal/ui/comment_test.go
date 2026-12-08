@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/swilmus/octo/internal/engine"
+	"github.com/skyreks00/octo/internal/engine"
 )
 
 // typeCmd simule le joueur : la commande tourne dans le bac à sable, puis le

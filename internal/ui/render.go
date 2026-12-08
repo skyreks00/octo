@@ -15,7 +15,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/muesli/termenv"
 
-	"github.com/swilmus/octo/internal/progress"
+	"github.com/skyreks00/octo/internal/progress"
 )
 
 // Palette d'Octo : des couleurs exactes (hex), pour que le thème du

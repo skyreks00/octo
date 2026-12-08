@@ -4,7 +4,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/swilmus/octo/internal/daily"
+	"github.com/skyreks00/octo/internal/daily"
 )
 
 // cleanSandboxes supprime les bacs à sable qui ne servent plus : leçons

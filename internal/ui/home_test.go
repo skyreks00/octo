@@ -12,12 +12,12 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/swilmus/octo/internal/board"
-	"github.com/swilmus/octo/internal/daily"
-	"github.com/swilmus/octo/internal/lesson"
-	"github.com/swilmus/octo/internal/progress"
-	"github.com/swilmus/octo/internal/settings"
-	"github.com/swilmus/octo/lessons"
+	"github.com/skyreks00/octo/internal/board"
+	"github.com/skyreks00/octo/internal/daily"
+	"github.com/skyreks00/octo/internal/lesson"
+	"github.com/skyreks00/octo/internal/progress"
+	"github.com/skyreks00/octo/internal/settings"
+	"github.com/skyreks00/octo/lessons"
 )
 
 // homeServer imite le serveur du classement et le device flow de GitHub.
