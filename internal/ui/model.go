@@ -85,6 +85,7 @@ type Model struct {
 	typed   []engine.Typed // commandes tapées dans ce bac à sable
 	logOff  int64          // position de lecture du journal des commandes
 	logRead bool           // journal déjà lu depuis l'ouverture de la leçon
+	recap   func() string  // récapitulatif affiché après la réussite
 
 	width, height int
 	vp            viewport.Model
@@ -174,7 +175,7 @@ func (m *Model) open(i int, fresh bool) tea.Cmd {
 	m.fp, m.polls = "", 0
 	m.menu = false
 	m.okCount, m.near = 0, false
-	m.typed, m.logOff, m.logRead = nil, 0, false
+	m.typed, m.logOff, m.logRead, m.recap = nil, 0, false, nil
 	m.say("octo_start")
 	l := m.lesson()
 	m.setContent(l.Explanation + m.see)
@@ -344,6 +345,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.logOff, m.logRead = msg.logOff, true
 		m.typed = append(m.typed, msg.typed...)
+		if len(msg.typed) > 0 && m.recap != nil {
+			m.setContent(m.recap())
+		}
 		if !msg.initial {
 			if r := commentFor(m.lang, msg.typed, before, m.repo); r.key != "" {
 				m.say(r.key, r.args...)
@@ -432,12 +436,11 @@ func (m *Model) complete() tea.Cmd {
 		fmt.Fprintf(&b, tr(m.lang, "module_done"), l.Module)
 	}
 	b.WriteString(l.Recap)
+	tail := tr(m.lang, "recap_next")
 	if m.idx == len(m.ids)-1 {
-		b.WriteString(tr(m.lang, "recap_last"))
-	} else {
-		b.WriteString(tr(m.lang, "recap_next"))
+		tail = tr(m.lang, "recap_last")
 	}
-	m.setContent(b.String())
+	m.showRecap(b.String(), tail, l.Solution)
 
 	parts := []string{fmt.Sprintf(tr(m.lang, "solved"), starsPlain(stars))}
 	if r.XP > 0 {
@@ -452,6 +455,13 @@ func (m *Model) complete() tea.Cmd {
 	}
 	parts, party := m.rewards(r, parts)
 	return tea.Batch(m.setFlash(strings.Join(parts, " · ")), party)
+}
+
+// showRecap affiche le récapitulatif de fin de leçon avec la comparaison
+// des commandes, refaite si une commande arrive après la réussite.
+func (m *Model) showRecap(head, tail string, solution []string) {
+	m.recap = func() string { return head + replayMarkdown(m.lang, m.typed, solution) + tail }
+	m.setContent(m.recap())
 }
 
 // rewards débloque les succès mérités et fait fêter Octo : un niveau
@@ -496,6 +506,8 @@ func (m *Model) completeDaily() tea.Cmd {
 	}
 	fmt.Fprintf(&b, "```\n%s\n```\n\n", share)
 	b.WriteString(c.Lesson.Recap)
+	head := b.String()
+	b.Reset()
 	switch {
 	case d.Ranked():
 		b.WriteString(tr(m.lang, "daily_board"))
@@ -504,7 +516,7 @@ func (m *Model) completeDaily() tea.Cmd {
 	default:
 		b.WriteString(tr(m.lang, "daily_unranked"))
 	}
-	m.setContent(b.String())
+	m.showRecap(head, b.String(), c.Lesson.Solution)
 
 	if !first {
 		return m.setFlash(tr(m.lang, "daily_kept"))

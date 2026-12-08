@@ -80,3 +80,26 @@ func TestCommentForMerges(t *testing.T) {
 		t.Fatalf("init : %+v", r)
 	}
 }
+
+func TestReplay(t *testing.T) {
+	ref, n := referenceCommands("fr", []string{
+		"sed 's/a/b/' f > t && mv t f",
+		"git add f",
+		`GIT_SEQUENCE_EDITOR="sed -e '2s/^pick/fixup/' -i" git rebase -q -i HEAD~2`,
+		"GIT_EDITOR=true git rebase --continue",
+	})
+	want := "✎ (modifie les fichiers)\ngit add f\ngit rebase -i HEAD~2\ngit rebase --continue"
+	if strings.Join(ref, "\n") != want || n != 3 {
+		t.Fatalf("référence nettoyée (%d actions) :\n%s", n, strings.Join(ref, "\n"))
+	}
+	typed := []engine.Typed{{Command: "git status"}, {Command: "nano f"}, {Command: "git ad f", Status: 1}, {Command: "git add f && git commit -m x"}}
+	md := replayMarkdown("fr", typed, []string{"git commit -am x"})
+	for _, s := range []string{"**Toi** · 2 action(s)", "git ad f   ✘", "git status", "**Référence** · 1 action(s)", "La référence fait plus court"} {
+		if !strings.Contains(md, s) {
+			t.Errorf("récap sans %q :\n%s", s, md)
+		}
+	}
+	if replayMarkdown("fr", []engine.Typed{{Command: "ls"}}, []string{"git init"}) != "" {
+		t.Error("récap sans aucune commande git")
+	}
+}
