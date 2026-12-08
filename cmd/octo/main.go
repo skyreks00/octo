@@ -385,13 +385,15 @@ func cmdUI(args []string) error {
 	if err != nil {
 		return err
 	}
+	st := settings.Load(e.dataDir)
 	cfg := ui.Config{
-		Course:   e.course,
-		WS:       e.ws,
-		Progress: e.progress,
-		Shell:    tmuxctl.UserShell(),
-		Start:    opts.lesson,
-		Mascot:   settings.Load(e.dataDir).Mascot,
+		Course:    e.course,
+		WS:        e.ws,
+		Progress:  e.progress,
+		Shell:     tmuxctl.UserShell(),
+		Start:     opts.lesson,
+		Mascot:    st.Mascot,
+		Accessory: st.Accessory,
 	}
 	if opts.tmux != "" {
 		cfg.Tmux = &tmuxctl.Client{Tmux: opts.tmux}

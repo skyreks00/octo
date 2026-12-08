@@ -71,6 +71,7 @@ func newHome(t *testing.T, cfg board.Config, auth *board.Auth) (*Home, *progress
 		SaveAuth: func(a *board.Auth) error { saved = a; return nil }, Settings: settings.Load(t.TempDir())})
 	_ = saved
 	h.Update(tea.WindowSizeMsg{Width: 110, Height: 24})
+	h.awake = true // les tests ne doivent pas dépendre de l'heure (Octo dort la nuit)
 	run(h, h.Init())
 	return h, prog
 }
@@ -118,8 +119,7 @@ func TestHomeMenu(t *testing.T) {
 		t.Fatalf("l'accueil fait %d lignes au lieu de 24", got)
 	}
 	// Classement non configuré : un message, pas d'écran vide.
-	key(h, "down")
-	key(h, "down")
+	h.cursor = pos(h, itemBoard)
 	key(h, "enter")
 	if h.screen != screenMenu || !strings.Contains(h.flash, "pas configuré") {
 		t.Fatalf("classement non configuré : écran %d, %q", h.screen, h.flash)
@@ -140,7 +140,7 @@ func TestHomeLoginGroupsBoard(t *testing.T) {
 	pollFast(t)
 	h, _ := newHome(t, homeServer(t), nil)
 	// Connexion depuis l'accueil.
-	h.cursor = int(itemAccount)
+	h.cursor = pos(h, itemAccount)
 	key(h, "enter")
 	if h.cfg.Auth == nil || h.cfg.Auth.User != "alice" || h.screen != screenMenu {
 		t.Fatalf("connexion : %+v, écran %d, erreur %v", h.cfg.Auth, h.screen, h.loginError)
@@ -149,7 +149,7 @@ func TestHomeLoginGroupsBoard(t *testing.T) {
 		t.Fatal("pseudo absent de l'en-tête")
 	}
 	// Création d'un groupe.
-	h.cursor = int(itemGroups)
+	h.cursor = pos(h, itemGroups)
 	key(h, "enter")
 	key(h, "n")
 	for _, r := range "42 Paris" {
@@ -161,7 +161,7 @@ func TestHomeLoginGroupsBoard(t *testing.T) {
 	}
 	// Classement général puis du groupe (Tab).
 	key(h, "esc")
-	h.cursor = int(itemBoard)
+	h.cursor = pos(h, itemBoard)
 	key(h, "enter")
 	v := homeText(h)
 	if !strings.Contains(v, "Général") || !strings.Contains(v, "bob") || !strings.Contains(v, "2 joueur(s)") {
@@ -251,7 +251,7 @@ func TestHomeMascotAndSettings(t *testing.T) {
 	if h.screen != screenSettings || !strings.Contains(v, "affichée") || strings.Contains(v, "Thème") {
 		t.Fatalf("écran des réglages :\n%s", v)
 	}
-	for range 3 {
+	for range 4 {
 		key(h, "down")
 	}
 	key(h, "enter")
@@ -260,8 +260,9 @@ func TestHomeMascotAndSettings(t *testing.T) {
 		t.Fatal("mascotte masquée")
 	}
 	// Hauteur : ← et → la font varier, dans ses bornes.
-	key(h, "up")
-	key(h, "up")
+	for range 3 {
+		key(h, "up")
+	}
 	for range 20 {
 		key(h, "right")
 	}
@@ -278,4 +279,14 @@ func TestHomeMascotAndSettings(t *testing.T) {
 	if h2.screen != screenSettings {
 		t.Fatal("après un changement de langue, on reste dans les réglages")
 	}
+}
+
+// pos renvoie la place d'un choix dans le menu.
+func pos(h *Home, it menuItem) int {
+	for i, x := range h.items() {
+		if x == it {
+			return i
+		}
+	}
+	return -1
 }

@@ -30,13 +30,63 @@ var (
 		{".kk.k.", "k..k..", ".k...."},
 		{".k.kk.", ".k..k.", "k....."},
 	}
-	octoPalette = map[byte]lipgloss.Color{'k': "#FF87AF", 'w': "#FFFFFF", 'd': "#461E37", 'p': "#FF5F87"}
+	octoPalette = map[byte]lipgloss.Color{
+		'k': "#FF87AF", 'w': "#FFFFFF", 'd': "#461E37", 'p': "#FF5F87",
+		// accessoires
+		'r': "#F7768E", 'b': "#7AA2F7", 'y': "#E0AF68", 'g': "#565F89",
+	}
 )
 
+// Accessory est un accessoire d'Octo, débloqué à un niveau. Son dessin
+// recouvre les premières lignes de pixels ('.' laisse voir Octo).
+type Accessory struct {
+	ID    string
+	Level int
+	rows  []string
+}
+
+// Accessories liste les accessoires, du premier débloqué au dernier.
+var Accessories = []Accessory{
+	{"bow", 2, []string{"......rr.rr.", "........r..."}},
+	{"cap", 4, []string{"....bbbb....", "..bbbbbbbb..", "..........bb"}},
+	{"headphones", 6, []string{"...gggggg...", "..g......g..", ".g........g.", "g..........g", "g..........g"}},
+	{"crown", 8, []string{"...y.yy.y...", "...yyyyyy..."}},
+}
+
+// AccessoryFor choisit l'accessoire porté : celui des réglages s'il est
+// débloqué, aucun ("none"), ou par défaut le plus beau débloqué.
+func AccessoryFor(level int, setting string) string {
+	if setting == "none" {
+		return ""
+	}
+	best := ""
+	for _, a := range Accessories {
+		if level >= a.Level {
+			if a.ID == setting {
+				return a.ID
+			}
+			best = a.ID
+		}
+	}
+	return best
+}
+
+func accessoryRows(id string) []string {
+	for _, a := range Accessories {
+		if a.ID == id {
+			return a.rows
+		}
+	}
+	return nil
+}
+
 // mascotPixels renvoie les pixels d'Octo pour une expression : "open",
-// "blink" (yeux fermés) ou "happy" (yeux en ^ ^), tentacules en position 0
-// ou 1.
-func mascotPixels(mood string, wave int) []string {
+// "blink" ou "sleep" (yeux fermés), "happy" (yeux en ^ ^), "sad" (bouche à
+// l'envers), tentacules en position 0 ou 1, avec un accessoire (ou "").
+func mascotPixels(mood string, wave int, acc ...string) []string {
+	if mood == "sleep" {
+		mood = "blink"
+	}
 	half := append(append([]string{}, octoHead...), octoTentacles[wave%2]...)
 	px := make([][]byte, len(half))
 	for y, h := range half {
@@ -82,6 +132,27 @@ func mascotPixels(mood string, wave int) []string {
 			}
 		}
 	}
+	if mood == "sad" {
+		// La bouche (au centre, sous les yeux) descend sur les côtés.
+		for y, row := range px {
+			if y > top+1 && strings.Contains(string(row), "dd") {
+				i := strings.Index(string(row), "dd")
+				if y+1 < len(px) && i > 0 && i+2 < len(row) {
+					px[y+1][i-1], px[y+1][i+2] = 'd', 'd'
+				}
+				break
+			}
+		}
+	}
+	if len(acc) > 0 {
+		for y, over := range accessoryRows(acc[0]) {
+			for x := 0; x < len(over) && x < len(px[y]); x++ {
+				if over[x] != '.' {
+					px[y][x] = over[x]
+				}
+			}
+		}
+	}
 	out := make([]string, len(px))
 	for y, row := range px {
 		out[y] = string(row)
@@ -90,8 +161,8 @@ func mascotPixels(mood string, wave int) []string {
 }
 
 // mascot dessine Octo dans le terminal.
-func mascot(mood string, wave int) []string {
-	px := mascotPixels(mood, wave)
+func mascot(mood string, wave int, acc ...string) []string {
+	px := mascotPixels(mood, wave, acc...)
 	var lines []string
 	for y := 0; y+1 < len(px); y += 2 {
 		var b strings.Builder
@@ -124,6 +195,7 @@ func halfBlock(top, bottom byte) string {
 
 // pet est l'état d'Octo, partagé par l'accueil et le panneau du cours.
 type pet struct {
+	acc    string // accessoire porté
 	blink  bool
 	anim   int       // images d'animation restantes (après un clic)
 	say    string    // bulle temporaire…
@@ -153,20 +225,35 @@ func petFrameLater() tea.Cmd {
 	return tea.Tick(110*time.Millisecond, func(time.Time) tea.Msg { return petFrameMsg{} })
 }
 
-// lines dessine Octo : contente si happy, animée après un clic.
-func (p *pet) lines(happy bool) []string { return mascot(p.state(happy)) }
+// lines dessine Octo dans l'humeur de base mood ("open", "happy", "sad",
+// "sleep"), animée après un clic.
+func (p *pet) lines(mood string) []string {
+	m, wave := p.state(mood)
+	return mascot(m, wave, p.acc)
+}
 
 // state renvoie l'expression et la position des tentacules du moment.
-func (p *pet) state(happy bool) (mood string, wave int) {
+func (p *pet) state(mood string) (string, int) {
 	switch {
 	case p.anim > 0:
 		return "happy", p.anim % 2
+	case mood == "sleep":
+		return "sleep", 0
 	case p.blink:
 		return "blink", 0
-	case happy:
-		return "happy", 0
 	}
-	return "open", 0
+	return mood, 0
+}
+
+// celebrate lance l'animation de fête (niveau, succès) avec une réplique.
+func (p *pet) celebrate(text string) tea.Cmd {
+	start := p.anim == 0
+	p.anim = petAnimLength * 2
+	p.talk(text)
+	if start {
+		return petFrameLater()
+	}
+	return nil
 }
 
 // place note où Octo est dessinée, pour reconnaître un clic dessus.

@@ -28,6 +28,9 @@ type Settings struct {
 	// Mascot est la mascotte choisie (vide : celle par défaut, "none" :
 	// aucune).
 	Mascot string `json:"mascot,omitempty"`
+	// Accessory est l'accessoire d'Octo (vide : le plus beau débloqué,
+	// "none" : aucun).
+	Accessory string `json:"accessory,omitempty"`
 
 	path string
 }

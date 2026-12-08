@@ -8,6 +8,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/swilmus/octo/internal/board"
@@ -59,6 +60,7 @@ const (
 	screenGroups
 	screenLogin
 	screenSettings
+	screenProfile
 )
 
 type menuItem int
@@ -69,6 +71,7 @@ const (
 	itemBoard
 	itemGroups
 	itemAccount
+	itemProfile
 	itemSettings
 	itemQuit
 )
@@ -103,8 +106,10 @@ type Home struct {
 	loginStop  context.CancelFunc
 	loginError error
 
-	setCur int // réglage sélectionné
-	pet    pet // Octo, la mascotte
+	setCur int  // réglage sélectionné
+	achCur int  // succès sélectionné (profil)
+	pet    pet  // Octo, la mascotte
+	awake  bool // Octo réveillée d'un clic (la nuit, elle dort)
 }
 
 type (
@@ -136,6 +141,7 @@ func NewHome(cfg HomeConfig) *Home {
 	in := textinput.New()
 	in.CharLimit = 40
 	h := &Home{cfg: cfg, lang: cfg.Course.Lang, boardN: cfg.Daily.Number, input: in, flash: cfg.Notice}
+	h.dressPet()
 	if cfg.OpenSettings && cfg.Settings != nil {
 		h.screen = screenSettings
 	}
@@ -221,6 +227,7 @@ func (h *Home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return h, cmd
 	case tea.MouseMsg:
 		if h.showMascot(min(h.width, 90)) && h.pet.hit(msg) {
+			h.awake = true
 			return h, h.pet.poke(h.lang)
 		}
 	case boardMsg:
@@ -285,15 +292,17 @@ func (h *Home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		case screenSettings:
 			return h, h.settingsKey(msg)
+		case screenProfile:
+			return h, h.profileKey(msg)
 		}
 	}
 	return h, nil
 }
 
 func (h *Home) items() []menuItem {
-	items := []menuItem{itemCourse, itemDaily, itemBoard, itemGroups, itemAccount, itemQuit}
+	items := []menuItem{itemCourse, itemDaily, itemProfile, itemBoard, itemGroups, itemAccount, itemQuit}
 	if h.cfg.Settings != nil {
-		items = []menuItem{itemCourse, itemDaily, itemBoard, itemGroups, itemAccount, itemSettings, itemQuit}
+		items = []menuItem{itemCourse, itemDaily, itemProfile, itemBoard, itemGroups, itemAccount, itemSettings, itemQuit}
 	}
 	return items
 }
@@ -314,6 +323,8 @@ func (h *Home) menuKey(k tea.KeyMsg) tea.Cmd {
 		return h.choose(itemDaily)
 	case "r":
 		return h.choose(itemSettings)
+	case "p":
+		return h.choose(itemProfile)
 	case "enter", " ", "right", "l":
 		return h.choose(items[h.cursor])
 	}
@@ -338,6 +349,9 @@ func (h *Home) choose(it menuItem) tea.Cmd {
 	case itemQuit:
 		h.action = HomeQuit
 		return tea.Quit
+	case itemProfile:
+		h.screen, h.achCur = screenProfile, 0
+		return nil
 	case itemSettings:
 		if h.cfg.Settings != nil {
 			h.screen, h.setCur = screenSettings, 0
@@ -543,6 +557,8 @@ func (h *Home) View() string {
 		body = h.loginView(w)
 	case screenSettings:
 		body = h.settingsView(w)
+	case screenProfile:
+		body = h.profileView(w)
 	}
 	lines := append(h.headerBlock(w), "")
 	lines = append(lines, body...)
@@ -578,6 +594,8 @@ func (h *Home) keys() string {
 		return tr(h.lang, "home_keys_login")
 	case screenSettings:
 		return tr(h.lang, "home_keys_settings")
+	case screenProfile:
+		return tr(h.lang, "home_keys_profile")
 	}
 	return tr(h.lang, "home_keys")
 }
@@ -655,6 +673,7 @@ func (h *Home) menuView(w int) []string {
 		itemGroups:   {tr(h.lang, "home_groups"), groupsDesc},
 		itemAccount:  {account, accountDesc},
 		itemSettings: {tr(h.lang, "home_settings"), sDim.Render(tr(h.lang, "home_settings_desc"))},
+		itemProfile:  {tr(h.lang, "home_profile"), h.profileDesc()},
 		itemQuit:     {tr(h.lang, "home_quit"), ""},
 	}
 	labelW := 0
@@ -800,6 +819,12 @@ func (h *Home) roomy() bool {
 // speech est ce que dit Octo : le défi du jour, la série, la suite.
 func (h *Home) speech() string {
 	p, c := h.cfg.Progress, h.cfg.Daily
+	switch h.petMood() {
+	case "sleep":
+		return tr(h.lang, "octo_sleep")
+	case "sad":
+		return fmt.Sprintf(tr(h.lang, "octo_sad"), p.BestStreak)
+	}
 	var lines []string
 	switch d := p.Daily[c.Number]; {
 	case len(p.Lessons) == 0 && len(p.Daily) == 0:
@@ -827,7 +852,7 @@ func (h *Home) headerBlock(w int) []string {
 	if text == "" {
 		text = h.speech()
 	}
-	art := h.pet.lines(h.cfg.Progress.Daily[h.cfg.Daily.Number].Solved())
+	art := h.pet.lines(h.petMood())
 	bub := bubble(text, min(w-MascotWidth-3, 64), "left")
 	off := max(0, (MascotHeight-len(bub))/2)
 	for i, a := range art {
@@ -883,6 +908,24 @@ func (h *Home) settingRows() []settingRow {
 			return false
 		}},
 		{tr(h.lang, "set_gitconfig"), onOff(!st.Isolated, "set_included", "set_ignored"), func(int) bool { st.Isolated = !st.Isolated; return false }},
+		{tr(h.lang, "set_accessory"), h.accessoryLabel(), func(dir int) bool {
+			level, _, _ := progress.Level(h.cfg.Progress.TotalXP())
+			choices := []string{"", "none"}
+			for _, acc := range Accessories {
+				if level >= acc.Level {
+					choices = append(choices, acc.ID)
+				}
+			}
+			i := 0
+			for j, c := range choices {
+				if c == st.Accessory {
+					i = j
+				}
+			}
+			st.Accessory = choices[(i+dir+len(choices))%len(choices)]
+			h.dressPet()
+			return false
+		}},
 		{tr(h.lang, "set_mascot"), onOff(st.Mascot != settings.NoMascot, "set_shown", "set_hidden"), func(int) bool {
 			if st.Mascot == settings.NoMascot {
 				st.Mascot = ""
@@ -940,4 +983,241 @@ func (h *Home) settingsView(w int) []string {
 		lines = append(lines, mark+label+"   "+value)
 	}
 	return append(lines, "", sDim.Render("   "+tr(h.lang, "set_note")))
+}
+
+// --- humeur d'Octo, profil (calendrier et succès) ---
+
+// petMood choisit l'humeur d'Octo : endormie la nuit (jusqu'à un clic),
+// contente quand le défi du jour est réussi, triste quand la série est
+// perdue.
+func (h *Home) petMood() string {
+	p, now := h.cfg.Progress, time.Now()
+	switch {
+	case !h.awake && (now.Hour() >= 23 || now.Hour() < 6):
+		return "sleep"
+	case p.Daily[h.cfg.Daily.Number].Solved():
+		return "happy"
+	case p.CurrentStreak(now) == 0 && p.BestStreak > 1:
+		return "sad"
+	}
+	return "open"
+}
+
+// dressPet met à Octo l'accessoire mérité (ou choisi dans les réglages).
+func (h *Home) dressPet() {
+	level, _, _ := progress.Level(h.cfg.Progress.TotalXP())
+	choice := ""
+	if h.cfg.Settings != nil {
+		choice = h.cfg.Settings.Accessory
+	}
+	h.pet.acc = AccessoryFor(level, choice)
+}
+
+// courseSummary décrit le cours pour les succès.
+func courseSummary(c *lesson.Course) progress.Course {
+	var s progress.Course
+	for _, m := range c.Modules {
+		var ids []string
+		for _, l := range m.Lessons {
+			ids = append(ids, l.ID)
+		}
+		s.Modules = append(s.Modules, ids)
+	}
+	return s
+}
+
+// achievementName renvoie le nom d'un succès (pour un module : son titre).
+func achievementName(lang string, c *lesson.Course, id string) string {
+	var n int
+	if _, err := fmt.Sscanf(id, "module_%d", &n); err == nil {
+		if m := c.Module(n); m != nil {
+			return m.Title
+		}
+	}
+	return tr(lang, "ach_"+id)
+}
+
+func achievementDesc(lang, id string) string {
+	var n int
+	if _, err := fmt.Sscanf(id, "module_%d", &n); err == nil {
+		return fmt.Sprintf(tr(lang, "ach_module_desc"), n)
+	}
+	return tr(lang, "ach_"+id+"_desc")
+}
+
+func (h *Home) profileDesc() string {
+	n := 0
+	for _, a := range progress.Achievements() {
+		if h.cfg.Progress.Unlocked(a.ID) {
+			n++
+		}
+	}
+	return sDim.Render(fmt.Sprintf(tr(h.lang, "home_profile_desc"), n, len(progress.Achievements())))
+}
+
+func (h *Home) profileKey(k tea.KeyMsg) tea.Cmd {
+	n := len(progress.Achievements())
+	switch k.String() {
+	case "esc", "q", "backspace":
+		h.screen = screenMenu
+	case "up", "k":
+		h.achCur = (h.achCur + n - 2) % n
+	case "down", "j":
+		h.achCur = (h.achCur + 2) % n
+	case "left", "h":
+		h.achCur = (h.achCur + n - 1) % n
+	case "right", "l", "tab":
+		h.achCur = (h.achCur + 1) % n
+	}
+	return nil
+}
+
+// Couleurs du calendrier : rien, des leçons, puis le défi du jour réussi
+// avec 1, 2 ou 3 étoiles.
+var calendarColors = []lipgloss.Color{"#2A2E42", "#2F5D50", "#3D8B5F", "#4ADE80", "#A6F4C5"}
+
+func dayKey(t time.Time) string { return t.Local().Format("2006-01-02") }
+
+// calendarDays calcule l'intensité de chaque jour joué.
+func calendarDays(p *progress.State) map[string]int {
+	days := map[string]int{}
+	for _, l := range p.Lessons {
+		if l.CompletedAt != nil {
+			k := dayKey(*l.CompletedAt)
+			days[k] = max(days[k], 1)
+		}
+	}
+	for _, d := range p.Daily {
+		if d.Solved() {
+			k := dayKey(*d.SolvedAt)
+			days[k] = max(days[k], 1+d.Stars)
+		}
+	}
+	return days
+}
+
+// calendarView dessine les dernières semaines, façon contributions GitHub :
+// une colonne par semaine, une ligne par jour (lundi en haut).
+func (h *Home) calendarView(w int) []string {
+	weeks := min(26, max(8, (w-10)/2))
+	days := calendarDays(h.cfg.Progress)
+	now := time.Now()
+	// Lundi de la semaine en cours.
+	monday := now.AddDate(0, 0, -((int(now.Weekday()) + 6) % 7))
+	start := monday.AddDate(0, 0, -7*(weeks-1))
+	names := strings.Split(tr(h.lang, "cal_days"), ",")
+	months := strings.Split(tr(h.lang, "cal_months"), ",")
+	// Le nom du mois au-dessus de la première semaine qui le commence.
+	head := []rune(strings.Repeat(" ", 2*weeks))
+	free := 0
+	for wk := 0; wk < weeks; wk++ {
+		d := start.AddDate(0, 0, 7*wk)
+		if wk > 0 && d.Month() == d.AddDate(0, 0, -7).Month() {
+			continue
+		}
+		label := []rune(months[int(d.Month())-1])
+		if pos := 2 * wk; pos >= free && pos+len(label) <= len(head) {
+			copy(head[pos:], label)
+			free = pos + len(label) + 1
+		}
+	}
+	lines := []string{"      " + sDim.Render(string(head))}
+	for row := 0; row < 7; row++ {
+		line := "  " + sDim.Render(fmt.Sprintf("%-4s", names[row]))
+		for wk := 0; wk < weeks; wk++ {
+			d := start.AddDate(0, 0, 7*wk+row)
+			if d.After(now) {
+				line += "  "
+				continue
+			}
+			lvl := days[dayKey(d)]
+			cell := "■"
+			if dayKey(d) == dayKey(now) {
+				cell = "▣"
+			}
+			line += lipgloss.NewStyle().Foreground(calendarColors[lvl]).Render(cell) + " "
+		}
+		lines = append(lines, line)
+	}
+	legend := "  " + sDim.Render(tr(h.lang, "cal_less")) + " "
+	for _, c := range calendarColors {
+		legend += lipgloss.NewStyle().Foreground(c).Render("■") + " "
+	}
+	return append(lines, legend+sDim.Render(tr(h.lang, "cal_more")))
+}
+
+func (h *Home) profileView(w int) []string {
+	p := h.cfg.Progress
+	now := time.Now()
+	solved := 0
+	for _, d := range p.Daily {
+		if d.Solved() {
+			solved++
+		}
+	}
+	done := 0
+	for _, l := range h.cfg.Course.Lessons {
+		if p.Done(l.ID) {
+			done++
+		}
+	}
+	lines := []string{
+		" " + sTitle.Render(tr(h.lang, "home_profile")) + "   " + h.statsView(),
+		"   " + sDim.Render(fmt.Sprintf(tr(h.lang, "profile_stats"), done, len(h.cfg.Course.Lessons), solved, p.CurrentStreak(now), p.BestStreak)),
+		"",
+		" " + sTitle.Render(tr(h.lang, "profile_calendar")),
+	}
+	lines = append(lines, h.calendarView(w)...)
+
+	all := progress.Achievements()
+	course := courseSummary(h.cfg.Course)
+	unlocked := 0
+	for _, a := range all {
+		if p.Unlocked(a.ID) {
+			unlocked++
+		}
+	}
+	lines = append(lines, "", " "+sTitle.Render(fmt.Sprintf(tr(h.lang, "profile_achievements"), unlocked, len(all))))
+	colW := max(20, (w-4)/2)
+	for i := 0; i < len(all); i += 2 {
+		row := "  "
+		for j := i; j < i+2 && j < len(all); j++ {
+			a := all[j]
+			name := achievementName(h.lang, h.cfg.Course, a.ID)
+			var cell string
+			if p.Unlocked(a.ID) {
+				cell = sWarn.Render("★ ") + name
+			} else {
+				have, goal := p.AchievementProgress(a, course, now)
+				cell = sDim.Render("○ " + name)
+				if goal > 1 {
+					cell += sDim.Render(fmt.Sprintf(" %d/%d", have, goal))
+				}
+			}
+			if j == h.achCur {
+				cell = sCursor.Render(ansi.Strip(cell))
+			}
+			cell = ansi.Truncate(cell, colW-1, "…")
+			row += cell + strings.Repeat(" ", max(1, colW-ansi.StringWidth(cell)))
+		}
+		lines = append(lines, row)
+	}
+	sel := all[h.achCur%len(all)]
+	lines = append(lines, "", "   "+sCode.Render(achievementName(h.lang, h.cfg.Course, sel.ID))+sDim.Render(" — "+achievementDesc(h.lang, sel.ID)))
+	return lines
+}
+
+// accessoryLabel décrit le réglage de l'accessoire.
+func (h *Home) accessoryLabel() string {
+	st := h.cfg.Settings
+	level, _, _ := progress.Level(h.cfg.Progress.TotalXP())
+	worn := AccessoryFor(level, st.Accessory)
+	name := tr(h.lang, "acc_none")
+	if worn != "" {
+		name = tr(h.lang, "acc_"+worn)
+	}
+	if st.Accessory == "" {
+		return fmt.Sprintf(tr(h.lang, "acc_auto"), name)
+	}
+	return name
 }

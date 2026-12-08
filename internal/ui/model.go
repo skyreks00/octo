@@ -37,9 +37,10 @@ type Config struct {
 	Start string
 	// Daily, s'il est donné, remplace le cours par le défi du jour.
 	Daily *Daily
-	// Mascot est la mascotte affichée à droite du cours ("" : celle par
-	// défaut, "none" : aucune).
+	// Mascot : "none" masque Octo.
 	Mascot string
+	// Accessory est le réglage de l'accessoire d'Octo (voir AccessoryFor).
+	Accessory string
 }
 
 // Daily configure le mode défi du jour.
@@ -76,10 +77,11 @@ type Model struct {
 
 	flash   string
 	flashID int
-	see     string // défi du jour : la leçon qui l'enseigne
-	pet     pet    // Octo, la mascotte
-	okCount int    // objectifs validés à la dernière évaluation
-	near    bool   // un « presque » était affiché
+	see     string         // défi du jour : la leçon qui l'enseigne
+	full    *lesson.Course // le cours entier (pour les succès), même en défi du jour
+	pet     pet            // Octo, la mascotte
+	okCount int            // objectifs validés à la dernière évaluation
+	near    bool           // un « presque » était affiché
 
 	width, height int
 	vp            viewport.Model
@@ -110,7 +112,7 @@ type (
 
 // New crée le modèle.
 func New(cfg Config) *Model {
-	see := ""
+	see, full := "", cfg.Course
 	if cfg.Daily != nil {
 		course, l := cfg.Course, cfg.Daily.Challenge.Lesson
 		if i := course.Index(l.See); i >= 0 {
@@ -120,7 +122,9 @@ func New(cfg Config) *Model {
 		cfg.Course = &lesson.Course{Lang: course.Lang, Lessons: []*lesson.Lesson{l}}
 		cfg.Start = l.ID
 	}
-	m := &Model{cfg: cfg, lang: cfg.Course.Lang, vp: viewport.New(0, 0), see: see}
+	m := &Model{cfg: cfg, lang: cfg.Course.Lang, vp: viewport.New(0, 0), see: see, full: full}
+	level, _, _ := progress.Level(cfg.Progress.TotalXP())
+	m.pet.acc = AccessoryFor(level, cfg.Accessory)
 	for _, l := range cfg.Course.Lessons {
 		m.ids = append(m.ids, l.ID)
 	}
@@ -423,7 +427,33 @@ func (m *Model) complete() tea.Cmd {
 		level, _, _ := progress.Level(m.cfg.Progress.TotalXP())
 		parts = append(parts, fmt.Sprintf(tr(m.lang, "level_up"), level))
 	}
-	return m.setFlash(strings.Join(parts, " · "))
+	parts, party := m.rewards(r, parts)
+	return tea.Batch(m.setFlash(strings.Join(parts, " · ")), party)
+}
+
+// rewards débloque les succès mérités et fait fêter Octo : un niveau
+// franchi (avec peut-être un nouvel accessoire) ou un succès.
+func (m *Model) rewards(r progress.Reward, parts []string) ([]string, tea.Cmd) {
+	fresh := m.cfg.Progress.CheckAchievements(courseSummary(m.full), time.Now())
+	_ = m.cfg.Progress.Save()
+	var names []string
+	for _, id := range fresh {
+		name := achievementName(m.lang, m.full, id)
+		names = append(names, name)
+		parts = append(parts, fmt.Sprintf(tr(m.lang, "achievement"), name))
+	}
+	if m.cfg.Mascot == settings.NoMascot {
+		return parts, nil
+	}
+	level, _, _ := progress.Level(m.cfg.Progress.TotalXP())
+	m.pet.acc = AccessoryFor(level, m.cfg.Accessory)
+	switch {
+	case r.LevelUp:
+		return parts, m.pet.celebrate(fmt.Sprintf(tr(m.lang, "octo_levelup"), level))
+	case len(names) > 0:
+		return parts, m.pet.celebrate(fmt.Sprintf(tr(m.lang, "octo_achievement"), strings.Join(names, ", ")))
+	}
+	return parts, nil
 }
 
 // completeDaily enregistre le défi du jour (seule la première réussite
@@ -464,7 +494,8 @@ func (m *Model) completeDaily() tea.Cmd {
 		level, _, _ := progress.Level(m.cfg.Progress.TotalXP())
 		parts = append(parts, fmt.Sprintf(tr(m.lang, "level_up"), level))
 	}
-	cmd := m.setFlash(strings.Join(parts, " · "))
+	parts, party := m.rewards(r, parts)
+	cmd := tea.Batch(m.setFlash(strings.Join(parts, " · ")), party)
 	if !d.Ranked() {
 		return cmd
 	}

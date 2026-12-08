@@ -37,7 +37,11 @@ func (m *Model) showMascot() bool {
 
 // petCorner dessine le coin d'Octo : sa bulle à gauche, Octo à droite.
 func (m *Model) petCorner(width int) []string {
-	art := m.pet.lines(m.solved)
+	mood := "open"
+	if m.solved {
+		mood = "happy"
+	}
+	art := m.pet.lines(mood)
 	bub := bubble(m.pet.saying(), width-MascotWidth-1, "right")
 	off := max(0, (MascotHeight-len(bub))/2)
 	lines := make([]string, len(art))

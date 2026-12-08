@@ -386,7 +386,7 @@ func TestMascotInCourse(t *testing.T) {
 	// Leçon réussie : Octo sourit et félicite.
 	m.sb.Run("git init")
 	m.Update(m.poll()())
-	if mood, _ := m.pet.state(m.solved); !m.solved || mood != "happy" {
+	if mood, _ := m.pet.state("happy"); !m.solved || mood != "happy" {
 		t.Fatal("leçon réussie : Octo sourit")
 	}
 	// Un clic sur Octo l'anime.

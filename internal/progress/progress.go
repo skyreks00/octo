@@ -39,6 +39,8 @@ type State struct {
 	LastDay    string `json:"last_day,omitempty"` // AAAA-MM-JJ, heure locale
 	// Daily garde le résultat de chaque défi du jour, par numéro.
 	Daily map[int]*Daily `json:"daily,omitempty"`
+	// Achieved : succès débloqués, avec leur date.
+	Achieved map[string]time.Time `json:"achievements,omitempty"`
 
 	path string
 }
