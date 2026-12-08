@@ -40,7 +40,6 @@ func SaveAuth(dir string, a *Auth) error {
 	return jsonfile.Save(filepath.Join(dir, AuthFile), a, 0o600)
 }
 
-// DeleteAuth oublie la connexion.
 func DeleteAuth(dir string) error {
 	err := os.Remove(filepath.Join(dir, AuthFile))
 	if errors.Is(err, os.ErrNotExist) {

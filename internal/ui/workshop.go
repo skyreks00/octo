@@ -19,7 +19,6 @@ import (
 // dans le shell ; 2. on le résout ; 3. on donne un titre et un énoncé.
 // Octo enregistre les deux états et en déduit les objectifs.
 
-// WorkshopConfig regroupe ce dont l'atelier a besoin.
 type WorkshopConfig struct {
 	Lang    string
 	WS      *engine.Workspace
@@ -40,7 +39,6 @@ const (
 	stepDone
 )
 
-// Workshop est le modèle Bubble Tea de l'atelier.
 type Workshop struct {
 	cfg  WorkshopConfig
 	lang string
@@ -77,7 +75,6 @@ type (
 	}
 )
 
-// NewWorkshop crée l'atelier.
 func NewWorkshop(cfg WorkshopConfig) *Workshop {
 	w := &Workshop{cfg: cfg, lang: cfg.Lang}
 	for i, key := range []string{"ws_title_ph", "ws_statement_ph", "ws_hint_ph"} {

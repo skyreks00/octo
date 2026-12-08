@@ -54,7 +54,6 @@ type NearMiss struct {
 	Args []string
 }
 
-// Codes de NearMiss.
 const (
 	NearCase    = "case"    // Args : nom trouvé, nom attendu
 	NearTarget  = "target"  // Args : tag, message du commit pointé
@@ -166,7 +165,6 @@ func Eval(s *Sandbox, c *CheckSpec) Result {
 	return Result{OK: ok}
 }
 
-// Evaluate évalue une liste de checks dans l'ordre.
 func Evaluate(s *Sandbox, specs []CheckSpec) []Result {
 	s = s.pass()
 	res := make([]Result, len(specs))

@@ -188,7 +188,6 @@ func (m *Model) footer() string {
 	return left
 }
 
-// objectiveLines liste les objectifs avec leur case.
 func (m *Model) objectiveLines(width int) []string {
 	lines := []string{sTitle.Render(tr(m.lang, "objectives"))}
 	shown := map[string]bool{}
@@ -241,7 +240,6 @@ func (m *Model) headLines(width int) []string {
 	return lines
 }
 
-// menuLines liste les modules et leçons, avec le curseur.
 func (m *Model) menuLines() []string {
 	lines := []string{sTitle.Render(" " + tr(m.lang, "menu_title"))}
 	cursorLine := 0

@@ -26,7 +26,6 @@ const PollInterval = 500 * time.Millisecond
 // repoMax : commits lus pour les commentaires d'Octo.
 const repoMax = 40
 
-// Config regroupe ce dont l'interface a besoin.
 type Config struct {
 	Course   *lesson.Course
 	WS       *engine.Workspace
@@ -66,7 +65,6 @@ type Daily struct {
 	Note string
 }
 
-// Model est le modèle Bubble Tea.
 type Model struct {
 	cfg  Config
 	lang string
@@ -128,7 +126,6 @@ type (
 	}
 )
 
-// New crée le modèle.
 func New(cfg Config) *Model {
 	see, full := "", cfg.Course
 	if cfg.Daily != nil {
@@ -455,7 +452,6 @@ func allOK(rs []engine.Result) bool {
 	return len(rs) > 0
 }
 
-// complete enregistre la réussite et affiche le récap.
 func (m *Model) complete() tea.Cmd {
 	m.solved = true
 	if m.cfg.Daily != nil {

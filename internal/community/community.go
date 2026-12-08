@@ -27,7 +27,6 @@ import (
 // Version du format des défis.
 const Version = 1
 
-// Challenge est un défi de la communauté.
 type Challenge struct {
 	Version    int              `json:"version"`
 	Code       string           `json:"code,omitempty"`   // donné par le serveur à la publication
@@ -42,7 +41,6 @@ type Challenge struct {
 	Solution []string `json:"solution,omitempty"`
 }
 
-// Objective est un objectif du défi.
 type Objective struct {
 	Text  string           `json:"text"`
 	Check engine.CheckSpec `json:"check"`
@@ -214,7 +212,6 @@ func Parse(data []byte) (*Challenge, error) {
 	return &c, nil
 }
 
-// Load lit un défi enregistré.
 func Load(path string) (*Challenge, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -223,7 +220,6 @@ func Load(path string) (*Challenge, error) {
 	return Parse(data)
 }
 
-// Save enregistre un défi.
 func (c *Challenge) Save(path string) error { return jsonfile.Save(path, c, 0o644) }
 
 // Dir est le dossier des défis de la communauté (téléchargés ou créés).

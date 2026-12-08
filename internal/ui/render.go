@@ -260,7 +260,6 @@ func starsStyled(n int) string {
 	return sWarn.Render(strings.Repeat("★", n)) + sDim.Render(strings.Repeat("☆", 3-n))
 }
 
-// bar dessine une barre de progression.
 func bar(done, total, width int) string {
 	if total == 0 || width < 1 {
 		return ""

@@ -259,7 +259,6 @@ func cmdBoard(args []string) error {
 	return nil
 }
 
-// formatBoard met en forme un classement pour le terminal.
 func formatBoard(e *env, b *board.Board) string {
 	var s strings.Builder
 	title := "Classement général"

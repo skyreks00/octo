@@ -62,7 +62,6 @@ func (l *Lesson) Checks() []engine.CheckSpec {
 	return specs
 }
 
-// Module regroupe des leçons.
 type Module struct {
 	Number  int       `yaml:"number"`
 	Title   string    `yaml:"title"`
@@ -86,7 +85,6 @@ func (c *Course) Index(id string) int {
 	return -1
 }
 
-// Module renvoie le module d'une leçon.
 func (c *Course) Module(n int) *Module {
 	for _, m := range c.Modules {
 		if m.Number == n {
@@ -211,18 +209,36 @@ func decode(data []byte, v any) error {
 }
 
 // Parse lit et valide une leçon.
-func Parse(data []byte) (*Lesson, error) {
+func Parse(data []byte) (*Lesson, error) { return parse(data, "leçon", (*Lesson).validateID) }
+
+// ParseChallenge lit et valide un défi hors cours (défi du jour) : mêmes
+// règles qu'une leçon, sans module ni numéro dans l'id.
+func ParseChallenge(data []byte) (*Lesson, error) {
+	return parse(data, "défi", func(l *Lesson) error {
+		if l.Module != 0 {
+			return errors.New("pas de module pour un défi")
+		}
+		return nil
+	})
+}
+
+func parse(data []byte, kind string, check func(*Lesson) error) (*Lesson, error) {
 	var l Lesson
 	if err := decode(data, &l); err != nil {
 		return nil, err
 	}
-	if err := l.validate(); err != nil {
-		return nil, fmt.Errorf("leçon %q : %w", l.ID, err)
+	err := check(&l)
+	if err == nil {
+		err = l.validateBody()
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%s %q : %w", kind, l.ID, err)
 	}
 	return &l, nil
 }
 
-func (l *Lesson) validate() error {
+// validateID vérifie l'id d'une leçon du cours et en tire son numéro.
+func (l *Lesson) validateID() error {
 	m := idRe.FindStringSubmatch(l.ID)
 	if m == nil {
 		return errors.New("id invalide : format attendu m<module>-l<numéro>-<nom>, ex. m1-l2-premier-commit")
@@ -232,23 +248,7 @@ func (l *Lesson) validate() error {
 	if l.Module != mod {
 		return fmt.Errorf("module %d ne correspond pas à l'id (m%d)", l.Module, mod)
 	}
-	return l.validateBody()
-}
-
-// ParseChallenge lit et valide un défi hors cours (défi du jour) : mêmes
-// règles qu'une leçon, sans module ni numéro dans l'id.
-func ParseChallenge(data []byte) (*Lesson, error) {
-	var l Lesson
-	if err := decode(data, &l); err != nil {
-		return nil, err
-	}
-	if l.Module != 0 {
-		return nil, fmt.Errorf("défi %q : pas de module pour un défi", l.ID)
-	}
-	if err := l.validateBody(); err != nil {
-		return nil, fmt.Errorf("défi %q : %w", l.ID, err)
-	}
-	return &l, nil
+	return nil
 }
 
 func (l *Lesson) validateBody() error {

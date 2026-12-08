@@ -65,7 +65,6 @@ end
 
 func (w *Workspace) shellDir() string { return filepath.Join(w.Root, "shell") }
 
-// writeShellHooks écrit les fichiers d'intégration du shell.
 func (w *Workspace) writeShellHooks() error {
 	files := map[string]string{
 		filepath.Join("zsh", ".zshenv"): zshEnv,

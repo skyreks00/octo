@@ -51,7 +51,6 @@ func Number(t time.Time) int {
 // Date renvoie la date (AAAA-MM-JJ) du défi n.
 func Date(n int) string { return epoch.AddDate(0, 0, n-1).Format("2006-01-02") }
 
-// Challenge est le défi d'un jour.
 type Challenge struct {
 	Number int
 	Puzzle string // id du modèle

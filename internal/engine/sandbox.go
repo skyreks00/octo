@@ -146,7 +146,6 @@ func (s *Sandbox) Run(command string) (string, error) {
 	return string(out), err
 }
 
-// gitResult est le résultat brut d'une commande git.
 type gitResult struct {
 	stdout string
 	stderr string

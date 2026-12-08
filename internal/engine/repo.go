@@ -22,7 +22,6 @@ type Repo struct {
 	Stashes int
 }
 
-// Commit est un commit et ses parents.
 type Commit struct {
 	Hash    string
 	Parents []string

@@ -85,7 +85,6 @@ func DefaultTerminal() string {
 	return "screen-256color"
 }
 
-// Launch décrit un lancement d'Octo dans tmux.
 type Launch struct {
 	Tmux       string   // chemin du binaire tmux
 	Socket     string   // serveur tmux, Socket par défaut (utile aux tests)
@@ -285,7 +284,6 @@ func (c *Client) Focus(top bool) error {
 	return run(c.Tmux, "-L", socketOr(c.Socket), "select-pane", "-t", target)
 }
 
-// Quit ferme le serveur dédié.
 func (c *Client) Quit() error {
 	return run(c.Tmux, "-L", socketOr(c.Socket), "kill-server")
 }

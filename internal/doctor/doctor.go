@@ -22,7 +22,6 @@ type Version [3]int
 
 func (v Version) String() string { return fmt.Sprintf("%d.%d.%d", v[0], v[1], v[2]) }
 
-// Less compare deux versions.
 func (v Version) Less(o Version) bool {
 	for i := range v {
 		if v[i] != o[i] {
@@ -48,7 +47,6 @@ func ParseVersion(s string) (Version, bool) {
 	return v, true
 }
 
-// Check est le résultat d'une vérification.
 type Check struct {
 	Name   string
 	OK     bool
@@ -87,10 +85,8 @@ func installHint(name string) string {
 		name, name, name, name, name)
 }
 
-// Git vérifie git.
 func Git() (Check, string) { return Tool("git", MinGit, "--version") }
 
-// Tmux vérifie tmux.
 func Tmux() (Check, string) { return Tool("tmux", MinTmux, "-V") }
 
 // Shell vérifie que $SHELL désigne un exécutable.

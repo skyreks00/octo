@@ -22,7 +22,6 @@ const (
 	DefaultHeight = 14
 )
 
-// Settings sont les réglages du joueur.
 type Settings struct {
 	Lang     string `json:"lang,omitempty"`
 	Height   int    `json:"height,omitempty"`
@@ -62,10 +61,8 @@ func (s *Settings) clamp() {
 	}
 }
 
-// Path est le chemin du fichier de réglages.
 func (s *Settings) Path() string { return s.path }
 
-// Save écrit les réglages.
 func (s *Settings) Save() error {
 	if s.path == "" {
 		return errors.New("réglages sans fichier")

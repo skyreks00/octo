@@ -173,7 +173,6 @@ func mascotPixels(mood string, wave int, acc ...string) []string {
 	return out
 }
 
-// mascot dessine Octo dans le terminal.
 func mascot(mood string, wave int, acc ...string) []string {
 	px := mascotPixels(mood, wave, acc...)
 	var lines []string
@@ -273,7 +272,6 @@ func (p *pet) animate(frames int, text string) tea.Cmd {
 // place note où Octo est dessinée, pour reconnaître un clic dessus.
 func (p *pet) place(x, y int) { p.x, p.y, p.placed = x, y, true }
 
-// hit indique si un clic tombe sur Octo.
 func (p *pet) hit(m tea.MouseMsg) bool {
 	if !p.placed || m.Action != tea.MouseActionPress || m.Button != tea.MouseButtonLeft {
 		return false

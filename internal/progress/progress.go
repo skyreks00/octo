@@ -19,7 +19,6 @@ const version = 2
 // MaxStars est le meilleur score d'une leçon.
 const MaxStars = 3
 
-// Lesson est l'état d'une leçon.
 type Lesson struct {
 	Completed   bool       `json:"completed"`
 	CompletedAt *time.Time `json:"completed_at,omitempty"`
@@ -29,7 +28,6 @@ type Lesson struct {
 	Stars int `json:"stars,omitempty"`
 }
 
-// State est la progression complète.
 type State struct {
 	Version int                `json:"version"`
 	Current string             `json:"current,omitempty"`
@@ -65,10 +63,8 @@ type Daily struct {
 	Proofs []string `json:"proofs,omitempty"`
 }
 
-// Ranked indique une partie classée.
 func (d *Daily) Ranked() bool { return d != nil && d.Seed != 0 }
 
-// Solved indique si le défi est réussi.
 func (d *Daily) Solved() bool { return d != nil && d.SolvedAt != nil }
 
 // Elapsed renvoie le temps du défi : figé une fois réussi.
@@ -136,7 +132,6 @@ func (s *State) lesson(id string) *Lesson {
 	return l
 }
 
-// Done indique si une leçon est terminée.
 func (s *State) Done(id string) bool {
 	l, ok := s.Lessons[id]
 	return ok && l.Completed
@@ -262,7 +257,6 @@ func (s *State) Rename(renamed map[string]string) {
 	}
 }
 
-// UseHint compte un indice utilisé.
 func (s *State) UseHint(id string) { s.lesson(id).HintsUsed++ }
 
 // TotalXP additionne l'XP des leçons terminées et des défis du jour.

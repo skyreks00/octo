@@ -53,7 +53,6 @@ func DefaultConfig(agent string) Config {
 	}
 }
 
-// Erreurs remarquables.
 var (
 	ErrDisabled      = errors.New("classement non configuré dans cette version d'Octo (voir « Classement » dans le README)")
 	ErrUnauthorized  = errors.New("connexion GitHub expirée ou révoquée : relance octo login")
@@ -338,7 +337,6 @@ func (c Config) Board(ctx context.Context, token string, n int, group string) (*
 	return &b, nil
 }
 
-// Groups liste les groupes du joueur.
 func (c Config) Groups(ctx context.Context, token string) ([]Group, error) {
 	var out struct {
 		Groups []Group `json:"groups"`
@@ -354,14 +352,12 @@ func (c Config) CreateGroup(ctx context.Context, token, name string) (*Group, er
 	return &g, err
 }
 
-// JoinGroup rejoint un groupe par son code.
 func (c Config) JoinGroup(ctx context.Context, token, code string) (*Group, error) {
 	var g Group
 	err := c.call(ctx, http.MethodPost, "/v1/groups/join", token, map[string]string{"code": code}, &g)
 	return &g, err
 }
 
-// LeaveGroup quitte un groupe.
 func (c Config) LeaveGroup(ctx context.Context, token, code string) error {
 	return c.call(ctx, http.MethodPost, "/v1/groups/leave", token, map[string]string{"code": code}, nil)
 }
@@ -397,7 +393,6 @@ type ChallengeInfo struct {
 	Solves  int    `json:"solves"`
 }
 
-// PublishChallenge publie un défi et renvoie son code.
 func (c Config) PublishChallenge(ctx context.Context, token string, challenge any) (*ChallengeInfo, error) {
 	var out ChallengeInfo
 	if err := c.call(ctx, http.MethodPost, "/v1/challenges", token, challenge, &out); err != nil {
@@ -434,7 +429,6 @@ func (c Config) SolvedChallenge(ctx context.Context, token, code string) error {
 	return c.call(ctx, http.MethodPost, "/v1/challenges/"+url.PathEscape(code)+"/solved", token, map[string]any{}, nil)
 }
 
-// DeleteChallenge retire un défi publié par le joueur.
 func (c Config) DeleteChallenge(ctx context.Context, token, code string) error {
 	return c.call(ctx, http.MethodDelete, "/v1/challenges/"+url.PathEscape(code), token, nil, nil)
 }

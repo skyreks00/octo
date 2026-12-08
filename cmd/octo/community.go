@@ -89,7 +89,6 @@ func solvedChallenge(e *env, c *community.Challenge) func() (string, error) {
 	}
 }
 
-// publish publie un défi avec le compte connecté.
 func publish(e *env, c *community.Challenge) (string, error) {
 	auth, cfg, err := login(e)
 	if err != nil {

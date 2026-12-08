@@ -127,7 +127,6 @@ func (s *State) AchievementProgress(a Achievement, c Course, now time.Time) (hav
 	return a.check(s, c, now)
 }
 
-// Unlocked indique si un succès est débloqué.
 func (s *State) Unlocked(id string) bool {
 	_, ok := s.Achieved[id]
 	return ok

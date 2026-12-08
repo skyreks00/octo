@@ -245,7 +245,7 @@ func TestHomeMascotAndSettings(t *testing.T) {
 		t.Fatal("défi réussi : Octo le dit")
 	}
 
-	// Réglages : pas de thème, mascotte affichée ou masquée.
+	// Réglages : mascotte affichée ou masquée.
 	key(h, "r")
 	v = homeText(h)
 	if h.screen != screenSettings || !strings.Contains(v, "affichée") || strings.Contains(v, "Thème") {

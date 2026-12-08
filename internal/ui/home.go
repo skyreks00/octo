@@ -21,7 +21,6 @@ import (
 // HomeAction est ce que le joueur a choisi sur l'écran d'accueil.
 type HomeAction int
 
-// Choix possibles.
 const (
 	HomeQuit HomeAction = iota
 	HomeCourse
@@ -34,7 +33,6 @@ const (
 	HomeCreate
 )
 
-// HomeConfig regroupe ce dont l'écran d'accueil a besoin.
 type HomeConfig struct {
 	Course   *lesson.Course
 	Progress *progress.State
@@ -87,7 +85,6 @@ const (
 	itemQuit
 )
 
-// Home est l'écran d'accueil d'Octo.
 type Home struct {
 	cfg    HomeConfig
 	lang   string
@@ -157,7 +154,6 @@ type (
 	}
 )
 
-// NewHome crée l'écran d'accueil.
 func NewHome(cfg HomeConfig) *Home {
 	in := textinput.New()
 	in.CharLimit = 40
