@@ -26,35 +26,30 @@ func (m *Model) leftWidth() int {
 	return m.width * 3 / 5
 }
 
-// La mascotte prend sa place sur la colonne des objectifs, jamais sur le cours.
-func (m *Model) rightWidth() int {
-	w := m.width - m.leftWidth() - 3
-	if m.showMascot() {
-		w -= MascotWidth + 2
-	}
-	return w
-}
+func (m *Model) rightWidth() int { return m.width - m.leftWidth() - 3 }
 
-// showMascot : la mascotte a sa colonne à droite si la place le permet.
+// showMascot : Octo s'installe en bas à droite, sous les objectifs, si la
+// place le permet.
 func (m *Model) showMascot() bool {
-	room := m.width - m.width*3/5 - 3 - (MascotWidth + 2)
-	return m.cfg.Mascot != settings.NoMascot && m.twoColumns() && room >= 34 && m.bodyHeight() >= 6
+	return m.cfg.Mascot != settings.NoMascot && !m.menu && m.twoColumns() &&
+		m.rightWidth() >= MascotWidth+22 && m.bodyHeight() >= MascotHeight+4
 }
 
-// mascotLines dessine la mascotte : contente quand la leçon est réussie.
-func (m *Model) mascotLines() []string {
-	id := m.cfg.Mascot
-	if id == "" {
-		id = Mascots[0]
+// petCorner dessine le coin d'Octo : sa bulle à gauche, Octo à droite.
+func (m *Model) petCorner(width int) []string {
+	art := m.pet.lines(m.solved)
+	bub := bubble(m.pet.saying(), width-MascotWidth-1, "right")
+	off := max(0, (MascotHeight-len(bub))/2)
+	lines := make([]string, len(art))
+	for i, a := range art {
+		l := ""
+		if j := i - off; j >= 0 && j < len(bub) {
+			l = bub[j]
+		}
+		gap := width - MascotWidth - ansi.StringWidth(l)
+		lines[i] = l + strings.Repeat(" ", max(0, gap)) + a
 	}
-	mood := "open"
-	switch {
-	case m.blink:
-		mood = "blink"
-	case m.solved:
-		mood = "happy"
-	}
-	return mascot(id, mood)
+	return lines
 }
 
 func (m *Model) bodyHeight() int {
@@ -88,18 +83,19 @@ func (m *Model) View() string {
 		body = fit(m.menuLines(), m.width, m.bodyHeight())
 	case m.twoColumns():
 		left := fit(strings.Split(m.vp.View(), "\n"), m.leftWidth(), m.bodyHeight())
-		right := fit(m.sideLines(m.rightWidth(), m.bodyHeight()), m.rightWidth(), m.bodyHeight())
-		sep := sDim.Render(" │ ")
-		var pet []string
+		h := m.bodyHeight()
+		var right []string
 		if m.showMascot() {
-			pet = fit(m.mascotLines(), MascotWidth, m.bodyHeight())
+			right = fit(m.sideLines(m.rightWidth(), h-MascotHeight), m.rightWidth(), h-MascotHeight)
+			right = append(right, m.petCorner(m.rightWidth())...)
+			m.pet.place(m.leftWidth()+3+m.rightWidth()-MascotWidth, 1+h-MascotHeight)
+		} else {
+			right = fit(m.sideLines(m.rightWidth(), h), m.rightWidth(), h)
 		}
+		right = fit(right, m.rightWidth(), h)
+		sep := sDim.Render(" │ ")
 		for i := range left {
-			line := left[i] + sep + right[i]
-			if pet != nil {
-				line += "  " + pet[i]
-			}
-			body = append(body, line)
+			body = append(body, left[i]+sep+right[i])
 		}
 	default:
 		m.layout()

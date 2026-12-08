@@ -369,24 +369,54 @@ func runBatch(cmd tea.Cmd) []tea.Msg {
 }
 
 func TestMascotInCourse(t *testing.T) {
-	m, _ := newTestModel(t, 150, 14)
+	m, _ := newTestModel(t, 150, 16)
 	pollNow(m)
-	if !strings.ContainsAny(m.View(), "▀▄█") {
-		t.Fatalf("mascotte absente du cours :\n%s", plain(m))
+	v := m.View()
+	if !strings.ContainsAny(v, "▀▄█") || !m.showMascot() {
+		t.Fatalf("Octo absente du cours :\n%s", plain(m))
 	}
-	if m.sb.Run("git init"); true {
-		pollNow(m)
+	// En bas à droite, avec sa bulle de départ à gauche.
+	lines := strings.Split(plain(m), "\n")
+	if !strings.Contains(lines[len(lines)-2], "▀") && !strings.Contains(lines[len(lines)-2], "█") {
+		t.Fatalf("Octo doit être en bas :\n%s", plain(m))
 	}
-	if !m.solved || m.mascotLines()[2] == mascot(Mascots[0], "open")[2] {
-		t.Fatal("leçon réussie : la mascotte sourit")
+	if m.pet.saying() == "" || !strings.Contains(plain(m), "▶") {
+		t.Fatalf("bulle de départ attendue :\n%s", plain(m))
 	}
-	narrow, _ := newTestModel(t, 120, 14)
+	// Leçon réussie : Octo sourit et félicite.
+	m.sb.Run("git init")
+	m.Update(m.poll()())
+	if mood, _ := m.pet.state(m.solved); !m.solved || mood != "happy" {
+		t.Fatal("leçon réussie : Octo sourit")
+	}
+	// Un clic sur Octo l'anime.
+	m.Update(tea.MouseMsg{X: m.pet.x + 5, Y: m.pet.y + 1, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if m.pet.anim == 0 {
+		t.Fatal("clic sur Octo sans animation")
+	}
+	narrow, _ := newTestModel(t, 85, 16)
 	if narrow.showMascot() {
-		t.Fatal("pas de mascotte quand la place manque")
+		t.Fatal("pas d'Octo quand la place manque")
 	}
 	m.cfg.Mascot = "none"
 	if m.showMascot() {
-		t.Fatal("mascotte masquée dans les réglages")
+		t.Fatal("Octo masquée dans les réglages")
+	}
+}
+
+// Octo réagit : objectif validé, presque, indice.
+func TestMascotReacts(t *testing.T) {
+	m, _ := newTestModel(t, 150, 16)
+	m.Update(m.open(m.cfg.Course.Index("m1-l2-git-status"), true)())
+	pollNow(m)
+	m.sb.Run("git restore --staged secret.txt")
+	pollNow(m)
+	if !strings.Contains(m.pet.say, "Plus que 1") {
+		t.Fatalf("objectif validé : %q", m.pet.say)
+	}
+	m.key(tea.KeyMsg{Type: tea.KeyF1})
+	if !strings.Contains(m.pet.say, "indice") {
+		t.Fatalf("indice : %q", m.pet.say)
 	}
 }
 

@@ -180,32 +180,41 @@ func pollFast(t *testing.T) {
 }
 
 func TestMascot(t *testing.T) {
-	for _, id := range Mascots {
-		for _, mood := range []string{"open", "blink", "happy"} {
-			px := mascotPixels(id, mood)
-			if len(px) != 12 {
-				t.Fatalf("%s/%s : %d lignes de pixels", id, mood, len(px))
+	for _, mood := range []string{"open", "blink", "happy"} {
+		for wave := range 2 {
+			px := mascotPixels(mood, wave)
+			if len(px) != 2*MascotHeight {
+				t.Fatalf("%s : %d lignes de pixels", mood, len(px))
 			}
 			for _, row := range px {
 				if len(row) != MascotWidth {
-					t.Fatalf("%s/%s : ligne %q", id, mood, row)
+					t.Fatalf("%s : ligne %q", mood, row)
 				}
 			}
-			for _, l := range mascot(id, mood) {
+			for _, l := range mascot(mood, wave) {
 				if w := ansi.StringWidth(l); w != MascotWidth {
-					t.Fatalf("%s/%s : ligne rendue de %d colonnes", id, mood, w)
+					t.Fatalf("%s : ligne rendue de %d colonnes", mood, w)
 				}
 			}
 		}
-		open, blink, happy := mascotPixels(id, "open"), mascotPixels(id, "blink"), mascotPixels(id, "happy")
-		if strings.Join(open, "") == strings.Join(blink, "") || strings.Join(open, "") == strings.Join(happy, "") {
-			t.Fatalf("%s : les expressions doivent changer le visage", id)
-		}
-		if strings.Contains(strings.Join(blink, ""), "w") {
-			t.Fatalf("%s : yeux fermés, plus de blanc", id)
-		}
-		if MascotName(id) == "" {
-			t.Fatalf("%s : sans nom", id)
+	}
+	open, blink, happy := mascotPixels("open", 0), mascotPixels("blink", 0), mascotPixels("happy", 0)
+	if strings.Join(open, "") == strings.Join(blink, "") || strings.Join(open, "") == strings.Join(happy, "") {
+		t.Fatal("les expressions doivent changer le visage")
+	}
+	if strings.Contains(strings.Join(blink, ""), "w") {
+		t.Fatal("yeux fermés : plus de blanc")
+	}
+	if strings.Join(mascotPixels("open", 0), "") == strings.Join(mascotPixels("open", 1), "") {
+		t.Fatal("les tentacules doivent onduler")
+	}
+	b := bubble("Le défi du jour #3 t'attend, ne traîne pas trop !", 30, "left")
+	if len(b) < 4 || !strings.Contains(ansi.Strip(strings.Join(b, "\n")), "◀") {
+		t.Fatalf("bulle :\n%s", ansi.Strip(strings.Join(b, "\n")))
+	}
+	for _, l := range b {
+		if ansi.StringWidth(l) > 30 {
+			t.Fatalf("bulle trop large : %q", ansi.Strip(l))
 		}
 	}
 }
@@ -213,40 +222,40 @@ func TestMascot(t *testing.T) {
 func TestHomeMascotAndSettings(t *testing.T) {
 	h, prog := newHome(t, board.Config{}, nil)
 	v := homeText(h)
-	if !strings.Contains(v, "moi c'est Octo") || !strings.ContainsAny(v, "▀▄█") {
-		t.Fatalf("mascotte absente de l'accueil :\n%s", v)
+	if !strings.Contains(v, "moi c'est Octo") || !strings.Contains(v, "╭") || !strings.ContainsAny(v, "▀▄█") {
+		t.Fatalf("Octo et sa bulle absents de l'accueil :\n%s", v)
 	}
-	if h.mood() != "open" {
-		t.Fatalf("expression %q", h.mood())
+	// Un clic sur Octo : animation et réplique.
+	click := tea.MouseMsg{X: h.pet.x + 3, Y: h.pet.y + 2, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft}
+	h.Update(click)
+	if h.pet.anim == 0 || h.pet.saying() == "" || strings.Contains(homeText(h), "moi c'est Octo") {
+		t.Fatalf("clic sur Octo : anim %d, bulle %q", h.pet.anim, h.pet.say)
 	}
-	h.Update(blinkMsg{closed: true})
-	if h.mood() != "blink" {
-		t.Fatal("la mascotte doit cligner des yeux")
+	for h.pet.anim > 0 {
+		h.Update(petFrameMsg{})
 	}
-	h.Update(blinkMsg{closed: false})
+	h.pet.until = time.Time{} // la bulle a expiré
+	missed := tea.MouseMsg{X: h.pet.x + 40, Y: h.pet.y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft}
+	if h.Update(missed); h.pet.anim != 0 {
+		t.Fatal("un clic à côté ne doit rien faire")
+	}
 	prog.StartDaily(h.cfg.Daily.Number, h.cfg.Daily.Puzzle, 0, time.Now())
 	prog.SolveDaily(h.cfg.Daily.Number, 30, time.Now().Add(time.Minute))
-	if h.mood() != "happy" || !strings.Contains(homeText(h), "réussi en") {
-		t.Fatal("défi réussi : la mascotte est contente et le dit")
+	if !strings.Contains(homeText(h), "réussi en") {
+		t.Fatal("défi réussi : Octo le dit")
 	}
 
-	// Réglages : pas de thème, choisir sa mascotte, enregistré aussitôt.
+	// Réglages : pas de thème, mascotte affichée ou masquée.
 	key(h, "r")
 	v = homeText(h)
-	if h.screen != screenSettings || !strings.Contains(v, "Octo") || strings.Contains(v, "Thème") {
+	if h.screen != screenSettings || !strings.Contains(v, "affichée") || strings.Contains(v, "Thème") {
 		t.Fatalf("écran des réglages :\n%s", v)
 	}
 	for range 3 {
 		key(h, "down")
 	}
-	key(h, "right")
+	key(h, "enter")
 	saved := func() *settings.Settings { return settings.Load(filepath.Dir(h.cfg.Settings.Path())) }
-	if h.cfg.Settings.Mascot != "merge" || saved().Mascot != "merge" || !strings.Contains(homeText(h), "Merge") {
-		t.Fatalf("mascotte suivante : %q", h.cfg.Settings.Mascot)
-	}
-	for range 3 {
-		key(h, "right")
-	}
 	if saved().Mascot != settings.NoMascot || strings.ContainsAny(homeText(h), "▀▄█") {
 		t.Fatal("mascotte masquée")
 	}

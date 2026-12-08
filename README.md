@@ -69,14 +69,16 @@ gg doctor   # vérifie git, tmux, ton shell et la config git du bac à sable
 ```
 
 L'écran d'accueil montre ta progression, ton niveau, ta série 🔥 et l'état
-du défi du jour, avec une **mascotte** en pixel art : une pieuvre (git sait
-même faire des fusions « octopus »). Quatre sont au choix : Octo, Merge,
-Pixel et Kawaii. Elle cligne des yeux et sourit quand le défi du jour ou la
-leçon est réussi. Pendant les cours, elle a sa colonne à droite quand le
-terminal est assez large.
+du défi du jour, avec **Octo**, la mascotte de gg : une petite pieuvre en
+pixel art (git sait même faire des fusions « octopus »). Elle te parle dans
+une bulle, comme sur Duolingo : le défi du jour, ta série, un « Bravo ! »
+quand une leçon est réussie, « Presque ! » quand un objectif est tout proche.
+Elle cligne des yeux, sourit, et s'anime quand on clique dessus. Pendant les
+cours, elle se tient en bas à droite, sous les objectifs, si le terminal est
+assez large.
 
 **Réglages** (touche `r`) : langue, hauteur du panneau du cours, inclusion de
-ta config git, choix de la mascotte (ou aucune). Ils sont
+ta config git, mascotte affichée ou masquée. Ils sont
 enregistrés dans `settings.json`. Les options en ligne de commande et les
 variables d'environnement restent prioritaires. Quitter une session (F10) y ramène. Raccourcis : `c` reprend
 le cours, `d` lance le défi du jour. `gg start` et `gg daily` y vont

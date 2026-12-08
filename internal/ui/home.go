@@ -103,8 +103,8 @@ type Home struct {
 	loginStop  context.CancelFunc
 	loginError error
 
-	setCur int  // réglage sélectionné
-	blink  bool // la mascotte cligne des yeux
+	setCur int // réglage sélectionné
+	pet    pet // Octo, la mascotte
 }
 
 type (
@@ -129,7 +129,6 @@ type (
 		auth *board.Auth
 		err  error
 	}
-	blinkMsg struct{ closed bool }
 )
 
 // NewHome crée l'écran d'accueil.
@@ -146,7 +145,7 @@ func NewHome(cfg HomeConfig) *Home {
 // RunHome affiche l'écran d'accueil et renvoie le choix du joueur.
 func RunHome(cfg HomeConfig) (HomeAction, error) {
 	h := NewHome(cfg)
-	if _, err := tea.NewProgram(h, tea.WithAltScreen()).Run(); err != nil {
+	if _, err := tea.NewProgram(h, tea.WithAltScreen(), tea.WithMouseCellMotion()).Run(); err != nil {
 		return HomeQuit, err
 	}
 	return h.action, nil
@@ -155,15 +154,6 @@ func RunHome(cfg HomeConfig) (HomeAction, error) {
 // Init charge les groupes du joueur connecté (pour les onglets du
 // classement) et lance le clignement de la mascotte.
 func (h *Home) Init() tea.Cmd { return tea.Batch(h.loadGroups(), blinkLater(false)) }
-
-// blinkLater programme le prochain clignement (ou la réouverture des yeux).
-func blinkLater(closed bool) tea.Cmd {
-	d := 4 * time.Second
-	if !closed {
-		d = 180 * time.Millisecond
-	}
-	return tea.Tick(d, func(time.Time) tea.Msg { return blinkMsg{closed} })
-}
 
 func (h *Home) online() bool { return h.cfg.Board.Check() == nil }
 
@@ -224,9 +214,13 @@ func (h *Home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.id == h.flashID {
 			h.flash = ""
 		}
-	case blinkMsg:
-		h.blink = msg.closed
-		return h, blinkLater(!msg.closed)
+	case blinkMsg, petFrameMsg:
+		cmd, _ := h.pet.update(msg)
+		return h, cmd
+	case tea.MouseMsg:
+		if h.showMascot(min(h.width, 90)) && h.pet.hit(msg) {
+			return h, h.pet.poke(h.lang)
+		}
 	case boardMsg:
 		if msg.gen == h.boardGen {
 			h.loading, h.boardRes, h.boardErr = false, msg.b, msg.err
@@ -563,6 +557,9 @@ func (h *Home) View() string {
 	lines = fit(lines, w, max(1, h.height-2))
 	lines = append(lines, "", footer)
 	pad := strings.Repeat(" ", max(0, (h.width-w)/2))
+	if h.showMascot(w) {
+		h.pet.place(len(pad)+1, 1) // sous la ligne de titre, après une marge
+	}
 	for i := range lines {
 		lines[i] = pad + lines[i]
 	}
@@ -783,90 +780,59 @@ func (h *Home) loginView(w int) []string {
 
 // --- mascotte et réglages ---
 
-// showMascot indique si la mascotte a la place (et le droit) de s'afficher.
+// showMascot indique si Octo a la place (et le droit) de s'afficher.
 func (h *Home) showMascot(w int) bool {
-	return h.mascotID() != settings.NoMascot && w >= 64 && h.height >= 22
-}
-
-// mascotID renvoie la mascotte choisie dans les réglages.
-func (h *Home) mascotID() string {
-	if h.cfg.Settings == nil || h.cfg.Settings.Mascot == "" {
-		return Mascots[0]
-	}
-	return h.cfg.Settings.Mascot
+	hidden := h.cfg.Settings != nil && h.cfg.Settings.Mascot == settings.NoMascot
+	return !hidden && w >= 50 && h.height >= 20
 }
 
 // roomy indique s'il reste de la place pour aérer le menu.
 func (h *Home) roomy() bool {
 	need := 2 + 2*len(h.items()) + 3
 	if h.showMascot(min(h.width, 90)) {
-		need += 6
+		need += MascotHeight
 	}
 	return h.height >= need
 }
 
-// mood choisit l'expression de la mascotte.
-func (h *Home) mood() string {
-	switch {
-	case h.blink:
-		return "blink"
-	case h.cfg.Progress.Daily[h.cfg.Daily.Number].Solved():
-		return "happy"
-	}
-	return "open"
-}
-
-// speech est ce que dit la mascotte : le défi du jour, la série, la suite.
-func (h *Home) speech() []string {
+// speech est ce que dit Octo : le défi du jour, la série, la suite.
+func (h *Home) speech() string {
 	p, c := h.cfg.Progress, h.cfg.Daily
 	var lines []string
 	switch d := p.Daily[c.Number]; {
 	case len(p.Lessons) == 0 && len(p.Daily) == 0:
-		lines = append(lines, fmt.Sprintf(tr(h.lang, "gigi_hello"), MascotName(h.mascotID())))
+		lines = append(lines, tr(h.lang, "octo_hello"))
 	case d.Solved():
-		lines = append(lines, fmt.Sprintf(tr(h.lang, "gigi_daily_done"), daily.Duration(d.Secs)))
+		lines = append(lines, fmt.Sprintf(tr(h.lang, "octo_daily_done"), daily.Duration(d.Secs)))
 	default:
-		lines = append(lines, fmt.Sprintf(tr(h.lang, "gigi_daily_todo"), c.Number))
+		lines = append(lines, fmt.Sprintf(tr(h.lang, "octo_daily_todo"), c.Number))
 	}
 	if s := p.CurrentStreak(time.Now()); s > 1 {
-		lines = append(lines, fmt.Sprintf(tr(h.lang, "gigi_streak"), s))
-	} else {
-		var ids []string
-		for _, l := range h.cfg.Course.Lessons {
-			ids = append(ids, l.ID)
-		}
-		if i := h.cfg.Course.Index(p.Resume(ids)); i >= 0 && !p.Done(ids[i]) {
-			lines = append(lines, fmt.Sprintf(tr(h.lang, "gigi_next"), h.cfg.Course.Lessons[i].Title))
-		}
+		lines = append(lines, fmt.Sprintf(tr(h.lang, "octo_streak"), s))
 	}
-	return lines
+	return strings.Join(lines, " ")
 }
 
-// headerBlock dessine l'en-tête : la mascotte à gauche quand elle a la
-// place, le titre, les statistiques et ce que dit la mascotte à droite.
+// headerBlock dessine l'en-tête : titre et statistiques, puis Octo et sa
+// bulle quand il y a la place.
 func (h *Home) headerBlock(w int) []string {
+	lines := []string{h.headerView(w)}
 	if !h.showMascot(w) {
-		return []string{h.headerView(w)}
+		return lines
 	}
-	art := mascot(h.mascotID(), h.mood())
-	right := []string{
-		sTitle.Render("gg ") + sDim.Render(strings.TrimPrefix(tr(h.lang, "home_tagline"), "· ")),
-		h.statsView(),
-		"",
+	text := h.pet.saying()
+	if text == "" {
+		text = h.speech()
 	}
-	for i, l := range h.speech() {
-		if i == 0 {
-			l = "« " + l + " »"
-		}
-		right = append(right, sCode.Render(l))
-	}
-	var lines []string
+	art := h.pet.lines(h.cfg.Progress.Daily[h.cfg.Daily.Number].Solved())
+	bub := bubble(text, min(w-MascotWidth-3, 64), "left")
+	off := max(0, (MascotHeight-len(bub))/2)
 	for i, a := range art {
 		r := ""
-		if i < len(right) {
-			r = right[i]
+		if j := i - off; j >= 0 && j < len(bub) {
+			r = bub[j]
 		}
-		lines = append(lines, " "+a+"   "+ansi.Truncate(r, w-MascotWidth-4, "…"))
+		lines = append(lines, " "+a+" "+r)
 	}
 	return lines
 }
@@ -914,15 +880,12 @@ func (h *Home) settingRows() []settingRow {
 			return false
 		}},
 		{tr(h.lang, "set_gitconfig"), onOff(!st.Isolated, "set_included", "set_ignored"), func(int) bool { st.Isolated = !st.Isolated; return false }},
-		{tr(h.lang, "set_mascot"), mascotLabel(h.lang, h.mascotID()), func(dir int) bool {
-			choices := append(append([]string{}, Mascots...), settings.NoMascot)
-			i := 0
-			for j, c := range choices {
-				if c == h.mascotID() {
-					i = j
-				}
+		{tr(h.lang, "set_mascot"), onOff(st.Mascot != settings.NoMascot, "set_shown", "set_hidden"), func(int) bool {
+			if st.Mascot == settings.NoMascot {
+				st.Mascot = ""
+			} else {
+				st.Mascot = settings.NoMascot
 			}
-			st.Mascot = choices[(i+dir+len(choices))%len(choices)]
 			return false
 		}},
 	}
@@ -974,11 +937,4 @@ func (h *Home) settingsView(w int) []string {
 		lines = append(lines, mark+label+"   "+value)
 	}
 	return append(lines, "", sDim.Render("   "+tr(h.lang, "set_note")))
-}
-
-func mascotLabel(lang, id string) string {
-	if id == settings.NoMascot {
-		return tr(lang, "set_hidden")
-	}
-	return MascotName(id)
 }

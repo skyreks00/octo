@@ -4,6 +4,7 @@ package ui
 
 import (
 	"fmt"
+	"math/rand/v2"
 	"strings"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/swilmus/gg/internal/engine"
 	"github.com/swilmus/gg/internal/lesson"
 	"github.com/swilmus/gg/internal/progress"
+	"github.com/swilmus/gg/internal/settings"
 	"github.com/swilmus/gg/internal/tmuxctl"
 )
 
@@ -76,7 +78,9 @@ type Model struct {
 	flash   string
 	flashID int
 	see     string // défi du jour : la leçon qui l'enseigne
-	blink   bool   // la mascotte cligne des yeux
+	pet     pet    // Octo, la mascotte
+	okCount int    // objectifs validés à la dernière évaluation
+	near    bool   // un « presque » était affiché
 
 	width, height int
 	vp            viewport.Model
@@ -160,6 +164,8 @@ func (m *Model) open(i int, fresh bool) tea.Cmd {
 	m.results, m.graph, m.solved, m.hints = nil, "", false, 0
 	m.fp, m.polls = "", 0
 	m.menu = false
+	m.okCount, m.near = 0, false
+	m.say("octo_start")
 	l := m.lesson()
 	m.setContent(l.Explanation + m.see)
 	id := l.ID
@@ -191,6 +197,39 @@ func (m *Model) open(i int, fresh bool) tea.Cmd {
 		}
 		return readyMsg{gen: gen, err: err}
 	}
+}
+
+// say fait parler Octo : une des variantes du texte key (séparées par |).
+func (m *Model) say(key string, args ...any) {
+	if m.cfg.Mascot == settings.NoMascot {
+		return
+	}
+	variants := strings.Split(tr(m.lang, key), "|")
+	text := variants[rand.IntN(len(variants))]
+	if len(args) > 0 {
+		text = fmt.Sprintf(text, args...)
+	}
+	m.pet.talk(text)
+}
+
+// react fait réagir Octo à une nouvelle évaluation : objectif validé ou
+// « presque » apparu.
+func (m *Model) react() {
+	ok, near := 0, false
+	for _, r := range m.results {
+		if r.OK {
+			ok++
+		}
+		near = near || r.Near != nil
+	}
+	switch {
+	case allOK(m.results):
+	case ok > m.okCount:
+		m.say("octo_progress", len(m.results)-ok)
+	case near && !m.near:
+		m.say("octo_near")
+	}
+	m.okCount, m.near = ok, near
 }
 
 // forceEvery force une évaluation complète toutes les N inspections, même
@@ -285,9 +324,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.fp = msg.fp
 		if !msg.same {
 			m.results, m.graph = msg.results, msg.graph
+			m.react()
 		}
 		next := tea.Tick(PollInterval, func(time.Time) tea.Msg { return tickMsg{msg.gen} })
 		if !m.solved && allOK(m.results) {
+			m.say("octo_solved")
 			return m, tea.Batch(next, m.complete())
 		}
 		return m, next
@@ -308,9 +349,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
-	case blinkMsg:
-		m.blink = msg.closed
-		return m, blinkLater(!msg.closed)
+	case blinkMsg, petFrameMsg:
+		cmd, _ := m.pet.update(msg)
+		return m, cmd
 
 	case tea.KeyMsg:
 		if m.menu {
@@ -319,6 +360,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.key(msg)
 
 	case tea.MouseMsg:
+		if m.showMascot() && m.pet.hit(msg) {
+			return m, m.pet.poke(m.lang)
+		}
 		if !m.menu {
 			var cmd tea.Cmd
 			m.vp, cmd = m.vp.Update(msg)
@@ -518,6 +562,7 @@ func (m *Model) nextHint() tea.Cmd {
 		m.cfg.Progress.UseHint(l.ID)
 	}
 	_ = m.cfg.Progress.Save()
+	m.say("octo_hint")
 	return m.setFlash(fmt.Sprintf(tr(m.lang, cost), m.hints, len(l.Hints), starsPlain(progress.StarsFor(used))))
 }
 
