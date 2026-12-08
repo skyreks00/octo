@@ -28,7 +28,7 @@ import (
 //
 // GG_GITHUB_CLIENT_ID et GG_BOARD_URL les remplacent sans recompiler.
 var (
-	ClientID = ""
+	ClientID = "Ov23liUS8H1xf4u7skWw"
 	URL      = "https://gg-classement.eggfarm-app.workers.dev"
 )
 
@@ -93,13 +93,22 @@ func (c Config) StartLogin(ctx context.Context) (*DeviceCode, error) {
 	if err := c.Check(); err != nil {
 		return nil, err
 	}
-	var dc DeviceCode
-	err := c.form(ctx, "/login/device/code", url.Values{"client_id": {c.ClientID}}, &dc)
+	var res struct {
+		DeviceCode
+		Error string `json:"error"`
+	}
+	err := c.form(ctx, "/login/device/code", url.Values{"client_id": {c.ClientID}}, &res)
 	if err != nil {
 		return nil, err
 	}
-	if dc.DeviceCode == "" || dc.UserCode == "" {
-		return nil, errors.New("réponse de GitHub inattendue (device flow activé sur l'application ?)")
+	dc := res.DeviceCode
+	switch {
+	case res.Error == "device_flow_disabled":
+		return nil, errors.New("connexion impossible : le « Device Flow » n'est pas activé sur l'application GitHub de gg")
+	case res.Error != "":
+		return nil, fmt.Errorf("connexion GitHub : %s", res.Error)
+	case dc.DeviceCode == "" || dc.UserCode == "":
+		return nil, errors.New("réponse de GitHub inattendue")
 	}
 	if dc.Interval <= 0 {
 		dc.Interval = 5
