@@ -184,10 +184,16 @@ func (s *State) Complete(id string, baseXP, stars int, at time.Time) Reward {
 		}
 		l.Stars = stars
 	}
+	s.reward(&r, levelBefore, at)
+	return r
+}
+
+// reward complète r après une réussite à la date at : série du jour et
+// niveau franchi depuis levelBefore.
+func (s *State) reward(r *Reward, levelBefore int, at time.Time) {
 	r.Streak, r.StreakUp = s.touchStreak(at)
 	levelAfter, _, _ := Level(s.TotalXP())
 	r.LevelUp = levelAfter > levelBefore
-	return r
 }
 
 func day(t time.Time) string { return t.Local().Format("2006-01-02") }
@@ -305,9 +311,7 @@ func (s *State) SolveDaily(n, baseXP int, now time.Time) (Reward, bool) {
 	d.Stars = StarsFor(d.Hints)
 	d.XP = xpFor(baseXP, d.Stars)
 	r := Reward{XP: d.XP, Stars: d.Stars, First: true, Improved: true}
-	r.Streak, r.StreakUp = s.touchStreak(now)
-	levelAfter, _, _ := Level(s.TotalXP())
-	r.LevelUp = levelAfter > levelBefore
+	s.reward(&r, levelBefore, now)
 	return r, true
 }
 

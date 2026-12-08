@@ -26,6 +26,16 @@ func ordinal(n int) string {
 	return fmt.Sprintf("%de", n)
 }
 
+// online renvoie le serveur, s'il est configuré, et les données chargées.
+func online() (board.Config, *env, error) {
+	cfg := boardConfig()
+	if err := cfg.Check(); err != nil {
+		return cfg, nil, err
+	}
+	e, err := load("")
+	return cfg, e, err
+}
+
 // login renvoie la connexion du joueur, ou une erreur qui explique quoi faire.
 func login(e *env) (*board.Auth, board.Config, error) {
 	cfg := boardConfig()
@@ -103,11 +113,7 @@ func publishPending(e *env, auth *board.Auth, cfg board.Config) {
 }
 
 func cmdLogin() error {
-	cfg := boardConfig()
-	if err := cfg.Check(); err != nil {
-		return err
-	}
-	e, err := load("")
+	cfg, e, err := online()
 	if err != nil {
 		return err
 	}
@@ -233,11 +239,7 @@ func cmdBoard(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	cfg := boardConfig()
-	if err := cfg.Check(); err != nil {
-		return err
-	}
-	e, err := load("")
+	cfg, e, err := online()
 	if err != nil {
 		return err
 	}

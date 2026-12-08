@@ -102,3 +102,16 @@ func TestWorkshopCreateThenPlay(t *testing.T) {
 		t.Fatalf("défi non réussi :\n%s", plain(m))
 	}
 }
+
+func TestSlugify(t *testing.T) {
+	for in, want := range map[string]string{
+		"Range ta branche !":   "range-ta-branche",
+		"Été à Noël, ça roule": "ete-a-noel-ca-roule",
+		"!!!":                  "defi",
+		"Rebase --onto (2)":    "rebase-onto-2",
+	} {
+		if got := slugify(in); got != want {
+			t.Errorf("slugify(%q) = %q, attendu %q", in, got, want)
+		}
+	}
+}

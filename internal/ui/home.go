@@ -288,28 +288,7 @@ func (h *Home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if h.inputMode != "" {
 			return h, h.inputKey(msg)
 		}
-		switch h.screen {
-		case screenMenu:
-			return h, h.menuKey(msg)
-		case screenBoard:
-			return h, h.boardKey(msg)
-		case screenGroups:
-			return h, h.groupsKey(msg)
-		case screenCommunity:
-			return h, h.communityKey(msg)
-		case screenLogin:
-			if k := msg.String(); k == "o" && h.loginCode != nil && h.cfg.OpenURL != nil {
-				h.loginOpen = h.cfg.OpenURL(h.loginCode.VerificationURI) == nil
-				return h, nil
-			}
-			if k := msg.String(); k == "esc" || k == "q" {
-				h.cancelLogin()
-			}
-		case screenSettings:
-			return h, h.settingsKey(msg)
-		case screenProfile:
-			return h, h.profileKey(msg)
-		}
+		return h, h.screens()[h.screen].key(msg)
 	}
 	return h, nil
 }
@@ -639,26 +618,10 @@ func (h *Home) View() string {
 		return ""
 	}
 	w := min(h.width, 90)
-	var body []string
-	switch h.screen {
-	case screenMenu:
-		body = h.menuView(w)
-	case screenBoard:
-		body = h.boardView(w)
-	case screenGroups:
-		body = h.groupsView(w)
-	case screenLogin:
-		body = h.loginView(w)
-	case screenSettings:
-		body = h.settingsView(w)
-	case screenProfile:
-		body = h.profileView(w)
-	case screenCommunity:
-		body = h.communityView(w)
-	}
+	sc := h.screens()[h.screen]
 	lines := append(h.headerBlock(w), "")
-	lines = append(lines, body...)
-	footer := sDim.Render(h.keys())
+	lines = append(lines, sc.view(w)...)
+	footer := sDim.Render(tr(h.lang, sc.keys))
 	switch {
 	case h.inputMode != "":
 		footer = h.input.View()
@@ -677,22 +640,37 @@ func (h *Home) View() string {
 	return paint(strings.Join(fit(lines, h.width, h.height), "\n"))
 }
 
-func (h *Home) keys() string {
-	switch h.screen {
-	case screenBoard:
-		return tr(h.lang, "home_keys_board")
-	case screenGroups:
-		return tr(h.lang, "home_keys_groups")
-	case screenLogin:
-		return tr(h.lang, "home_keys_login")
-	case screenSettings:
-		return tr(h.lang, "home_keys_settings")
-	case screenProfile:
-		return tr(h.lang, "home_keys_profile")
-	case screenCommunity:
-		return tr(h.lang, "home_keys_community")
+// screen est un écran de l'accueil : sa vue, ses touches et la clé de
+// traduction de leur aide.
+type screen struct {
+	view func(width int) []string
+	key  func(tea.KeyMsg) tea.Cmd
+	keys string
+}
+
+func (h *Home) screens() map[homeScreen]screen {
+	return map[homeScreen]screen{
+		screenMenu:      {h.menuView, h.menuKey, "home_keys"},
+		screenBoard:     {h.boardView, h.boardKey, "home_keys_board"},
+		screenGroups:    {h.groupsView, h.groupsKey, "home_keys_groups"},
+		screenLogin:     {h.loginView, h.loginKey, "home_keys_login"},
+		screenSettings:  {h.settingsView, h.settingsKey, "home_keys_settings"},
+		screenProfile:   {h.profileView, h.profileKey, "home_keys_profile"},
+		screenCommunity: {h.communityView, h.communityKey, "home_keys_community"},
 	}
-	return tr(h.lang, "home_keys")
+}
+
+// loginKey : o rouvre la page de connexion, Échap ou q l'annule.
+func (h *Home) loginKey(k tea.KeyMsg) tea.Cmd {
+	switch k.String() {
+	case "o":
+		if h.loginCode != nil && h.cfg.OpenURL != nil {
+			h.loginOpen = h.cfg.OpenURL(h.loginCode.VerificationURI) == nil
+		}
+	case "esc", "q":
+		h.cancelLogin()
+	}
+	return nil
 }
 
 func (h *Home) headerView(w int) string {

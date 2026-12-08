@@ -252,19 +252,13 @@ func cmdHome(args []string) error {
 	notice, reopen := "", false
 	for {
 		// Les réglages ont pu changer depuis l'accueil : on relit tout.
-		opts, err := parseFlags("home", args, false)
+		opts, e, err := loadFlags("home", args, false)
+		if err == nil {
+			err = e.ready(opts)
+		}
 		if err != nil {
 			return err
 		}
-		e, err := load(opts.lang)
-		if err != nil {
-			return err
-		}
-		if err := e.ws.UseUserGitConfig(!opts.isolated); err != nil {
-			return err
-		}
-		_ = syncProgress(e)
-		cleanSandboxes(e)
 		c, err := daily.Load(lessons.FS, e.course.Lang, daily.Number(time.Now()), 0)
 		if err != nil {
 			return err
@@ -365,10 +359,6 @@ func dailySession(e *env, opts *common, tmuxPath string) (*tmuxctl.Launch, error
 
 // prepare vérifie l'environnement et charge les données avant un lancement.
 func prepare(name string, args []string) (*common, *env, string, error) {
-	opts, err := parseFlags(name, args, false)
-	if err != nil {
-		return nil, nil, "", err
-	}
 	if os.Getenv("OCTO_SANDBOX") != "" {
 		return nil, nil, "", errors.New("tu es déjà dans Octo (F10 pour quitter)")
 	}
@@ -379,18 +369,34 @@ func prepare(name string, args []string) (*common, *env, string, error) {
 			return nil, nil, "", fmt.Errorf("%s : %s\n  → %s\n  (octo doctor pour un diagnostic complet)", c.Name, c.Detail, c.Fix)
 		}
 	}
-	e, err := load(opts.lang)
+	opts, e, err := loadFlags(name, args, false)
+	if err == nil {
+		err = e.ready(opts)
+	}
 	if err != nil {
 		return nil, nil, "", err
 	}
-	_ = syncProgress(e) // sans réseau, on joue avec la progression locale
-	cleanSandboxes(e)
-	// Le shell du joueur lit sa config git (alias…) en lecture seule, sauf
-	// en mode isolé. Le moteur, lui, ne la lit jamais.
-	if err := e.ws.UseUserGitConfig(!opts.isolated); err != nil {
-		return nil, nil, "", err
-	}
 	return opts, e, tmuxPath, nil
+}
+
+// loadFlags lit les options de la commande name puis charge les données.
+func loadFlags(name string, args []string, withTmux bool) (*common, *env, error) {
+	opts, err := parseFlags(name, args, withTmux)
+	if err != nil {
+		return nil, nil, err
+	}
+	e, err := load(opts.lang)
+	return opts, e, err
+}
+
+// ready prépare une session : progression synchronisée (sans réseau, on
+// joue avec la copie locale), bacs à sable inutiles supprimés, et config git
+// du joueur lue en lecture seule par son shell, sauf en mode isolé. Le
+// moteur, lui, ne la lit jamais.
+func (e *env) ready(opts *common) error {
+	_ = syncProgress(e)
+	cleanSandboxes(e)
+	return e.ws.UseUserGitConfig(!opts.isolated)
 }
 
 // launcher décrit la session tmux : octo ui en haut, le shell du joueur dans
@@ -418,11 +424,7 @@ func launcher(e *env, opts *common, tmuxPath string, sb *engine.Sandbox, uiArgs 
 }
 
 func cmdUI(args []string) error {
-	opts, err := parseFlags("ui", args, true)
-	if err != nil {
-		return err
-	}
-	e, err := load(opts.lang)
+	opts, e, err := loadFlags("ui", args, true)
 	if err != nil {
 		return err
 	}
@@ -541,11 +543,7 @@ func isolationCheck(ws *engine.Workspace) doctor.Check {
 }
 
 func cmdList(args []string) error {
-	opts, err := parseFlags("list", args, false)
-	if err != nil {
-		return err
-	}
-	e, err := load(opts.lang)
+	_, e, err := loadFlags("list", args, false)
 	if err != nil {
 		return err
 	}

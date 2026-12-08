@@ -86,33 +86,34 @@ var ErrNoRepo = errors.New("pas de dépôt git ici")
 type checkDef struct {
 	validate func(c *CheckSpec) error
 	eval     func(s *Sandbox, c *CheckSpec) (bool, error)
+	noRepo   bool // s'évalue aussi hors d'un dépôt git
 }
 
 var registry map[string]checkDef
 
 func init() {
 	registry = map[string]checkDef{
-		"repo_initialized":     {nil, evalRepoInitialized},
-		"branch_exists":        {needRefs("branch"), evalBranchExists},
-		"current_branch":       {needRefs("branch"), evalCurrentBranch},
-		"commit_count":         {validateCommitCount, evalCommitCount},
-		"head_message_matches": {validateHeadMessage, evalHeadMessage},
-		"file_exists":          {needPath, evalFileExists},
-		"file_content_matches": {needPathAndPattern, evalFileContent},
-		"staged_files":         {validateStagedFiles, evalStagedFiles},
-		"worktree_clean":       {nil, evalWorktreeClean},
-		"file_tracked":         {validateFileTracked, evalFileTracked},
-		"file_ignored":         {needPath, evalFileIgnored},
-		"branch_merged_into":   {needRefs("branch", "into"), evalBranchMerged},
-		"tag_exists":           {validateTag, evalTagExists},
-		"graph_equals":         {validateGraph, evalGraph},
-		"command_output":       {validateCommandOutput, evalCommandOutput},
-		"remote_exists":        {validateRemote, evalRemoteExists},
-		"remote_branch_exists": {validateRemoteBranch, evalRemoteBranchExists},
-		"remote_synced":        {validateRemoteBranch, evalRemoteSynced},
-		"branch_tracks":        {validateRemoteBranch, evalBranchTracks},
-		"all":                  {validateGroup, evalAll},
-		"any":                  {validateGroup, evalAny},
+		"repo_initialized":     {nil, evalRepoInitialized, true},
+		"branch_exists":        {needRefs("branch"), evalBranchExists, false},
+		"current_branch":       {needRefs("branch"), evalCurrentBranch, false},
+		"commit_count":         {validateCommitCount, evalCommitCount, false},
+		"head_message_matches": {validateHeadMessage, evalHeadMessage, false},
+		"file_exists":          {needPath, evalFileExists, true},
+		"file_content_matches": {needPathAndPattern, evalFileContent, true},
+		"staged_files":         {validateStagedFiles, evalStagedFiles, false},
+		"worktree_clean":       {nil, evalWorktreeClean, false},
+		"file_tracked":         {validateFileTracked, evalFileTracked, false},
+		"file_ignored":         {needPath, evalFileIgnored, false},
+		"branch_merged_into":   {needRefs("branch", "into"), evalBranchMerged, false},
+		"tag_exists":           {validateTag, evalTagExists, false},
+		"graph_equals":         {validateGraph, evalGraph, false},
+		"command_output":       {validateCommandOutput, evalCommandOutput, false},
+		"remote_exists":        {validateRemote, evalRemoteExists, false},
+		"remote_branch_exists": {validateRemoteBranch, evalRemoteBranchExists, false},
+		"remote_synced":        {validateRemoteBranch, evalRemoteSynced, false},
+		"branch_tracks":        {validateRemoteBranch, evalBranchTracks, false},
+		"all":                  {validateGroup, evalAll, true},
+		"any":                  {validateGroup, evalAny, true},
 	}
 }
 
@@ -147,7 +148,11 @@ func Eval(s *Sandbox, c *CheckSpec) Result {
 	if err := Validate(c); err != nil {
 		return Result{Err: err}
 	}
-	ok, err := registry[c.Type].eval(s, c)
+	def := registry[c.Type]
+	if !def.noRepo && !s.IsRepo() {
+		return Result{Err: ErrNoRepo}
+	}
+	ok, err := def.eval(s, c)
 	var near *NearMiss
 	if errors.As(err, &near) {
 		// Presque atteint = pas atteint : inversé, c'est donc atteint.
@@ -358,21 +363,11 @@ func compile(p string) (*regexp.Regexp, error) {
 	return re, nil
 }
 
-func requireRepo(s *Sandbox) error {
-	if !s.IsRepo() {
-		return ErrNoRepo
-	}
-	return nil
-}
-
 func evalRepoInitialized(s *Sandbox, _ *CheckSpec) (bool, error) {
 	return s.IsRepo(), nil
 }
 
 func evalBranchExists(s *Sandbox, c *CheckSpec) (bool, error) {
-	if err := requireRepo(s); err != nil {
-		return false, err
-	}
 	res, err := s.git("show-ref", "--verify", "--quiet", "refs/heads/"+c.Branch)
 	if err != nil || res.code == 0 {
 		return err == nil, err
@@ -397,9 +392,6 @@ func caseNearMiss(s *Sandbox, prefix, want string) error {
 }
 
 func evalCurrentBranch(s *Sandbox, c *CheckSpec) (bool, error) {
-	if err := requireRepo(s); err != nil {
-		return false, err
-	}
 	res, err := s.git("symbolic-ref", "--short", "-q", "HEAD")
 	if err != nil {
 		return false, err
@@ -412,9 +404,6 @@ func evalCurrentBranch(s *Sandbox, c *CheckSpec) (bool, error) {
 }
 
 func evalCommitCount(s *Sandbox, c *CheckSpec) (bool, error) {
-	if err := requireRepo(s); err != nil {
-		return false, err
-	}
 	ref := cmp.Or(c.Branch, "HEAD")
 	res, err := s.git("rev-list", "--count", ref, "--")
 	if err != nil {
@@ -431,24 +420,28 @@ func evalCommitCount(s *Sandbox, c *CheckSpec) (bool, error) {
 }
 
 func evalHeadMessage(s *Sandbox, c *CheckSpec) (bool, error) {
-	if err := requireRepo(s); err != nil {
-		return false, err
+	ok, msg, err := s.messageMatches(cmp.Or(c.Branch, "HEAD"), c.Pattern)
+	if err != nil || ok {
+		return ok, err
 	}
-	out, err := s.Git("log", "-1", "--format=%B", cmp.Or(c.Branch, "HEAD"), "--")
+	// Rappeler le message actuel aide à voir une faute ou un oubli.
+	return false, &NearMiss{Code: NearMessage, Args: []string{msg}}
+}
+
+// messageMatches compare le message du commit rev au motif pattern, et
+// renvoie aussi son titre.
+func (s *Sandbox) messageMatches(rev, pattern string) (bool, string, error) {
+	out, err := s.Git("log", "-1", "--format=%B", rev, "--")
 	if err != nil {
-		return false, err
+		return false, "", err
 	}
-	re, err := compile(c.Pattern)
+	re, err := compile(pattern)
 	if err != nil {
-		return false, err
+		return false, "", err
 	}
 	msg := strings.TrimSpace(out)
-	if !re.MatchString(msg) {
-		// Rappeler le message actuel aide à voir une faute ou un oubli.
-		subject, _, _ := strings.Cut(msg, "\n")
-		return false, &NearMiss{Code: NearMessage, Args: []string{subject}}
-	}
-	return true, nil
+	subject, _, _ := strings.Cut(msg, "\n")
+	return re.MatchString(msg), subject, nil
 }
 
 func evalFileExists(s *Sandbox, c *CheckSpec) (bool, error) {
@@ -482,9 +475,6 @@ func splitZ(out string) []string {
 }
 
 func evalStagedFiles(s *Sandbox, c *CheckSpec) (bool, error) {
-	if err := requireRepo(s); err != nil {
-		return false, err
-	}
 	out, err := s.Git("diff", "--cached", "--name-only", "-z")
 	if err != nil {
 		return false, err
@@ -502,9 +492,6 @@ func evalStagedFiles(s *Sandbox, c *CheckSpec) (bool, error) {
 }
 
 func evalWorktreeClean(s *Sandbox, _ *CheckSpec) (bool, error) {
-	if err := requireRepo(s); err != nil {
-		return false, err
-	}
 	out, err := s.Git("status", "--porcelain", "-z")
 	if err != nil {
 		return false, err
@@ -513,9 +500,6 @@ func evalWorktreeClean(s *Sandbox, _ *CheckSpec) (bool, error) {
 }
 
 func evalFileTracked(s *Sandbox, c *CheckSpec) (bool, error) {
-	if err := requireRepo(s); err != nil {
-		return false, err
-	}
 	p := path.Clean(filepath.ToSlash(c.Path))
 	if c.Ref == "" {
 		out, err := s.Git("ls-files", "-z", "--", ":(literal)"+p)
@@ -534,23 +518,14 @@ func evalFileTracked(s *Sandbox, c *CheckSpec) (bool, error) {
 }
 
 func evalFileIgnored(s *Sandbox, c *CheckSpec) (bool, error) {
-	if err := requireRepo(s); err != nil {
-		return false, err
-	}
 	return s.gitTest("check-ignore", "-q", "--", c.Path)
 }
 
 func evalBranchMerged(s *Sandbox, c *CheckSpec) (bool, error) {
-	if err := requireRepo(s); err != nil {
-		return false, err
-	}
 	return s.gitTest("merge-base", "--is-ancestor", c.Branch, c.Into)
 }
 
 func evalTagExists(s *Sandbox, c *CheckSpec) (bool, error) {
-	if err := requireRepo(s); err != nil {
-		return false, err
-	}
 	res, err := s.git("rev-parse", "-q", "--verify", "refs/tags/"+c.Tag+"^{commit}")
 	if err != nil {
 		return false, err
@@ -561,20 +536,11 @@ func evalTagExists(s *Sandbox, c *CheckSpec) (bool, error) {
 	if c.Message == "" {
 		return true, nil
 	}
-	msg, err := s.Git("log", "-1", "--format=%B", strings.TrimSpace(res.stdout), "--")
-	if err != nil {
-		return false, err
+	ok, subject, err := s.messageMatches(strings.TrimSpace(res.stdout), c.Message)
+	if err != nil || ok {
+		return ok, err
 	}
-	re, err := compile(c.Message)
-	if err != nil {
-		return false, err
-	}
-	msg = strings.TrimSpace(msg)
-	if !re.MatchString(msg) {
-		subject, _, _ := strings.Cut(msg, "\n")
-		return false, &NearMiss{Code: NearTarget, Args: []string{c.Tag, subject}}
-	}
-	return true, nil
+	return false, &NearMiss{Code: NearTarget, Args: []string{c.Tag, subject}}
 }
 
 // normalizeGraph retire les espaces de fin de ligne et les lignes vides
@@ -588,9 +554,6 @@ func normalizeGraph(g string) string {
 }
 
 func evalGraph(s *Sandbox, c *CheckSpec) (bool, error) {
-	if err := requireRepo(s); err != nil {
-		return false, err
-	}
 	args := []string{"log", "--graph", "--color=never", "--format=" + cmp.Or(c.Format, "%s%d")}
 	if c.Ref == "" {
 		args = append(args, "--all")
@@ -605,9 +568,6 @@ func evalGraph(s *Sandbox, c *CheckSpec) (bool, error) {
 }
 
 func evalCommandOutput(s *Sandbox, c *CheckSpec) (bool, error) {
-	if err := requireRepo(s); err != nil {
-		return false, err
-	}
 	out, err := s.Git(c.Args...)
 	if err != nil {
 		return false, err
@@ -647,9 +607,6 @@ func evalAny(s *Sandbox, c *CheckSpec) (bool, error) {
 func remoteOf(c *CheckSpec) string { return cmp.Or(c.Remote, "origin") }
 
 func evalRemoteExists(s *Sandbox, c *CheckSpec) (bool, error) {
-	if err := requireRepo(s); err != nil {
-		return false, err
-	}
 	res, err := s.git("remote", "get-url", remoteOf(c))
 	return err == nil && res.code == 0, err
 }
@@ -672,9 +629,6 @@ func remoteHead(s *Sandbox, remote, branch string) (string, error) {
 }
 
 func evalRemoteBranchExists(s *Sandbox, c *CheckSpec) (bool, error) {
-	if err := requireRepo(s); err != nil {
-		return false, err
-	}
 	hash, err := remoteHead(s, remoteOf(c), c.Branch)
 	return hash != "", err
 }
@@ -682,9 +636,6 @@ func evalRemoteBranchExists(s *Sandbox, c *CheckSpec) (bool, error) {
 // evalRemoteSynced vérifie que la branche locale et la branche du dépôt
 // distant pointent sur le même commit, et sinon explique l'écart.
 func evalRemoteSynced(s *Sandbox, c *CheckSpec) (bool, error) {
-	if err := requireRepo(s); err != nil {
-		return false, err
-	}
 	remote := remoteOf(c)
 	theirs, err := remoteHead(s, remote, c.Branch)
 	if err != nil {
@@ -720,9 +671,6 @@ func evalRemoteSynced(s *Sandbox, c *CheckSpec) (bool, error) {
 
 // evalBranchTracks vérifie que la branche suit remote/branche (git push -u).
 func evalBranchTracks(s *Sandbox, c *CheckSpec) (bool, error) {
-	if err := requireRepo(s); err != nil {
-		return false, err
-	}
 	want := remoteOf(c) + "/" + c.Branch
 	res, err := s.git("rev-parse", "--abbrev-ref", c.Branch+"@{upstream}")
 	if err != nil {

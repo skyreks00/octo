@@ -166,17 +166,27 @@ func (c Config) form(ctx context.Context, path string, values url.Values, out an
 		return err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", c.Agent)
-	res, err := c.HTTP.Do(req)
+	res, err := c.send(req, "GitHub")
 	if err != nil {
-		return fmt.Errorf("GitHub injoignable : %w", err)
+		return err
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
 		return fmt.Errorf("GitHub : %s", res.Status)
 	}
 	return json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(out)
+}
+
+// send envoie une requête qui attend du JSON ; who nomme le serveur dans
+// l'erreur réseau.
+func (c Config) send(req *http.Request, who string) (*http.Response, error) {
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", c.Agent)
+	res, err := c.HTTP.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("%s injoignable : %w", who, err)
+	}
+	return res, nil
 }
 
 // call appelle le serveur. token peut être vide (lecture publique).
@@ -196,17 +206,15 @@ func (c Config) call(ctx context.Context, method, path, token string, in, out an
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", c.Agent)
 	if in != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	res, err := c.HTTP.Do(req)
+	res, err := c.send(req, "classement")
 	if err != nil {
-		return fmt.Errorf("classement injoignable : %w", err)
+		return err
 	}
 	defer res.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(res.Body, 4<<20))
@@ -346,14 +354,16 @@ func (c Config) Groups(ctx context.Context, token string) ([]Group, error) {
 
 // CreateGroup crée un groupe ; son code sert à le rejoindre.
 func (c Config) CreateGroup(ctx context.Context, token, name string) (*Group, error) {
-	var g Group
-	err := c.call(ctx, http.MethodPost, "/v1/groups", token, map[string]string{"name": name}, &g)
-	return &g, err
+	return c.group(ctx, token, "/v1/groups", map[string]string{"name": name})
 }
 
 func (c Config) JoinGroup(ctx context.Context, token, code string) (*Group, error) {
+	return c.group(ctx, token, "/v1/groups/join", map[string]string{"code": code})
+}
+
+func (c Config) group(ctx context.Context, token, path string, in map[string]string) (*Group, error) {
 	var g Group
-	err := c.call(ctx, http.MethodPost, "/v1/groups/join", token, map[string]string{"code": code}, &g)
+	err := c.call(ctx, http.MethodPost, path, token, in, &g)
 	return &g, err
 }
 

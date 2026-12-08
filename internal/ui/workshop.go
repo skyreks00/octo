@@ -282,32 +282,20 @@ func (w *Workshop) publish() tea.Cmd {
 	}
 }
 
+var accents = strings.NewReplacer("à", "a", "â", "a", "ä", "a", "é", "e", "è", "e", "ê", "e", "ë", "e",
+	"î", "i", "ï", "i", "ô", "o", "ö", "o", "ù", "u", "û", "u", "ü", "u", "ç", "c")
+
 // slugify fait un nom de fichier à partir d'un titre.
 func slugify(s string) string {
 	var b strings.Builder
 	dash := false
-	for _, r := range strings.ToLower(s) {
-		switch {
-		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+	for _, r := range accents.Replace(strings.ToLower(s)) {
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
 			b.WriteRune(r)
 			dash = false
-		case strings.ContainsRune("àâä", r):
-			b.WriteRune('a')
-		case strings.ContainsRune("éèêë", r):
-			b.WriteRune('e')
-		case strings.ContainsRune("îï", r):
-			b.WriteRune('i')
-		case strings.ContainsRune("ôö", r):
-			b.WriteRune('o')
-		case strings.ContainsRune("ùûü", r):
-			b.WriteRune('u')
-		case r == 'ç':
-			b.WriteRune('c')
-		default:
-			if !dash && b.Len() > 0 {
-				b.WriteRune('-')
-				dash = true
-			}
+		} else if !dash && b.Len() > 0 {
+			b.WriteRune('-')
+			dash = true
 		}
 	}
 	out := strings.Trim(b.String(), "-")
