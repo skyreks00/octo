@@ -312,3 +312,26 @@ func TestLoginOpensBrowser(t *testing.T) {
 		h.loginStop()
 	}
 }
+
+// Octo parle de ce qu'on regarde : le défi du jour seulement sur le défi du jour.
+func TestOctoSpeechFollowsMenu(t *testing.T) {
+	h, prog := newHome(t, board.Config{}, nil)
+	h.awake = true
+	prog.Complete("m1-l1-modele-mental", 10, 3, time.Now())
+	h.cursor = pos(h, itemDaily)
+	if !strings.Contains(h.speech(), "défi du jour") {
+		t.Fatalf("défi du jour sélectionné : %q", h.speech())
+	}
+	for _, it := range []menuItem{itemCourse, itemProfile, itemSettings, itemCommunity} {
+		h.cursor = pos(h, it)
+		if s := h.speech(); s == "" || strings.Contains(s, "défi du jour") {
+			t.Errorf("élément %d : %q", it, s)
+		}
+	}
+	for _, sc := range []homeScreen{screenSettings, screenProfile} {
+		h.screen = sc
+		if s := h.speech(); s == "" || strings.Contains(s, "défi du jour") {
+			t.Errorf("écran %d : %q", sc, s)
+		}
+	}
+}

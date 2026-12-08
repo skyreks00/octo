@@ -940,27 +940,80 @@ func (h *Home) roomy() bool {
 }
 
 // speech est ce que dit Octo : le défi du jour, la série, la suite.
+// speech : ce que dit Octo, selon l'écran et, sur le menu, l'élément
+// sélectionné.
 func (h *Home) speech() string {
 	p, c := h.cfg.Progress, h.cfg.Daily
-	switch h.petMood() {
-	case "sleep":
-		return tr(h.lang, "octo_sleep")
-	case "sad":
-		return fmt.Sprintf(tr(h.lang, "octo_sad"), p.BestStreak)
+	t := func(key string, args ...any) string { return fmt.Sprintf(tr(h.lang, key), args...) }
+	if h.petMood() == "sleep" {
+		return t("octo_sleep")
 	}
-	var lines []string
-	switch d := p.Daily[c.Number]; {
-	case len(p.Lessons) == 0 && len(p.Daily) == 0:
-		lines = append(lines, tr(h.lang, "octo_hello"))
-	case d.Solved():
-		lines = append(lines, fmt.Sprintf(tr(h.lang, "octo_daily_done"), daily.Duration(d.Secs)))
-	default:
-		lines = append(lines, fmt.Sprintf(tr(h.lang, "octo_daily_todo"), c.Number))
+	switch h.screen {
+	case screenSettings:
+		return t("octo_settings")
+	case screenProfile:
+		n := 0
+		for _, a := range progress.Achievements() {
+			if p.Unlocked(a.ID) {
+				n++
+			}
+		}
+		if p.BestStreak > 1 {
+			return t("octo_profile_streak", n, len(progress.Achievements()), p.BestStreak)
+		}
+		return t("octo_profile", n, len(progress.Achievements()))
+	case screenBoard:
+		return t("octo_board")
+	case screenGroups:
+		return t("octo_groups")
+	case screenLogin:
+		return t("octo_login")
+	case screenCommunity:
+		return t("octo_community")
 	}
-	if s := p.CurrentStreak(time.Now()); s > 1 {
-		lines = append(lines, fmt.Sprintf(tr(h.lang, "octo_streak"), s))
+	if h.petMood() == "sad" {
+		return t("octo_sad", p.BestStreak)
 	}
-	return strings.Join(lines, " ")
+	items := h.items()
+	switch items[min(h.cursor, len(items)-1)] {
+	case itemCourse:
+		if len(p.Lessons) == 0 && len(p.Daily) == 0 {
+			return t("octo_hello")
+		}
+		var ids []string
+		for _, l := range h.cfg.Course.Lessons {
+			ids = append(ids, l.ID)
+		}
+		l := h.cfg.Course.Lessons[max(0, h.cfg.Course.Index(p.Resume(ids)))]
+		text := t("octo_course", l.Title)
+		if s := p.CurrentStreak(time.Now()); s > 1 {
+			text += " " + t("octo_streak", s)
+		}
+		return text
+	case itemDaily:
+		if d := p.Daily[c.Number]; d.Solved() {
+			return t("octo_daily_done", daily.Duration(d.Secs))
+		}
+		return t("octo_daily_todo", c.Number)
+	case itemCommunity:
+		return t("octo_community")
+	case itemProfile:
+		return t("octo_menu_profile")
+	case itemBoard:
+		return t("octo_board")
+	case itemGroups:
+		return t("octo_groups")
+	case itemAccount:
+		if h.cfg.Auth != nil {
+			return t("octo_account_in", h.cfg.Auth.User)
+		}
+		return t("octo_account_out")
+	case itemSettings:
+		return t("octo_menu_settings")
+	case itemQuit:
+		return t("octo_quit")
+	}
+	return ""
 }
 
 // headerBlock dessine l'en-tête : titre et statistiques, puis Octo et sa
