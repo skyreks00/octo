@@ -2,6 +2,7 @@ id: cherry-pick
 vars:
   Branch: [experimental, refonte, prototype]
 title: "Juste le correctif"
+see: m5-l3-cherry-pick
 explanation: |
   `{{.Branch}}` contient trois commits. Un seul est prêt : « Corrige la division par zéro ».
 

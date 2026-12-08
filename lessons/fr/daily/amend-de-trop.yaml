@@ -2,6 +2,7 @@ id: amend-de-trop
 vars:
   Page: [contact, inscription, devis]
 title: "Un amend de trop"
+see: m2-l5-reflog
 explanation: |
   Ton commit « Ajoute le formulaire {{.Page}} » était parfait. Puis un `git commit --amend` malheureux l'a remplacé par un commit « WIP » au contenu cassé.
 

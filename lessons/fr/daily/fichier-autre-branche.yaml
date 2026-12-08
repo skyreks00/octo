@@ -3,6 +3,7 @@ vars:
   Branch: [refonte, design, maquette]
   File: [theme.css, couleurs.css, design.css]
 title: "Juste ce fichier-là"
+see: m2-l1-restore
 explanation: |
   La branche `{{.Branch}}` est en chantier, mais son `{{.File}}` est terminé et validé.
 

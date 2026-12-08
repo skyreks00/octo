@@ -5,6 +5,7 @@ vars:
     - { branch: feature/export, msg: "Ajoute un export CSV", file: export.js }
     - { branch: feature/profil, msg: "Ajoute la page profil", file: profil.js }
 title: "Tout en un seul commit"
+see: m5-l5-merge-squash
 explanation: |
   `{{.Feat.branch}}` est prête, mais son historique est brouillon (« wip », « fix »…). L'équipe veut **un seul commit** sur `main`, sans commit de fusion.
 

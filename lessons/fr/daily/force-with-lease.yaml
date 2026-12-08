@@ -3,6 +3,7 @@ vars:
   Branch: [feature/login, feature/panier, feature/recherche]
   Repo: [site, boutique, appli]
 title: "Corriger un commit déjà poussé (sur ta branche)"
+see: m6-l7-force-with-lease
 explanation: |
   Ton commit « Ajoute la page » sur `{{.Branch}}` est déjà poussé sur `serveur:{{.Repo}}.git`, avec une faute : `Conexion`. La branche n'est qu'à toi.
 

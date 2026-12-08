@@ -3,6 +3,7 @@ vars:
   Repo: [site, api, appli]
   Branch: [feature/vieux-menu, fix/ancien-bug, feature/essai-a]
 title: "Les branches fantômes"
+see: m6-l6-branches
 explanation: |
   Camille a fusionné `{{.Branch}}` dans `main` sur `serveur:{{.Repo}}.git`, puis l'a supprimée du serveur. Chez toi, `origin/{{.Branch}}` et ta branche locale traînent encore.
 

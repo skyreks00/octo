@@ -284,6 +284,9 @@ func TestDailyMode(t *testing.T) {
 	if !strings.Contains(v, fmt.Sprintf("Défi du jour #%d", c.Number)) || !strings.Contains(v, "0:0") || !strings.Contains(v, " · classé · ") || strings.Contains(v, "F3") {
 		t.Fatalf("en-tête du défi attendu :\n%s", v)
 	}
+	if !strings.Contains(m.content, "Vu dans le cours : module ") {
+		t.Fatalf("la leçon du cours doit être indiquée :\n%s", m.content)
+	}
 	if m.key(tea.KeyMsg{Type: tea.KeyF2}); !strings.Contains(m.flash, "gg start") {
 		t.Fatalf("F2 en mode défi : %q", m.flash)
 	}

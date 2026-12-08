@@ -3,6 +3,7 @@ vars:
   A: [feature/api, feature/auth, feature/stockage]
   B: [feature/ecrans, feature/pages, feature/menu]
 title: "Changer de base"
+see: m5-l4-rebase-onto
 explanation: |
   Tu as créé `{{.B}}` à partir de `{{.A}}`. Mais `{{.A}}` est abandonnée : `{{.B}}` ne doit garder que **ses deux commits**, posés sur `main`.
 setup:

@@ -3,6 +3,7 @@ vars:
   Repo: [boutique, site, catalogue]
   Price: ["19", "25", "42"]
 title: "Annuler un commit déjà partagé"
+see: m2-l4-revert
 explanation: |
   Tu as poussé « Passe le prix à 0 » sur `serveur:{{.Repo}}.git` par erreur, et Camille a déjà construit par-dessus.
 

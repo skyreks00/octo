@@ -6,6 +6,7 @@ vars:
     - { old: feature/serach, new: feature/search }
   Repo: [site, appli, outil]
 title: "Renommer une branche publiée"
+see: m8-l3-branches
 explanation: |
   Ta branche `{{.Name.old}}` (faute de frappe) est déjà sur `serveur:{{.Repo}}.git`.
 

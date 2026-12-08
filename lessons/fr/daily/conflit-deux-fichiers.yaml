@@ -2,6 +2,7 @@ id: conflit-deux-fichiers
 vars:
   Branch: [import, maj-donnees, synchro]
 title: "Un conflit, deux choix"
+see: m4-l2-plusieurs-fichiers
 explanation: |
   Fusionner `{{.Branch}}` dans `main` donne un conflit sur deux fichiers. La règle :
 

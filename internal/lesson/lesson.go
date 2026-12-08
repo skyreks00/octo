@@ -37,6 +37,8 @@ type Lesson struct {
 	Hints       []string    `yaml:"hints"`
 	Solution    []string    `yaml:"solution"`
 	Recap       string      `yaml:"recap"`
+	// See désigne, pour un défi du jour, la leçon du cours qui l'enseigne.
+	See string `yaml:"see"`
 
 	// Number est le numéro de la leçon dans son module (lN dans l'id).
 	Number int `yaml:"-"`

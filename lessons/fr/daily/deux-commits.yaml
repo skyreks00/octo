@@ -2,6 +2,7 @@ id: deux-commits
 vars:
   Func: [total, moyenne, maximum]
 title: "Deux changements, deux commits"
+see: m8-l1-add-p
 explanation: |
   `calc.py` contient deux changements non commités : la correction du bug de `{{.Func}}` (en haut) et une nouvelle fonction `mediane` (en bas).
 

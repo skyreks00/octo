@@ -2,6 +2,7 @@ id: fork-upstream
 vars:
   Proj: [outil, lib, cli]
 title: "Mettre son fork à jour"
+see: m6-l8-fork
 explanation: |
   Ton dépôt (`origin`) est un fork de `serveur:{{.Proj}}.git`, le projet d'origine. Le projet a reçu un correctif que ton fork n'a pas.
 

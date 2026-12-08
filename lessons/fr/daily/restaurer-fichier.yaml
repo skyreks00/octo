@@ -3,6 +3,7 @@ vars:
   File: [config.json, settings.json, app.json]
   Tag: [v1.0, v1.4, v2.0]
 title: "Retour vers le passé (d'un seul fichier)"
+see: m2-l1-restore
 explanation: |
   Depuis la version `{{.Tag}}`, `{{.File}}` est cassé. Le reste du code, lui, a bien avancé.
 

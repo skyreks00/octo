@@ -2,6 +2,7 @@ id: fonction-supprimee
 vars:
   Func: [formater_date, calculer_tva, valider_email]
 title: "Où est passée la fonction ?"
+see: m7-l3-pickaxe
 explanation: |
   `{{.Func}}` a disparu de `utils.py`, et personne ne sait quand. Plusieurs commits ont suivi.
 

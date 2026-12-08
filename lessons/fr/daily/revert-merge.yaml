@@ -2,6 +2,7 @@ id: revert-merge
 vars:
   Branch: [feature/promo, feature/bandeau, feature/popup]
 title: "Défaire une fusion"
+see: m2-l4-revert
 explanation: |
   `{{.Branch}}` a été fusionnée dans `main`, puis un correctif du pied de page a suivi. Finalement, la fonctionnalité doit partir.
 

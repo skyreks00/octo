@@ -2,6 +2,7 @@ id: drop-commit
 vars:
   File: [app.js, server.js, routes.js]
 title: "Le commit de trop"
+see: m5-l2-rebase-interactif
 explanation: |
   « Ajoute des logs de debug » n'aurait jamais dû être commité, et deux commits ont suivi. Rien n'est poussé.
 

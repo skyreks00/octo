@@ -3,6 +3,7 @@ vars:
   Bad: [3, 5, 7]
   Tag: [coupable, regression, bug]
 title: "Qui a cassé le build ?"
+see: m7-l4-bisect
 explanation: |
   `./test.sh` passait au premier commit et échoue sur `main`. Dix commits plus tard, impossible de dire lequel l'a cassé à l'œil.
 

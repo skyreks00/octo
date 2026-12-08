@@ -3,6 +3,7 @@ vars:
   Repo: [site, api, docs]
   File: [CHANGELOG.md, NOTES.md, TODO.md]
 title: "Push refusé"
+see: m6-l4-rejet
 explanation: |
   Tu as un commit à publier sur `serveur:{{.Repo}}.git`, mais Camille a poussé avant toi : ton `git push` sera refusé.
 

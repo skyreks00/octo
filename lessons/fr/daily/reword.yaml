@@ -5,6 +5,7 @@ vars:
     - { bad: "Corirge le login", good: "Corrige le login" }
     - { bad: "Suprime le cache", good: "Supprime le cache" }
 title: "La faute dans l'historique"
+see: m5-l2-rebase-interactif
 explanation: |
   Trois commits plus bas, un message a une faute : « {{.Typo.bad}} ». Rien n'est encore poussé.
 

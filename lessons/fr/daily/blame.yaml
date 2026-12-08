@@ -3,6 +3,7 @@ vars:
   Key: [timeout, retries, workers]
   Author: [Camille, Inès, Tom]
 title: "Qui a écrit cette ligne ?"
+see: m7-l2-blame
 explanation: |
   En production, `{{.Key}}=0` bloque tout. Cinq commits « Ajuste la config » ont touché `config.ini` : le message ne t'aidera pas.
 

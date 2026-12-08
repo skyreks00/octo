@@ -3,6 +3,7 @@ vars:
   Repo: [outil, site, lib]
   Tag: [test, essai, tmp]
 title: "Le tag poussé par erreur"
+see: m6-l9-tags
 explanation: |
   Un tag `{{.Tag}}` est parti sur `serveur:{{.Repo}}.git` avec un `git push --tags` trop large. Il ne doit exister nulle part.
 

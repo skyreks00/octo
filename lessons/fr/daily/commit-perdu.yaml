@@ -3,6 +3,7 @@ vars:
   Feature: [recherche, panier, export]
   Branch: [secours, sauvetage, recup]
 title: "Le commit perdu"
+see: m2-l5-reflog
 explanation: |
   Un `git reset --hard` de trop : le commit « Ajoute {{.Feature}}.js » a disparu de `main`, et un commit a été fait par-dessus.
 

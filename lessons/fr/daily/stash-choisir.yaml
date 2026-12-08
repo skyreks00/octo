@@ -4,6 +4,7 @@ vars:
     - { want: "essai polices", keep: "essai couleurs", css: "body { font-family: serif; }" }
     - { want: "essai couleurs", keep: "essai polices", css: "body { color: teal; }" }
 title: "Le bon stash"
+see: m2-l6-stash
 explanation: |
   Tu as deux essais mis de côté : « essai polices » et « essai couleurs ». L'équipe a choisi **« {{.Pick.want}} »**.
 

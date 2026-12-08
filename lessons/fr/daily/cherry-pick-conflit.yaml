@@ -2,6 +2,7 @@ id: cherry-pick-conflit
 vars:
   Branch: [release/1.x, maintenance, stable]
 title: "Rétroporter un correctif"
+see: m5-l3-cherry-pick
 explanation: |
   Sur `main`, « Corrige l'arrondi » règle un bug. La branche `{{.Branch}}` (version 1) en a besoin aussi, mais `conf.txt` y diffère : attends-toi à un conflit.
 

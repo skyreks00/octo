@@ -309,3 +309,22 @@ func TestDailyTemplateSyntax(t *testing.T) {
 		}
 	}
 }
+
+// Un défi du jour révise : il renvoie à une leçon du cours qui enseigne ce
+// qu'il demande.
+func TestDailyTaughtInCourse(t *testing.T) {
+	course, err := lesson.Load(lessons.FS, lesson.BaseLang)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids, _ := daily.Puzzles(lessons.FS)
+	for _, id := range ids {
+		l, err := daily.Render(lessons.FS, "fr", id, 1, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if l.See == "" || course.Index(l.See) < 0 {
+			t.Errorf("%s : see: %q ne désigne aucune leçon du cours", id, l.See)
+		}
+	}
+}

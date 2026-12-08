@@ -2,6 +2,7 @@ id: tout-stage
 vars:
   Fix: [titre, lien, bouton]
 title: "J'ai tout stagé"
+see: m1-l2-git-status
 explanation: |
   Un `git add .` trop rapide a tout mis dans l'index : la correction du {{.Fix}} (`index.html`), ton style en cours (`style.css`) et un `debug.log`.
 

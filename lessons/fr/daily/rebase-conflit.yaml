@@ -3,6 +3,7 @@ vars:
   Branch: [feature/traduction, feature/textes, i18n]
   Word: [Home, Welcome, Hello]
 title: "Rebase sous tension"
+see: m4-l4-rebase
 explanation: |
   `{{.Branch}}` traduit le titre en `titre={{.Word}}`. Pendant ce temps, `main` l'a renommé.
 

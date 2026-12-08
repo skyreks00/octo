@@ -2,6 +2,7 @@ id: branche-supprimee
 vars:
   Branch: [feature/carte, feature/avis, feature/stats]
 title: "La branche supprimée"
+see: m2-l5-reflog
 explanation: |
   `git branch -D {{.Branch}}` : deux jours de travail jamais fusionnés, envolés. Enfin… presque.
 

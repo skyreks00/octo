@@ -2,6 +2,7 @@ id: node-modules
 vars:
   Dir: [node_modules, vendor, .venv]
 title: "Le dossier qui n'aurait pas dû"
+see: m1-l7-gitignore
 explanation: |
   `{{.Dir}}/` a été commité avec le projet. Il doit rester sur ton disque (l'app en a besoin), mais ne plus être suivi par git.
 

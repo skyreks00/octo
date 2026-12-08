@@ -3,6 +3,7 @@ vars:
   Branch: [feature/login, feature/profil, feature/theme]
   Page: [connexion, profil, reglages]
 title: "Pas sur la bonne branche"
+see: m2-l3-reset
 explanation: |
   Tu as fait deux commits sur `main` alors qu'ils devaient aller sur une nouvelle branche `{{.Branch}}`.
 

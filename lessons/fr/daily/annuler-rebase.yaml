@@ -2,6 +2,7 @@ id: annuler-rebase
 vars:
   Branch: [feature/traduction, feature/textes, feature/accueil]
 title: "Annuler un rebase raté"
+see: m2-l5-reflog
 explanation: |
   Tu as rebasé `{{.Branch}}` sur `main` en résolvant le conflit à l'envers : ta traduction `titre=Home` a disparu.
 

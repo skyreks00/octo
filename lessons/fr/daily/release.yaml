@@ -3,6 +3,7 @@ vars:
   Version: ["1.2.0", "2.0.0", "0.9.1"]
   Repo: [outil, cli, lib]
 title: "Jour de release"
+see: m6-l9-tags
 explanation: |
   La version {{.Version}} est prête dans ton commit « Prépare la version {{.Version}} », pas encore poussé.
 

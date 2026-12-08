@@ -3,6 +3,7 @@ vars:
   Repo: [boulangerie, fleuriste, librairie]
   Mine: ["Livraison gratuite", "Paiement sans contact", "Click and collect"]
 title: "Conflit au pull"
+see: m6-l5-pull-conflit
 explanation: |
   Toi et Camille avez modifié la même ligne de `README.md` dans `serveur:{{.Repo}}.git`. Elle a poussé avant toi.
 

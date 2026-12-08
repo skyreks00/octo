@@ -2,6 +2,7 @@ id: squash
 vars:
   Msg: ["Ajoute le formulaire de contact", "Ajoute la page de connexion", "Ajoute le tableau de bord"]
 title: "Un historique présentable"
+see: m5-l1-squash
 explanation: |
   Avant d'ouvrir ta pull request, l'historique fait peur : « wip », « fix », « encore »…
 

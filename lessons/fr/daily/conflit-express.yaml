@@ -3,6 +3,7 @@ vars:
   Branch: [feature/horaires, maj-horaires, fix/horaires]
   Day: [samedi, dimanche, mercredi]
 title: "Conflit express"
+see: m3-l6-conflit
 explanation: |
   Sur `{{.Branch}}`, la boutique ouvre plus tôt (8h). Sur `main`, elle ferme plus tard (19h). Les deux ont touché la même ligne.
 

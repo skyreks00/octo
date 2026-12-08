@@ -3,6 +3,7 @@ vars:
   Branch: [feature/carte, feature/paiement, fix/panier]
   Repo: [resto, boutique, appli]
 title: "Relire la branche de Camille"
+see: m6-l3-pull
 explanation: |
   Camille vient de pousser `{{.Branch}}` sur `serveur:{{.Repo}}.git` et te demande une relecture. Ton clone ne la connaît pas encore.
 

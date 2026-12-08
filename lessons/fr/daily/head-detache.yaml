@@ -2,6 +2,7 @@ id: head-detache
 vars:
   Branch: [experience, essai, prototype]
 title: "La tête détachée"
+see: m3-l4-head-detache
 explanation: |
   Tu as fait deux commits après un `git checkout <hash>` : HEAD est détaché, aucune branche ne les retient. Si tu changes de branche maintenant, ils deviennent introuvables.
 

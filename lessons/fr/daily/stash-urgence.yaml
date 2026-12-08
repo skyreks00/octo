@@ -5,6 +5,7 @@ vars:
     - { bad: Bienvenu, good: Bienvenue }
     - { bad: Contcat, good: Contact }
 title: "Urgence en plein travail"
+see: m2-l6-stash
 explanation: |
   Tu es en plein travail sur `page.html` quand on te signale une faute en production : « {{.Typo.bad}} » au lieu de « {{.Typo.good}} ».
 

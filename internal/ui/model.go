@@ -72,6 +72,7 @@ type Model struct {
 
 	flash   string
 	flashID int
+	see     string // défi du jour : la leçon qui l'enseigne
 
 	width, height int
 	vp            viewport.Model
@@ -102,11 +103,17 @@ type (
 
 // New crée le modèle.
 func New(cfg Config) *Model {
+	see := ""
 	if cfg.Daily != nil {
-		cfg.Course = &lesson.Course{Lang: cfg.Course.Lang, Lessons: []*lesson.Lesson{cfg.Daily.Challenge.Lesson}}
-		cfg.Start = cfg.Daily.Challenge.Lesson.ID
+		course, l := cfg.Course, cfg.Daily.Challenge.Lesson
+		if i := course.Index(l.See); i >= 0 {
+			s := course.Lessons[i]
+			see = fmt.Sprintf(tr(course.Lang, "daily_see"), s.Module, s.Number, s.Title)
+		}
+		cfg.Course = &lesson.Course{Lang: course.Lang, Lessons: []*lesson.Lesson{l}}
+		cfg.Start = l.ID
 	}
-	m := &Model{cfg: cfg, lang: cfg.Course.Lang, vp: viewport.New(0, 0)}
+	m := &Model{cfg: cfg, lang: cfg.Course.Lang, vp: viewport.New(0, 0), see: see}
 	for _, l := range cfg.Course.Lessons {
 		m.ids = append(m.ids, l.ID)
 	}
@@ -150,7 +157,7 @@ func (m *Model) open(i int, fresh bool) tea.Cmd {
 	m.fp, m.polls = "", 0
 	m.menu = false
 	l := m.lesson()
-	m.setContent(l.Explanation)
+	m.setContent(l.Explanation + m.see)
 	id := l.ID
 	if d := m.daily(); d != nil {
 		// Le chrono démarre à la première ouverture ; les indices déjà vus
