@@ -9,7 +9,7 @@ import (
 )
 
 // À la fin d'une leçon, Octo montre les commandes git du joueur à côté de
-// la solution de référence : on apprend beaucoup en comparant.
+// la solution de référence.
 
 // replayMax : au-delà, seules les dernières commandes du joueur sont montrées.
 const replayMax = 15

@@ -160,7 +160,7 @@ func parseFlags(name string, args []string, withTmux bool) (*common, error) {
 	return c, nil
 }
 
-// env charge tout ce dont start et ui ont besoin.
+// env est ce que chargent les commandes : données, cours, progression et connexion.
 type env struct {
 	dataDir  string
 	ws       *engine.Workspace

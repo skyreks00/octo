@@ -26,8 +26,7 @@ type Settings struct {
 	Lang     string `json:"lang,omitempty"`
 	Height   int    `json:"height,omitempty"`
 	Isolated bool   `json:"isolated,omitempty"`
-	// Mascot est la mascotte choisie (vide : celle par défaut, "none" :
-	// aucune).
+	// Mascot : "none" masque Octo.
 	Mascot string `json:"mascot,omitempty"`
 	// Accessory est l'accessoire d'Octo (vide : le plus beau débloqué,
 	// "none" : aucun).

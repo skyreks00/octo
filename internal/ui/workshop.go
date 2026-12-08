@@ -58,21 +58,14 @@ type Workshop struct {
 	width, height int
 }
 
-type (
-	wsTickMsg struct{ gen int }
-	wsEvalMsg struct {
-		gen  int
-		fp   string
-		repo *engine.Repo
-	}
-	wsDoneMsg struct {
-		step  workshopStep
-		start *engine.Snapshot
-		objs  []community.Objective
-		code  string
-		err   error
-	}
-)
+// wsDoneMsg est le résultat d'une étape lancée en arrière-plan.
+type wsDoneMsg struct {
+	step  workshopStep
+	start *engine.Snapshot
+	objs  []community.Objective
+	code  string
+	err   error
+}
 
 func NewWorkshop(cfg WorkshopConfig) *Workshop {
 	w := &Workshop{cfg: cfg, lang: cfg.Lang}

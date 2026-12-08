@@ -267,7 +267,6 @@ func (c Config) Start(ctx context.Context, token string, n int) (*Attempt, error
 	return &a, nil
 }
 
-// Result est le résultat enregistré par le serveur.
 type Result struct {
 	N      int    `json:"n"`
 	Puzzle string `json:"puzzle"`

@@ -88,7 +88,7 @@ type Model struct {
 	flash   flash
 	see     string         // défi du jour : la leçon qui l'enseigne
 	full    *lesson.Course // le cours entier (pour les succès), même en défi du jour
-	pet     pet            // Octo, la mascotte
+	pet     pet
 	okCount int            // objectifs validés à la dernière évaluation
 	near    bool           // un « presque » était affiché
 	typed   []engine.Typed // commandes tapées dans ce bac à sable

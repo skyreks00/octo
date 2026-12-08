@@ -120,7 +120,6 @@ func Parse(data []byte) (*State, error) {
 	return s, nil
 }
 
-// Save écrit la progression de façon atomique (fichier temporaire + rename).
 func (s *State) Save() error { return jsonfile.Save(s.path, s, 0o644) }
 
 func (s *State) lesson(id string) *Lesson {

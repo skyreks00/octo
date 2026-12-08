@@ -120,9 +120,9 @@ type Home struct {
 	comCur     int
 	comPopular bool
 
-	setCur int  // réglage sélectionné
-	achCur int  // succès sélectionné (profil)
-	pet    pet  // Octo, la mascotte
+	setCur int // réglage sélectionné
+	achCur int // succès sélectionné (profil)
+	pet    pet
 	awake  bool // Octo réveillée d'un clic (la nuit, elle dort)
 }
 
