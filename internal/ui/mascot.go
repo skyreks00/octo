@@ -35,6 +35,7 @@ var (
 		'k': "#FF87AF", 'w': "#FFFFFF", 'd': "#461E37", 'p': "#FF5F87",
 		// accessoires
 		'r': "#F7768E", 'b': "#7AA2F7", 'y': "#E0AF68", 'g': "#565F89",
+		'D': "#16161E", 'v': "#BB9AF7", 'V': "#9D7CD8",
 	}
 )
 
@@ -49,9 +50,14 @@ type Accessory struct {
 // Accessories liste les accessoires, du premier débloqué au dernier.
 var Accessories = []Accessory{
 	{"bow", 2, []string{"......rr.rr.", "........r..."}},
+	{"sunglasses", 3, []string{"............", "............", "............", ".DwDDDDDwDD.", "..DD....DD.."}},
 	{"cap", 4, []string{"....bbbb....", "..bbbbbbbb..", "..........bb"}},
-	{"headphones", 6, []string{"...gggggg...", "..g......g..", ".g........g.", "g..........g", "g..........g"}},
+	{"beanie", 5, []string{"....rwwr....", "..rrrrrrrr..", ".wwwwwwwwww."}},
+	{"headphones", 6, []string{"...vvvvvv...", "..v......v..", "vv........vv", "VV........VV", "VV........VV"}},
+	{"party", 7, []string{".......y....", "......rbr...", ".....brbrb.."}},
 	{"crown", 8, []string{"...y.yy.y...", "...yyyyyy..."}},
+	{"wizard", 9, []string{"....vvvv....", "..vvvvyvvv..", "vvvvvvvvvvvv"}},
+	{"mortarboard", 10, []string{"gggggggggggg", "...gggggg..y", "...........y"}},
 }
 
 // DevUnlockAll débloque tous les accessoires, quel que soit le niveau :

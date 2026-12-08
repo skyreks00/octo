@@ -293,9 +293,10 @@ L'écran **Profil** (touche `p` de l'accueil) montre :
   jours, défis du jour, « Éclair » (un défi en moins de 2 minutes), niveaux 5
   et 10, oiseau de nuit, et « Octopus » (la leçon sur la fusion octopus).
 
-**Octo évolue avec toi** : un accessoire tous les deux niveaux (nœud au
-niveau 2, casquette au 4, casque audio au 6, couronne au 8), à choisir ou
-masquer dans les réglages. Elle fait la fête quand tu passes un niveau ou
+**Octo évolue avec toi** : un accessoire à chaque niveau, du 2 au 10 (nœud,
+lunettes de soleil, casquette, bonnet, casque audio, chapeau de fête,
+couronne, chapeau de magicien, toque de diplômé·e), à choisir ou masquer
+dans les réglages. Elle fait la fête quand tu passes un niveau ou
 débloques un succès. Son humeur suit ta journée : contente quand le défi du
 jour est réussi, triste quand ta série s'est arrêtée, endormie entre 23 h et
 6 h (un clic la réveille).

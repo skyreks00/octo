@@ -348,3 +348,33 @@ func TestDevUnlocksAllAccessories(t *testing.T) {
 		}
 	}
 }
+
+// Chaque accessoire a un nom, un dessin qui tient dans Octo, et un niveau
+// à lui.
+func TestAccessoriesComplete(t *testing.T) {
+	levels := map[int]bool{}
+	for _, a := range Accessories {
+		for _, lang := range []string{"fr", "en"} {
+			if texts[lang]["acc_"+a.ID] == "" {
+				t.Errorf("%s : nom manquant en %s", a.ID, lang)
+			}
+		}
+		if len(a.rows) > MascotHeight*2 {
+			t.Errorf("%s : dessin trop haut", a.ID)
+		}
+		for _, r := range a.rows {
+			if len(r) != MascotWidth {
+				t.Errorf("%s : ligne %q de %d pixels", a.ID, r, len(r))
+			}
+			for _, c := range r {
+				if _, ok := octoPalette[byte(c)]; c != '.' && !ok {
+					t.Errorf("%s : couleur %q inconnue", a.ID, c)
+				}
+			}
+		}
+		if levels[a.Level] {
+			t.Errorf("%s : niveau %d déjà pris", a.ID, a.Level)
+		}
+		levels[a.Level] = true
+	}
+}
