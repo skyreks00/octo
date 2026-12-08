@@ -290,3 +290,25 @@ func pos(h *Home, it menuItem) int {
 	}
 	return -1
 }
+
+func TestLoginOpensBrowser(t *testing.T) {
+	h, _ := newHome(t, board.Config{}, nil)
+	var opened []string
+	h.cfg.OpenURL = func(u string) error { opened = append(opened, u); return nil }
+	h.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	h.screen = screenLogin
+	h.Update(loginCodeMsg{dc: &board.DeviceCode{UserCode: "ABCD-1234", VerificationURI: "https://github.com/login/device"}})
+	if len(opened) != 1 || opened[0] != "https://github.com/login/device" {
+		t.Fatalf("page non ouverte : %v", opened)
+	}
+	if v := ansi.Strip(h.View()); !strings.Contains(v, "ouvert dans ton navigateur") || !strings.Contains(v, "ABCD-1234") {
+		t.Fatalf("écran de connexion :\n%s", v)
+	}
+	h.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'o'}})
+	if len(opened) != 2 {
+		t.Fatalf("o ne rouvre pas la page : %v", opened)
+	}
+	if h.loginStop != nil {
+		h.loginStop()
+	}
+}

@@ -17,6 +17,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/swilmus/octo/internal/board"
+	"github.com/swilmus/octo/internal/browser"
 	"github.com/swilmus/octo/internal/community"
 	"github.com/swilmus/octo/internal/daily"
 	"github.com/swilmus/octo/internal/doctor"
@@ -277,6 +278,7 @@ func cmdHome(args []string) error {
 		picked := ""
 		action, err := ui.RunHome(ui.HomeConfig{
 			OnPick:       func(code string) { picked = code },
+			OpenURL:      browser.Open,
 			Course:       e.course,
 			Progress:     e.progress,
 			Daily:        c,

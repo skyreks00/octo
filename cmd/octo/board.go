@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/swilmus/octo/internal/board"
+	"github.com/swilmus/octo/internal/browser"
 	"github.com/swilmus/octo/internal/daily"
 	"github.com/swilmus/octo/internal/progress"
 	"github.com/swilmus/octo/lessons"
@@ -129,7 +130,11 @@ func cmdLogin() error {
 		return err
 	}
 	fmt.Printf("Connexion GitHub pour le classement du défi du jour.\n\n")
-	fmt.Printf("  1. Ouvre %s\n", dc.VerificationURI)
+	opened := ""
+	if browser.Open(dc.VerificationURI) == nil {
+		opened = " (ouvert dans ton navigateur)"
+	}
+	fmt.Printf("  1. Ouvre %s%s\n", dc.VerificationURI, opened)
 	fmt.Printf("  2. Saisis le code : %s\n\n", dc.UserCode)
 	fmt.Println("Le serveur ne garde que ton pseudo GitHub, tes résultats (temps, indices) et ta progression.")
 	fmt.Println("En attente de la connexion… (Ctrl+C pour annuler)")

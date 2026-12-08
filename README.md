@@ -169,8 +169,9 @@ create "42 Paris"`), partage son code, et classez-vous entre vous
 (`octo board -g <code>`, ou Tab dans l'écran Classement).
 
 Sans connexion ni réseau, le défi se joue normalement, **hors classement**.
-La connexion passe par le *device flow* de GitHub : tu saisis un code sur
-github.com, et Octo ne voit jamais ton mot de passe. Le jeton est rangé dans
+La connexion passe par le *device flow* de GitHub : Octo ouvre la page dans
+ton navigateur (`OCTO_NO_BROWSER=1` pour l'en empêcher), tu y saisis un code,
+et Octo ne voit jamais ton mot de passe. Le jeton est rangé dans
 `auth.json` (droits 0600). Le serveur ne garde que ton pseudo, tes
 résultats et ta progression.
 

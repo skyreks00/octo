@@ -56,6 +56,9 @@ type HomeConfig struct {
 	Version string
 	// OnPick reçoit le code du défi de la communauté choisi.
 	OnPick func(code string)
+	// OpenURL ouvre la page de connexion GitHub dans le navigateur (nil :
+	// jamais).
+	OpenURL func(string) error
 }
 
 type homeScreen int
@@ -113,6 +116,7 @@ type Home struct {
 	loginCtx   context.Context
 	loginStop  context.CancelFunc
 	loginError error
+	loginOpen  bool // page de connexion ouverte dans le navigateur
 
 	// Défis de la communauté.
 	comList    []board.ChallengeInfo
@@ -271,6 +275,7 @@ func (h *Home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return h, nil
 		}
 		h.loginCode = msg.dc
+		h.loginOpen = h.cfg.OpenURL != nil && h.cfg.OpenURL(msg.dc.VerificationURI) == nil
 		return h, h.waitLogin(msg.dc)
 	case loginDoneMsg:
 		if h.screen != screenLogin {
@@ -310,6 +315,10 @@ func (h *Home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case screenCommunity:
 			return h, h.communityKey(msg)
 		case screenLogin:
+			if k := msg.String(); k == "o" && h.loginCode != nil && h.cfg.OpenURL != nil {
+				h.loginOpen = h.cfg.OpenURL(h.loginCode.VerificationURI) == nil
+				return h, nil
+			}
 			if k := msg.String(); k == "esc" || k == "q" {
 				h.cancelLogin()
 			}
@@ -900,8 +909,12 @@ func (h *Home) loginView(w int) []string {
 	case h.loginCode == nil:
 		return append(lines, sDim.Render("   "+tr(h.lang, "home_loading")))
 	}
+	open := "   " + fmt.Sprintf(tr(h.lang, "home_login_open"), sCode.Render(h.loginCode.VerificationURI))
+	if h.loginOpen {
+		open += sOK.Render(" " + tr(h.lang, "home_login_opened"))
+	}
 	return append(lines,
-		"   "+fmt.Sprintf(tr(h.lang, "home_login_open"), sCode.Render(h.loginCode.VerificationURI)),
+		open,
 		"   "+fmt.Sprintf(tr(h.lang, "home_login_code"), sTitle.Render(h.loginCode.UserCode)),
 		"",
 		sDim.Render("   "+tr(h.lang, "home_login_privacy")),
