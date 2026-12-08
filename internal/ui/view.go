@@ -100,9 +100,9 @@ func (m *Model) header() string {
 func (m *Model) dailyHeader() string {
 	c, d := m.cfg.Daily.Challenge, m.daily()
 	left := sTitle.Render(" gg ") + sDim.Render(fmt.Sprintf(tr(m.lang, "daily"), c.Number)+" │ ") + sTitle.Render(c.Lesson.Title)
-	clock := sWarn.Render("⏱ " + daily.Duration(d.Elapsed(time.Now())))
+	clock := sWarn.Render(daily.Duration(d.Elapsed(time.Now())))
 	if d.Solved() {
-		clock = sOKBold.Render("⏱ "+daily.Duration(d.Secs)) + " " + starsStyled(d.Stars)
+		clock = sOKBold.Render(daily.Duration(d.Secs)) + " " + starsStyled(d.Stars)
 	}
 	streak := m.cfg.Progress.DailyStreak(c.Number)
 	flame := sDim.Render(fmt.Sprintf("🔥%d", streak))
