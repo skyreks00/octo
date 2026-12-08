@@ -3,6 +3,7 @@ package board
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,6 +18,7 @@ import (
 func fake(t *testing.T) Config {
 	polls := 0
 	started := map[string]bool{}
+	saved := json.RawMessage("null")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		write := func(status int, v any) {
 			w.WriteHeader(status)
@@ -96,6 +98,16 @@ func fake(t *testing.T) Config {
 		case "/v1/groups/leave":
 			if needUser() {
 				write(200, map[string]any{"code": in["code"], "left": true})
+			}
+		case "/v1/progress":
+			if !needUser() {
+				return
+			}
+			if r.Method == "PUT" {
+				saved = must(io.ReadAll(r.Body))
+				write(200, map[string]any{"updated": 1})
+			} else {
+				write(200, map[string]any{"login": user, "progress": saved})
 			}
 		default:
 			t.Errorf("route inattendue %s %s", r.Method, r.URL)
@@ -207,5 +219,23 @@ func TestAuthFile(t *testing.T) {
 	}
 	if a, _ := LoadAuth(dir); a != nil {
 		t.Fatal("toujours connecté après DeleteAuth")
+	}
+}
+
+func TestProgress(t *testing.T) {
+	c := fake(t)
+	ctx := context.Background()
+	if p, err := c.Progress(ctx, "tok-alice"); err != nil || p != nil {
+		t.Fatalf("progression vide : %s, %v", p, err)
+	}
+	if err := c.PutProgress(ctx, "tok-alice", map[string]any{"lessons": map[string]any{"a": map[string]bool{"completed": true}}}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := c.Progress(ctx, "tok-alice")
+	if err != nil || !strings.Contains(string(p), `"completed":true`) {
+		t.Fatalf("progression relue : %s, %v", p, err)
+	}
+	if _, err := c.Progress(ctx, "faux"); err != ErrUnauthorized {
+		t.Fatalf("jeton refusé : %v", err)
 	}
 }

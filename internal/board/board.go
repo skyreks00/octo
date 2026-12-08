@@ -370,3 +370,24 @@ func (c Config) JoinGroup(ctx context.Context, token, code string) (*Group, erro
 func (c Config) LeaveGroup(ctx context.Context, token, code string) error {
 	return c.call(ctx, http.MethodPost, "/v1/groups/leave", token, map[string]string{"code": code}, nil)
 }
+
+// Progress lit la progression enregistrée pour le compte (nil s'il n'y en a
+// pas encore).
+func (c Config) Progress(ctx context.Context, token string) (json.RawMessage, error) {
+	var out struct {
+		Progress json.RawMessage `json:"progress"`
+	}
+	if err := c.call(ctx, http.MethodGet, "/v1/progress", token, nil, &out); err != nil {
+		return nil, err
+	}
+	if string(out.Progress) == "null" {
+		return nil, nil
+	}
+	return out.Progress, nil
+}
+
+// PutProgress enregistre la progression du compte (déjà fusionnée avec
+// celle du serveur).
+func (c Config) PutProgress(ctx context.Context, token string, p any) error {
+	return c.call(ctx, http.MethodPut, "/v1/progress", token, p, nil)
+}

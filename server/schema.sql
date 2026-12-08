@@ -52,3 +52,11 @@ CREATE TABLE IF NOT EXISTS team_members (
   PRIMARY KEY (code, user_id)
 );
 CREATE INDEX IF NOT EXISTS team_members_user ON team_members (user_id);
+
+-- Progression de chaque compte (leçons, étoiles, succès…), synchronisée par
+-- Octo entre les ordinateurs. Elle ne compte pas pour le classement.
+CREATE TABLE IF NOT EXISTS progress (
+  user_id INTEGER PRIMARY KEY,
+  data    TEXT NOT NULL,           -- progress.json d'Octo
+  updated INTEGER NOT NULL
+);

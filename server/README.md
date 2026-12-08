@@ -21,6 +21,21 @@ serveur vérifie les jetons GitHub des joueurs auprès de GitHub.
 Un script qui résout le défi tout seul reste possible, puisque Octo est open
 source. Les groupes permettent de se classer entre personnes de confiance.
 
+Le serveur garde aussi la **progression** de chaque compte (`GET`/`PUT
+/v1/progress`, 512 Kio au plus), pour la retrouver sur tous ses ordinateurs.
+Elle ne compte pas pour le classement : les comptes récents y ont droit.
+
+## Mettre à jour
+
+Après une mise à jour d'Octo qui touche `schema.sql` (les tables sont créées
+si elles manquent, rien n'est effacé), puis le code :
+
+```sh
+cd server
+npx wrangler@4.171.1 d1 execute gg-classement --remote --file=schema.sql
+npx wrangler@4.171.1 deploy
+```
+
 ## Déployer
 
 1. Crée une **OAuth App** GitHub (Settings → Developer settings → OAuth Apps) :
@@ -47,14 +62,14 @@ source. Les groupes permettent de se classer entre personnes de confiance.
      -o octo ./cmd/octo
    ```
 
-   Sans recompiler : `OCTO_GITHUB_CLIENT_ID=… OCTO_BOARD_URL=… Octo`.
+   Sans recompiler : `OCTO_GITHUB_CLIENT_ID=… OCTO_BOARD_URL=… octo`.
 
 ## Développer
 
 ```sh
 npm test               # tests (Node ≥ 22.5, aucune dépendance)
 MIN_SECS=1 node dev.js # le Worker en local, base en mémoire, faux GitHub
-OCTO_BOARD_URL=http://127.0.0.1:8787 OCTO_GITHUB_WEB=http://127.0.0.1:8787 OCTO_GITHUB_CLIENT_ID=dev Octo
+OCTO_BOARD_URL=http://127.0.0.1:8787 OCTO_GITHUB_WEB=http://127.0.0.1:8787 OCTO_GITHUB_CLIENT_ID=dev octo
 ```
 
 `src/puzzles.json` décrit les défis : il se régénère après tout changement

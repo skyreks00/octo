@@ -11,13 +11,13 @@ import (
 
 	"github.com/swilmus/octo/internal/board"
 	"github.com/swilmus/octo/internal/daily"
-	"github.com/swilmus/octo/internal/engine"
 	"github.com/swilmus/octo/internal/progress"
 	"github.com/swilmus/octo/lessons"
 )
 
-// Le classement est la seule partie d'Octo qui utilise le réseau, et
-// seulement après octo login (ou pour lire le classement).
+// Le compte est la seule partie d'Octo qui utilise le réseau, et seulement
+// après octo login (ou pour lire le classement) : classement, groupes et
+// progression enregistrée sur le compte.
 
 func boardConfig() board.Config { return board.DefaultConfig("octo/" + version) }
 
@@ -131,13 +131,13 @@ func cmdLogin() error {
 	fmt.Printf("Connexion GitHub pour le classement du défi du jour.\n\n")
 	fmt.Printf("  1. Ouvre %s\n", dc.VerificationURI)
 	fmt.Printf("  2. Saisis le code : %s\n\n", dc.UserCode)
-	fmt.Println("Le classement ne garde que ton pseudo GitHub et tes résultats (temps, indices).")
+	fmt.Println("Le serveur ne garde que ton pseudo GitHub, tes résultats (temps, indices) et ta progression.")
 	fmt.Println("En attente de la connexion… (Ctrl+C pour annuler)")
 	user, err := finishLogin(ctx, e, cfg, dc)
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Connecté : @%s. Tes défis du jour seront classés.\n", user)
+	fmt.Printf("Connecté : @%s. Ta progression suit ton compte et tes défis du jour seront classés.\n", user)
 	return nil
 }
 
@@ -164,16 +164,67 @@ func finishLogin(ctx context.Context, e *env, cfg board.Config, dc *board.Device
 	if err := board.SaveAuth(e.dataDir, auth); err != nil {
 		return "", err
 	}
-	publishPending(e, auth, cfg)
+	afterLogin(e, auth, cfg)
 	return user, nil
 }
 
-func cmdLogout() error {
-	dir, err := engine.DefaultDataDir()
+// afterLogin passe sur la progression du compte (celle d'invité lui est
+// rattachée la première fois), la synchronise et envoie les résultats en
+// attente.
+func afterLogin(e *env, auth *board.Auth, cfg board.Config) {
+	if err := e.useAccount(auth); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return
+	}
+	if err := syncProgress(e); err != nil {
+		fmt.Fprintf(os.Stderr, "Progression non synchronisée : %v\n", err)
+	}
+	publishPending(e, auth, cfg)
+}
+
+// logout envoie une dernière fois la progression, oublie la connexion et
+// repasse sur la progression d'invité.
+func logout(e *env) error {
+	_ = syncProgress(e)
+	if err := board.DeleteAuth(e.dataDir); err != nil {
+		return err
+	}
+	return e.useAccount(nil)
+}
+
+// syncProgress fusionne la progression du compte avec celle enregistrée sur
+// le serveur, dans les deux sens : on la retrouve sur tous ses ordinateurs.
+func syncProgress(e *env) error {
+	cfg := boardConfig()
+	if e.auth == nil || cfg.Check() != nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	data, err := cfg.Progress(ctx, e.auth.Token)
 	if err != nil {
 		return err
 	}
-	if err := board.DeleteAuth(dir); err != nil {
+	if data != nil {
+		remote, err := progress.Parse(data)
+		if err != nil {
+			return err
+		}
+		remote.Rename(lessons.Renamed)
+		e.progress.Merge(remote)
+		if err := e.progress.Save(); err != nil {
+			return err
+		}
+	}
+	return cfg.PutProgress(ctx, e.auth.Token, e.progress)
+}
+
+func cmdLogout() error {
+	e, err := load(os.Getenv("OCTO_LANG"))
+	if err != nil {
+		return err
+	}
+	if err := logout(e); err != nil {
 		return err
 	}
 	fmt.Println("Déconnecté : tes prochains défis du jour seront hors classement.")

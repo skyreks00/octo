@@ -152,6 +152,7 @@ type env struct {
 	ws       *engine.Workspace
 	course   *lesson.Course
 	progress *progress.State
+	auth     *board.Auth // nil sans connexion
 }
 
 func load(lang string) (*env, error) {
@@ -167,12 +168,35 @@ func load(lang string) (*env, error) {
 	if err != nil {
 		return nil, err
 	}
-	prog, err := progress.Load(dir)
+	e := &env{dataDir: dir, ws: ws, course: course}
+	e.auth, _ = board.LoadAuth(dir)
+	if err := e.useAccount(e.auth); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+// useAccount charge la progression du compte connecté (ou celle d'invité).
+// Le pointeur e.progress ne change pas : l'accueil, qui le garde, voit la
+// nouvelle progression.
+func (e *env) useAccount(auth *board.Auth) error {
+	user := ""
+	if auth != nil {
+		user = auth.User
+	}
+	prog, err := progress.LoadAccount(e.dataDir, user)
 	if err != nil {
-		return nil, fmt.Errorf("progression illisible (%s) : %w", filepath.Join(dir, progress.FileName), err)
+		dir := progress.AccountDir(e.dataDir, user)
+		return fmt.Errorf("progression illisible (%s) : %w", filepath.Join(dir, progress.FileName), err)
 	}
 	prog.Rename(lessons.Renamed)
-	return &env{dataDir: dir, ws: ws, course: course, progress: prog}, nil
+	e.auth = auth
+	if e.progress == nil {
+		e.progress = prog
+	} else {
+		*e.progress = *prog
+	}
+	return nil
 }
 
 func (e *env) ids() []string {
@@ -232,21 +256,21 @@ func cmdHome(args []string) error {
 		if err := e.ws.UseUserGitConfig(!opts.isolated); err != nil {
 			return err
 		}
+		_ = syncProgress(e)
 		c, err := daily.Load(lessons.FS, e.course.Lang, daily.Number(time.Now()), 0)
 		if err != nil {
 			return err
 		}
 		cfg := boardConfig()
-		auth, _ := board.LoadAuth(e.dataDir)
 		action, err := ui.RunHome(ui.HomeConfig{
 			Course:       e.course,
 			Progress:     e.progress,
 			Daily:        c,
 			Board:        cfg,
-			Auth:         auth,
+			Auth:         e.auth,
 			SaveAuth:     func(a *board.Auth) error { return board.SaveAuth(e.dataDir, a) },
-			DeleteAuth:   func() error { return board.DeleteAuth(e.dataDir) },
-			AfterLogin:   func(a *board.Auth) { publishPending(e, a, cfg) },
+			DeleteAuth:   func() error { return logout(e) },
+			AfterLogin:   func(a *board.Auth) { afterLogin(e, a, cfg) },
 			Settings:     settings.Load(e.dataDir),
 			OpenSettings: reopen,
 			Notice:       notice,
@@ -344,6 +368,7 @@ func prepare(name string, args []string) (*common, *env, string, error) {
 	if err != nil {
 		return nil, nil, "", err
 	}
+	_ = syncProgress(e) // sans réseau, on joue avec la progression locale
 	// Le shell du joueur lit sa config git (alias…) en lecture seule, sauf
 	// en mode isolé. Le moteur, lui, ne la lit jamais.
 	if err := e.ws.UseUserGitConfig(!opts.isolated); err != nil {

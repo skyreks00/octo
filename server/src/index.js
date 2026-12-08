@@ -16,6 +16,7 @@ const MAX_GROUPS_OWNED = 10;
 const MAX_GROUPS_JOINED = 30;
 const MAX_MEMBERS = 500;
 const BOARD_LIMIT = 100;
+const MAX_PROGRESS = 512 * 1024;
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -67,6 +68,10 @@ export async function handle(req, env, deps = {}) {
         return json(await joinGroup(ctx));
       case "POST /v1/groups/leave":
         return json(await leaveGroup(ctx));
+      case "GET /v1/progress":
+        return json(await getProgress(ctx));
+      case "PUT /v1/progress":
+        return json(await putProgress(ctx));
     }
     throw new HttpError(404, "route inconnue");
   } catch (e) {
@@ -87,7 +92,9 @@ async function body(ctx) {
 const db = (ctx, sql, ...args) => ctx.env.DB.prepare(sql).bind(...args);
 
 // auth vérifie le jeton GitHub (mis en cache 24 h sous forme d'empreinte).
-async function auth(ctx, optional = false) {
+// Les comptes trop récents sont refusés, sauf avec young (la progression ne
+// compte pas pour le classement).
+async function auth(ctx, optional = false, { young = false } = {}) {
   const m = (ctx.req.headers.get("Authorization") ?? "").match(/^Bearer (\S+)$/);
   if (!m) {
     if (optional) return null;
@@ -95,7 +102,7 @@ async function auth(ctx, optional = false) {
   }
   const tokenHash = await sha256hex(m[1]);
   const select = () =>
-    db(ctx, "SELECT u.id, u.login, u.banned FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires > ?", tokenHash, ctx.now).first();
+    db(ctx, "SELECT u.id, u.login, u.banned, u.created_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires > ?", tokenHash, ctx.now).first();
   let user = await select();
   if (!user) {
     const res = await ctx.fetch(`${ctx.env.GITHUB_API ?? "https://api.github.com"}/user`, {
@@ -104,16 +111,16 @@ async function auth(ctx, optional = false) {
     if (res.status === 401) throw new HttpError(401, "connexion GitHub expirée ou révoquée : octo login");
     if (!res.ok) throw new HttpError(502, "GitHub injoignable, réessaie plus tard");
     const gh = await res.json();
-    const minDays = Number(ctx.env.MIN_ACCOUNT_DAYS ?? 7);
-    if (Date.parse(gh.created_at) > ctx.now - minDays * 86400000) {
-      throw new HttpError(403, `compte GitHub trop récent (moins de ${minDays} jours)`);
-    }
     await db(ctx, "INSERT INTO users (id, login, created_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET login = excluded.login", gh.id, gh.login, gh.created_at).run();
     await db(ctx, "DELETE FROM sessions WHERE expires <= ?", ctx.now).run();
     await db(ctx, "INSERT OR REPLACE INTO sessions (token_hash, user_id, expires) VALUES (?, ?, ?)", tokenHash, gh.id, ctx.now + SESSION_MS).run();
     user = await select();
   }
-  if (user.banned) throw new HttpError(403, "compte exclu du classement");
+  const minDays = Number(ctx.env.MIN_ACCOUNT_DAYS ?? 7);
+  if (!young && Date.parse(user.created_at) > ctx.now - minDays * 86400000) {
+    throw new HttpError(403, `compte GitHub trop récent (moins de ${minDays} jours)`);
+  }
+  if (user.banned && !young) throw new HttpError(403, "compte exclu du classement");
   return user;
 }
 
@@ -279,4 +286,31 @@ async function leaveGroup(ctx) {
   const r = await db(ctx, "DELETE FROM team_members WHERE code = ? AND user_id = ?", code, user.id).run();
   if (!r.meta.changes) throw new HttpError(404, `tu n'es pas dans le groupe « ${code} »`);
   return { code, left: true };
+}
+
+// --- Progression du compte ---
+
+async function getProgress(ctx) {
+  const user = await auth(ctx, false, { young: true });
+  const r = await db(ctx, "SELECT data, updated FROM progress WHERE user_id = ?", user.id).first();
+  return { login: user.login, progress: r ? JSON.parse(r.data) : null, updated: r?.updated ?? 0 };
+}
+
+// putProgress remplace la progression du compte : Octo fusionne d'abord
+// celle du serveur avec la sienne.
+async function putProgress(ctx) {
+  const user = await auth(ctx, false, { young: true });
+  const text = await ctx.req.text();
+  if (text.length > MAX_PROGRESS) throw new HttpError(413, "progression trop volumineuse");
+  let p = null;
+  try {
+    p = JSON.parse(text);
+  } catch {}
+  if (!p || typeof p !== "object" || Array.isArray(p) || typeof p.lessons !== "object") {
+    throw new HttpError(400, "progression invalide");
+  }
+  await db(ctx,
+    "INSERT INTO progress (user_id, data, updated) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated = excluded.updated",
+    user.id, JSON.stringify(p), ctx.now).run();
+  return { updated: ctx.now };
 }

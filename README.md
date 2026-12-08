@@ -31,8 +31,9 @@ Stage la modification de  recette.txt , et rien d'autre.     │
 ~/.local/share/octo/sandboxes/m1-l2-git-status main $ ▌
 ```
 
-Pas de compte, pas de thème de jeu : un vrai cours, sobre. Le cours et le
-défi du jour marchent sans réseau ; seul le classement, facultatif, en utilise.
+Pas de thème de jeu : un vrai cours, sobre. Le cours et le défi du jour
+marchent sans compte ni réseau ; le compte (facultatif) sert au classement et
+à retrouver ta progression sur tous tes ordinateurs.
 
 ## Installation
 
@@ -151,8 +152,20 @@ create "42 Paris"`), partage son code, et classez-vous entre vous
 Sans connexion ni réseau, le défi se joue normalement, **hors classement**.
 La connexion passe par le *device flow* de GitHub : tu saisis un code sur
 github.com, et Octo ne voit jamais ton mot de passe. Le jeton est rangé dans
-`auth.json` (droits 0600). Le serveur ne garde que ton pseudo et tes
-résultats. Mettre en place le serveur : voir [`server/README.md`](server/README.md).
+`auth.json` (droits 0600). Le serveur ne garde que ton pseudo, tes
+résultats et ta progression.
+
+### Progression liée au compte
+
+Une fois connecté·e, ta progression (leçons, étoiles, XP, séries, succès,
+calendrier) suit ton compte : Octo la fusionne avec celle du serveur à
+chaque lancement et à chaque retour à l'accueil, sans rien perdre (le
+meilleur score de chaque leçon, la première réussite de chaque défi). À la
+première connexion, ce que tu as fait en invité est rattaché à ton compte.
+Chaque compte a sa progression ; en te déconnectant, tu retrouves celle
+d'invité. Sans réseau, Octo continue avec la copie locale.
+
+Mettre en place le serveur : voir [`server/README.md`](server/README.md).
 
 ### Ajouter un défi du jour
 
@@ -260,7 +273,8 @@ Données (`$XDG_DATA_HOME/octo`, par défaut `~/.local/share/octo`, ou
 `$OCTO_DATA_DIR`) :
 
 ```
-progress.json        progression (leçons, défis du jour, XP, séries)
+progress.json        progression d'invité (leçons, défis du jour, XP, séries, succès)
+accounts/<pseudo>/progress.json  progression d'un compte (copie locale)
 auth.json            connexion GitHub du classement (après octo login, 0600)
 settings.json        réglages (langue, hauteur, config git, mascotte)
 sandboxes/<leçon>/   un dépôt jetable par leçon

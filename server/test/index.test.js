@@ -146,3 +146,20 @@ test("classement général et classement de groupe", async () => {
   assert.equal((await s.call("GET", `/v1/board?group=${code}`)).body.total, 1);
   assert.equal((await s.call("POST", "/v1/groups", { token: "tok-bob", body: { name: "x" } })).status, 400);
 });
+
+test("progression du compte : lue et remplacée, même pour un compte récent", async () => {
+  const s = server();
+  const empty = await s.call("GET", "/v1/progress", { token: "tok-new" });
+  assert.equal(empty.status, 200, JSON.stringify(empty.body));
+  assert.deepEqual([empty.body.login, empty.body.progress], ["nouveau", null]);
+  const p = { version: 2, lessons: { "m1-l1-init": { completed: true, xp: 20, stars: 3 } } };
+  assert.equal((await s.call("PUT", "/v1/progress", { token: "tok-new", body: p })).status, 200);
+  assert.deepEqual((await s.call("GET", "/v1/progress", { token: "tok-new" })).body.progress, p);
+  // Chacun sa progression.
+  assert.equal((await s.call("GET", "/v1/progress", { token: "tok-alice" })).body.progress, null);
+  assert.equal((await s.call("PUT", "/v1/progress", { token: "tok-new", body: [1] })).status, 400);
+  assert.equal((await s.call("PUT", "/v1/progress", { token: "tok-new", body: { lessons: "x".repeat(600000) } })).status, 413);
+  assert.equal((await s.call("PUT", "/v1/progress", { body: p })).status, 401);
+  // Le compte récent ne peut toujours pas jouer en classé.
+  assert.equal((await s.call("POST", "/v1/start", { token: "tok-new", body: { n: s.today() } })).status, 403);
+});

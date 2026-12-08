@@ -83,16 +83,29 @@ func (d *Daily) Elapsed(now time.Time) int {
 
 // Load lit la progression ; un fichier absent donne une progression vide.
 func Load(dir string) (*State, error) {
-	s := &State{Version: version, Lessons: map[string]*Lesson{}, Daily: map[int]*Daily{}, path: filepath.Join(dir, FileName)}
-	data, err := os.ReadFile(s.path)
+	path := filepath.Join(dir, FileName)
+	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return s, nil
+		data, err = nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	if err := json.Unmarshal(data, s); err != nil {
+	s, err := Parse(data)
+	if err != nil {
 		return nil, err
+	}
+	s.path = path
+	return s, nil
+}
+
+// Parse lit une progression en JSON (vide : progression vide).
+func Parse(data []byte) (*State, error) {
+	s := &State{Version: version}
+	if len(data) > 0 {
+		if err := json.Unmarshal(data, s); err != nil {
+			return nil, err
+		}
 	}
 	if s.Lessons == nil {
 		s.Lessons = map[string]*Lesson{}
