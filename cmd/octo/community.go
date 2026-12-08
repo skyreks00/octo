@@ -78,28 +78,26 @@ func fetchChallenge(e *env, ref string) (*community.Challenge, string, error) {
 
 // solvedChallenge signale au serveur un défi publié réussi (nil sinon).
 func solvedChallenge(e *env, c *community.Challenge) func() (string, error) {
-	if e.auth == nil || c.Code == "" || boardConfig().Check() != nil {
+	auth, cfg, err := login(e)
+	if err != nil || c.Code == "" {
 		return nil
 	}
 	return func() (string, error) {
 		ctx, cancel := board.Timeout()
 		defer cancel()
-		return "", boardConfig().SolvedChallenge(ctx, e.auth.Token, c.Code)
+		return "", cfg.SolvedChallenge(ctx, auth.Token, c.Code)
 	}
 }
 
 // publish publie un défi avec le compte connecté.
 func publish(e *env, c *community.Challenge) (string, error) {
-	cfg := boardConfig()
-	if err := cfg.Check(); err != nil {
+	auth, cfg, err := login(e)
+	if err != nil {
 		return "", err
-	}
-	if e.auth == nil {
-		return "", errors.New("pas connecté : octo login")
 	}
 	ctx, cancel := board.Timeout()
 	defer cancel()
-	info, err := cfg.PublishChallenge(ctx, e.auth.Token, c)
+	info, err := cfg.PublishChallenge(ctx, auth.Token, c)
 	if err != nil {
 		return "", err
 	}
@@ -116,7 +114,7 @@ func runWorkshop(e *env, cfg ui.Config) error {
 		Lang: e.course.Lang, WS: e.ws, Sandbox: sb, Tmux: cfg.Tmux, Shell: cfg.Shell,
 		Dir: community.Dir(e.dataDir),
 	}
-	if e.auth != nil && boardConfig().Check() == nil {
+	if _, _, err := login(e); err == nil {
 		wc.Publish = func(c *community.Challenge) (string, error) { return publish(e, c) }
 	}
 	_, err = tea.NewProgram(ui.NewWorkshop(wc), tea.WithAltScreen(), tea.WithReportFocus()).Run()

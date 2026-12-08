@@ -32,14 +32,10 @@ func login(e *env) (*board.Auth, board.Config, error) {
 	if err := cfg.Check(); err != nil {
 		return nil, cfg, err
 	}
-	auth, err := board.LoadAuth(e.dataDir)
-	if err != nil {
-		return nil, cfg, err
-	}
-	if auth == nil {
+	if e.auth == nil {
 		return nil, cfg, errors.New("pas connecté : octo login")
 	}
-	return auth, cfg, nil
+	return e.auth, cfg, nil
 }
 
 // rankedSeed démarre la partie classée du défi n et renvoie sa graine et
@@ -192,13 +188,13 @@ func logout(e *env) error {
 // syncProgress fusionne la progression du compte avec celle enregistrée sur
 // le serveur, dans les deux sens : on la retrouve sur tous ses ordinateurs.
 func syncProgress(e *env) error {
-	cfg := boardConfig()
-	if e.auth == nil || cfg.Check() != nil {
-		return nil
+	auth, cfg, err := login(e)
+	if err != nil {
+		return nil // pas de compte : rien à synchroniser
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	data, err := cfg.Progress(ctx, e.auth.Token)
+	data, err := cfg.Progress(ctx, auth.Token)
 	if err != nil {
 		return err
 	}
@@ -213,7 +209,7 @@ func syncProgress(e *env) error {
 			return err
 		}
 	}
-	return cfg.PutProgress(ctx, e.auth.Token, e.progress)
+	return cfg.PutProgress(ctx, auth.Token, e.progress)
 }
 
 func cmdLogout() error {
@@ -246,9 +242,9 @@ func cmdBoard(args []string) error {
 		return err
 	}
 	token := ""
-	if auth, _ := board.LoadAuth(e.dataDir); auth != nil {
-		token = auth.Token
-		publishPending(e, auth, cfg)
+	if e.auth != nil {
+		token = e.auth.Token
+		publishPending(e, e.auth, cfg)
 	}
 	if *n <= 0 {
 		*n = daily.Number(time.Now())
