@@ -91,6 +91,10 @@ type Launch struct {
 	SandboxDir string
 	Height     int
 	Cols, Rows int // taille du terminal, 0 si inconnue
+	// TopStyle colore le panneau de l'interface dès sa création (par ex.
+	// "bg=#1A1B26") : pas d'éclair aux couleurs du terminal avant que
+	// l'interface ait dessiné sa première image.
+	TopStyle string
 }
 
 // ShellCommand enveloppe le shell avec env pour lui passer ses variables,
@@ -133,6 +137,20 @@ func (l *Launch) Commands() [][]string {
 		with("resize-pane", "-t", TopPane, "-y", fmt.Sprint(l.Height)),
 		with("select-pane", "-t", ShellPane),
 	}
+}
+
+// styleCommands colorent le panneau de l'interface. Facultatives : un tmux
+// trop ancien pour les options de panneau lance gg quand même.
+func (l *Launch) styleCommands() [][]string {
+	if l.TopStyle == "" {
+		return nil
+	}
+	b := base(l.Socket, l.ConfPath)
+	var cmds [][]string
+	for _, opt := range []string{"window-style", "window-active-style"} {
+		cmds = append(cmds, append(append([]string{}, b...), "set-option", "-p", "-t", TopPane, opt, l.TopStyle))
+	}
+	return cmds
 }
 
 // AttachArgs renvoie argv pour s'attacher à la session.
@@ -207,10 +225,15 @@ func (l *Launch) Prepare() error {
 	}
 	kill := []string{"-L", socketOr(l.Socket), "kill-server"}
 	_ = run(l.Tmux, kill...)
-	for _, args := range l.Commands() {
+	for i, args := range l.Commands() {
 		if err := run(l.Tmux, args...); err != nil {
 			_ = run(l.Tmux, kill...)
 			return err
+		}
+		if i == 0 { // juste après la création du panneau de l'interface
+			for _, style := range l.styleCommands() {
+				_ = run(l.Tmux, style...)
+			}
 		}
 	}
 	return nil

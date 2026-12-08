@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"fmt"
+	"io"
 	"regexp"
 	"strings"
 
@@ -50,6 +52,20 @@ func paint(view string) string {
 		lines[i] = start + strings.ReplaceAll(l, reset, reset+start) + reset
 	}
 	return strings.Join(lines, "\n")
+}
+
+// TmuxStyle est le style tmux du panneau de l'interface : le fond de gg.
+var TmuxStyle = "bg=" + string(cBg) + ",fg=" + string(cFg)
+
+// HoldScreen garde l'écran aux couleurs de gg pendant une transition
+// (lancement de tmux, retour à l'accueil) : écran alternatif, fond de gg,
+// curseur masqué. Sans cela, le terminal du joueur apparaît un instant.
+func HoldScreen(w io.Writer) {
+	seq := "\x1b[?1049h\x1b[?25l"
+	if p := lipgloss.ColorProfile(); p != termenv.Ascii {
+		seq += termenv.CSI + p.Color(string(cBg)).Sequence(true) + "m"
+	}
+	fmt.Fprint(w, seq+"\x1b[2J\x1b[H")
 }
 
 func strPtr(s lipgloss.Color) *string { v := string(s); return &v }

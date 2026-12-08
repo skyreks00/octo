@@ -134,3 +134,22 @@ func waitFile(t *testing.T, path string) {
 	}
 	t.Fatalf("%s jamais créé", path)
 }
+
+// Le panneau de l'interface a le fond de gg dès sa création ; le shell garde
+// les couleurs du joueur.
+func TestTopStyle(t *testing.T) {
+	l := &Launch{TopStyle: "bg=#1A1B26"}
+	cmds := l.styleCommands()
+	if len(cmds) != 2 {
+		t.Fatalf("commandes de style : %v", cmds)
+	}
+	for _, c := range cmds {
+		joined := strings.Join(c, " ")
+		if !strings.Contains(joined, "-t "+TopPane) || !strings.Contains(joined, "bg=#1A1B26") {
+			t.Fatalf("style hors du panneau de l'interface : %s", joined)
+		}
+	}
+	if (&Launch{}).styleCommands() != nil {
+		t.Fatal("sans style, aucune commande")
+	}
+}

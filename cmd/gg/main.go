@@ -251,6 +251,9 @@ func cmdHome(args []string) error {
 		if err != nil {
 			return err
 		}
+		if action == ui.HomeCourse || action == ui.HomeDaily {
+			ui.HoldScreen(os.Stdout) // pas d'éclair pendant que tmux démarre
+		}
 		var l *tmuxctl.Launch
 		switch action {
 		case ui.HomeReload:
@@ -265,6 +268,7 @@ func cmdHome(args []string) error {
 		}
 		if err == nil {
 			err = l.Run()
+			ui.HoldScreen(os.Stdout) // ni au retour vers l'accueil
 		}
 		notice, reopen = "", false
 		if err != nil {
@@ -361,6 +365,7 @@ func launcher(e *env, opts *common, tmuxPath string, sb *engine.Sandbox, uiArgs 
 		ShellEnv:   e.ws.ShellEnv(sb),
 		SandboxDir: sb.Dir,
 		Height:     opts.height,
+		TopStyle:   ui.TmuxStyle,
 	}
 	if w, h, err := term.GetSize(int(os.Stdout.Fd())); err == nil {
 		l.Cols, l.Rows = w, h
