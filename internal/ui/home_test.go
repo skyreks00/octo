@@ -335,3 +335,16 @@ func TestOctoSpeechFollowsMenu(t *testing.T) {
 		}
 	}
 }
+
+func TestDevUnlocksAllAccessories(t *testing.T) {
+	if AccessoryFor(1, "crown") != "" {
+		t.Fatal("couronne portée au niveau 1")
+	}
+	DevUnlockAll = true
+	defer func() { DevUnlockAll = false }()
+	for _, a := range Accessories {
+		if AccessoryFor(1, a.ID) != a.ID {
+			t.Errorf("OCTO_DEV : %s non débloqué", a.ID)
+		}
+	}
+}

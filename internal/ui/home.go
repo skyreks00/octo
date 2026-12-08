@@ -1088,7 +1088,7 @@ func (h *Home) settingRows() []settingRow {
 			level, _, _ := progress.Level(h.cfg.Progress.TotalXP())
 			choices := []string{"", "none"}
 			for _, acc := range Accessories {
-				if level >= acc.Level {
+				if acc.Unlocked(level) {
 					choices = append(choices, acc.ID)
 				}
 			}

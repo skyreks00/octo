@@ -2,6 +2,7 @@ package ui
 
 import (
 	"math/rand/v2"
+	"os"
 	"strings"
 	"time"
 
@@ -53,6 +54,13 @@ var Accessories = []Accessory{
 	{"crown", 8, []string{"...y.yy.y...", "...yyyyyy..."}},
 }
 
+// DevUnlockAll débloque tous les accessoires, quel que soit le niveau :
+// pour tester (OCTO_DEV=1). La progression n'est pas modifiée.
+var DevUnlockAll = os.Getenv("OCTO_DEV") != ""
+
+// Unlocked indique si l'accessoire est débloqué à ce niveau.
+func (a Accessory) Unlocked(level int) bool { return DevUnlockAll || level >= a.Level }
+
 // AccessoryFor choisit l'accessoire porté : celui des réglages s'il est
 // débloqué, aucun ("none"), ou par défaut le plus beau débloqué.
 func AccessoryFor(level int, setting string) string {
@@ -61,7 +69,7 @@ func AccessoryFor(level int, setting string) string {
 	}
 	best := ""
 	for _, a := range Accessories {
-		if level >= a.Level {
+		if a.Unlocked(level) {
 			if a.ID == setting {
 				return a.ID
 			}

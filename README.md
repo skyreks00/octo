@@ -463,6 +463,11 @@ même id, puis traduis-le. Une leçon absente d'une langue retombe sur le
 français. Les titres de modules sont dans `lessons/<langue>/modules.yaml` et
 les textes de l'interface dans `internal/ui/i18n.go`.
 
+## Développer
+
+`OCTO_DEV=1 ./octo` débloque tous les accessoires d'Octo (Réglages →
+Accessoire) pour les tester, sans toucher à la progression.
+
 ## Architecture
 
 ```
