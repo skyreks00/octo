@@ -52,7 +52,7 @@ func TestLiveValidation(t *testing.T) {
 	if got := strings.Count(v, "\n") + 1; got != 14 {
 		t.Fatalf("la vue fait %d lignes au lieu de 14 :\n%s", got, v)
 	}
-	if !strings.Contains(v, "○ Transforme le dossier") || !strings.Contains(v, "pas encore de dépôt") {
+	if !strings.Contains(v, "○ Transforme le dossier") || strings.Contains(v, "Dépôt") {
 		t.Fatalf("objectif non coché attendu :\n%s", v)
 	}
 	if testing.Verbose() {

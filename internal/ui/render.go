@@ -28,15 +28,14 @@ var (
 	cCodeBg = lipgloss.Color("#24283B")
 	cCursor = lipgloss.Color("#2F3350")
 
-	sTitle    = lipgloss.NewStyle().Bold(true).Foreground(cAccent)
-	sDim      = lipgloss.NewStyle().Foreground(cDim)
-	sOK       = lipgloss.NewStyle().Foreground(cOK)
-	sOKBold   = lipgloss.NewStyle().Foreground(cOK).Bold(true)
-	sWarn     = lipgloss.NewStyle().Foreground(cWarn)
-	sWarnBold = lipgloss.NewStyle().Foreground(cWarn).Bold(true)
-	sCode     = lipgloss.NewStyle().Foreground(cCode)
-	sKey      = lipgloss.NewStyle().Bold(true)
-	sCursor   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#FFFFFF")).Background(cCursor)
+	sTitle  = lipgloss.NewStyle().Bold(true).Foreground(cAccent)
+	sDim    = lipgloss.NewStyle().Foreground(cDim)
+	sOK     = lipgloss.NewStyle().Foreground(cOK)
+	sOKBold = lipgloss.NewStyle().Foreground(cOK).Bold(true)
+	sWarn   = lipgloss.NewStyle().Foreground(cWarn)
+	sCode   = lipgloss.NewStyle().Foreground(cCode)
+	sKey    = lipgloss.NewStyle().Bold(true)
+	sCursor = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#FFFFFF")).Background(cCursor)
 )
 
 // paint pose le fond et la couleur de texte d'Octo sur toute la vue : après

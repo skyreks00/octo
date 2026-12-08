@@ -56,9 +56,6 @@ type Workshop struct {
 	code     string // code donné à la publication
 	busy     bool
 
-	repo  *engine.Repo
-	fp    string
-	gen   int
 	flash string
 	fID   int
 
@@ -94,19 +91,8 @@ func NewWorkshop(cfg WorkshopConfig) *Workshop {
 	return w
 }
 
-// Init lance l'inspection du dépôt de l'atelier.
-func (w *Workshop) Init() tea.Cmd { return w.poll() }
-
-func (w *Workshop) poll() tea.Cmd {
-	gen, sb, last := w.gen, w.cfg.Sandbox, w.fp
-	return func() tea.Msg {
-		fp := sb.Fingerprint()
-		if fp == last {
-			return wsEvalMsg{gen: gen, fp: fp, repo: nil}
-		}
-		return wsEvalMsg{gen: gen, fp: fp, repo: sb.Repo(graphMax)}
-	}
-}
+// Init : rien à lancer, l'atelier attend les touches.
+func (w *Workshop) Init() tea.Cmd { return nil }
 
 func (w *Workshop) setFlash(s string) tea.Cmd {
 	w.fID++
@@ -127,19 +113,6 @@ func (w *Workshop) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.id == w.fID {
 			w.flash = ""
 		}
-	case wsTickMsg:
-		if msg.gen == w.gen {
-			return w, w.poll()
-		}
-	case wsEvalMsg:
-		if msg.gen != w.gen {
-			return w, nil
-		}
-		if msg.fp != w.fp {
-			w.fp, w.repo = msg.fp, msg.repo
-		}
-		gen := w.gen
-		return w, tea.Tick(PollInterval, func(time.Time) tea.Msg { return wsTickMsg{gen} })
 	case wsDoneMsg:
 		w.busy = false
 		if msg.err != nil {
@@ -282,12 +255,10 @@ func (w *Workshop) restart() tea.Cmd {
 	if err == nil && w.cfg.Tmux != nil {
 		err = w.cfg.Tmux.RespawnShell(sb.Dir, w.cfg.Shell, w.cfg.WS.ShellEnv(sb))
 	}
-	w.gen++
-	w.fp = ""
 	if err != nil {
 		return w.setFlash("✘ " + err.Error())
 	}
-	return tea.Batch(w.poll(), w.setFlash(tr(w.lang, "reset")))
+	return w.setFlash(tr(w.lang, "reset"))
 }
 
 func (w *Workshop) challenge() *community.Challenge {
@@ -378,22 +349,7 @@ func (w *Workshop) View() string {
 		return ""
 	}
 	h := max(1, w.height-2)
-	leftW := w.width
-	if w.width >= twoColumnsMin {
-		leftW = w.width * 3 / 5
-	}
-	left := w.stepLines(leftW - 1)
-	var body []string
-	if leftW < w.width {
-		rightW := w.width - leftW - 3
-		right := append([]string{sTitle.Render(tr(w.lang, "repo"))}, graphLines(w.lang, w.repo)...)
-		l, r := fit(left, leftW, h), fit(right, rightW, h)
-		for i := range l {
-			body = append(body, l[i]+sDim.Render(" │ ")+r[i])
-		}
-	} else {
-		body = fit(left, w.width, h)
-	}
+	body := fit(w.stepLines(min(w.width, 100)-1), w.width, h)
 	step := min(int(w.step), 2) + 1
 	header := spread(sTitle.Render(" Octo ")+sDim.Render(tr(w.lang, "ws_name")+" │ ")+
 		sTitle.Render(fmt.Sprintf(tr(w.lang, "ws_step"), step, tr(w.lang, fmt.Sprintf("ws_step%d", step)))), "", w.width)

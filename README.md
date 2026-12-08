@@ -109,11 +109,9 @@ progression et les bacs à sable), `octo version`.
 
 ### Pendant une leçon
 
-- **Le graphe du dépôt, en direct**, dans la colonne de droite, façon Learn
-  Git Branching : un couloir et une couleur par branche, HEAD en évidence
-  (`◉`, `HEAD→main`), tags, et au-dessus l'état de la copie de travail
-  (`+2 indexé · ~1 modifié · ?1 non suivi`, conflits, fusion ou rebase en
-  cours).
+- **Pas de graphe tout fait** : pour voir l'historique, on apprend à lire
+  `git log --oneline --graph --all` et `git status`, comme on le fera
+  ensuite sans Octo.
 - **Octo commente tes commandes** : « Nouveau commit a1b2c3d sur main. »,
   « HEAD détachée… », « Branche idee créée. Tu es toujours sur main. »,
   « Conflit dans 2 fichiers ! », « Faute de frappe ? C'est g, i, t. »… Le
@@ -470,7 +468,7 @@ internal/community défis de la communauté : format, validation, objectifs déd
 internal/progress progression JSON (leçons, défis du jour, succès), fusion entre ordinateurs
 internal/tmuxctl  serveur tmux dédié, panneaux, raccourcis
 internal/doctor   vérification de l'environnement
-internal/ui       interface Bubble Tea (accueil, cours, atelier, graphe, Octo), Lip Gloss, Glamour
+internal/ui       interface Bubble Tea (accueil, cours, atelier, Octo), Lip Gloss, Glamour
 lessons/          contenu du cours (fr, en) et défis du jour (fr/daily)
 server/           serveur du classement (Worker Cloudflare + D1, JavaScript)
 ```

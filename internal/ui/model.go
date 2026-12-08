@@ -1,5 +1,6 @@
 // Package ui est l'interface du panneau du haut : cours, objectifs validés
-// en direct, mini-graphe du dépôt et menu des leçons.
+// en direct et menu des leçons. Pas de graphe du dépôt : on apprend à le
+// lire avec git log.
 package ui
 
 import (
@@ -24,7 +25,8 @@ import (
 // PollInterval est la période d'inspection du bac à sable.
 const PollInterval = 500 * time.Millisecond
 
-const graphMax = 40
+// repoMax : commits lus pour les commentaires d'Octo.
+const repoMax = 40
 
 // Config regroupe ce dont l'interface a besoin.
 type Config struct {
@@ -288,7 +290,7 @@ func (m *Model) poll() tea.Cmd {
 			msg.same = true
 			return msg
 		}
-		msg.results, msg.repo = engine.Evaluate(sb, specs), sb.Repo(graphMax)
+		msg.results, msg.repo = engine.Evaluate(sb, specs), sb.Repo(repoMax)
 		return msg
 	}
 }

@@ -19,46 +19,28 @@ const twoColumnsMin = 80
 
 func (m *Model) twoColumns() bool { return m.width >= twoColumnsMin }
 
-// À partir de cette largeur, le graphe du dépôt a sa propre colonne, sur
-// toute la hauteur.
-const threeColumnsMin = 160
-
-func (m *Model) threeColumns() bool { return m.width >= threeColumnsMin }
-
 func (m *Model) leftWidth() int {
-	switch {
-	case !m.twoColumns():
+	if !m.twoColumns() {
 		return m.width
-	case m.threeColumns():
-		return m.width / 2
 	}
 	return m.width * 3 / 5
 }
 
 func (m *Model) rightWidth() int { return m.width - m.leftWidth() - 3 }
 
-// sideWidth est la largeur de la colonne des objectifs (et d'Octo).
-func (m *Model) sideWidth() int {
-	if m.threeColumns() {
-		return (m.rightWidth() - 3) / 2
-	}
-	return m.rightWidth()
-}
-
 // showMascot : Octo s'installe en bas à droite, sous les objectifs, si la
 // place le permet.
 func (m *Model) showMascot() bool {
 	return m.cfg.Mascot != settings.NoMascot && !m.menu && m.twoColumns() &&
-		m.sideWidth() >= MascotWidth+23 && m.bodyHeight() >= MascotHeight+5
+		m.rightWidth() >= MascotWidth+23 && m.bodyHeight() >= MascotHeight+5
 }
 
 // withPet installe Octo en bas à droite de la colonne lines (width × h),
-// sa bulle à sa gauche. Le graphe du dépôt reste visible à côté : il n'est
-// raccourci que là où la bulle s'affiche.
+// sa bulle à sa gauche.
 func (m *Model) withPet(lines []string, width, h int) []string {
 	lines = fit(lines, width, h)
 	start := h - MascotHeight
-	need := 0 // largeur du texte à côté d'Octo
+	need := 0 // largeur du texte à côté d'Octo (indice)
 	for _, l := range lines[start:] {
 		need = max(need, ansi.StringWidth(strings.TrimRight(l, " ")))
 	}
@@ -118,27 +100,17 @@ func (m *Model) View() string {
 	case m.twoColumns():
 		left := fit(strings.Split(m.vp.View(), "\n"), m.leftWidth(), m.bodyHeight())
 		h := m.bodyHeight()
-		sw := m.sideWidth()
-		right := m.headLines(sw)
-		if !m.threeColumns() {
-			right = m.sideLines(sw, h)
-		}
-		// Octo s'installe en bas à droite des objectifs, à côté du graphe,
-		// si les objectifs lui laissent la place (une ligne vide au-dessus).
-		if m.showMascot() && m.headCount(sw)+1 <= h-MascotHeight {
-			right = m.withPet(right, sw, h)
-			m.pet.place(m.leftWidth()+3+sw-1-MascotWidth, 1+h-MascotHeight)
+		rw := m.rightWidth()
+		right := m.headLines(rw)
+		// Octo s'installe en bas à droite, sous les objectifs, s'ils lui
+		// laissent la place (une ligne vide au-dessus).
+		if m.showMascot() && len(right)+1 <= h-MascotHeight {
+			right = m.withPet(right, rw, h)
+			m.pet.place(m.leftWidth()+3+rw-1-MascotWidth, 1+h-MascotHeight)
 		} else {
 			m.pet.placed = false
 		}
-		right = fit(right, sw, h)
-		if m.threeColumns() {
-			gw := m.rightWidth() - sw - 3
-			g := fit(m.graphColumn(h), gw, h)
-			for i := range right {
-				right[i] += sDim.Render(" │ ") + g[i]
-			}
-		}
+		right = fit(right, rw, h)
 		sep := sDim.Render(" │ ")
 		for i := range left {
 			body = append(body, left[i]+sep+right[i])
@@ -284,32 +256,6 @@ func (m *Model) headLines(width int) []string {
 	if m.hints > 0 && !l.NoHints {
 		lines = append(lines, "", sWarn.Render(fmt.Sprintf(tr(m.lang, "hint"), m.hints, len(l.Hints))))
 		lines = append(lines, wrapText(l.Hints[m.hints-1], width, lipgloss.NewStyle(), sCode)...)
-	}
-	return lines
-}
-
-func (m *Model) headCount(width int) int { return len(m.headLines(width)) }
-
-// graphColumn : la colonne du graphe (terminaux larges).
-func (m *Model) graphColumn(height int) []string {
-	g := graphLines(m.lang, m.repo)
-	if len(g) > height-1 {
-		g = append(g[:max(0, height-2)], sDim.Render("⋮"))
-	}
-	return append([]string{sTitle.Render(tr(m.lang, "repo"))}, g...)
-}
-
-// sideLines remplit la colonne de droite : objectifs, indice, graphe.
-func (m *Model) sideLines(width, height int) []string {
-	lines := m.headLines(width)
-	// Le graphe n'apparaît que s'il reste au moins deux lignes.
-	if room := height - len(lines) - 2; room >= 1 {
-		lines = append(lines, "", sTitle.Render(tr(m.lang, "repo")))
-		g := graphLines(m.lang, m.repo)
-		if len(g) > room {
-			g = append(g[:room-1], sDim.Render("⋮"))
-		}
-		lines = append(lines, g...)
 	}
 	return lines
 }
