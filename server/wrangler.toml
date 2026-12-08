@@ -10,4 +10,4 @@ MIN_ACCOUNT_DAYS = "7"   # âge minimal du compte GitHub
 [[d1_databases]]
 binding = "DB"
 database_name = "gg-classement"
-database_id = "À-REMPLACER-par-l-id-donné-par-wrangler-d1-create"
+database_id = "0c8ab49b-747c-4177-8b46-f0c663b06bee"

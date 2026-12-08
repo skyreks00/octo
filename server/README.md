@@ -32,12 +32,12 @@ source. Les groupes permettent de se classer entre personnes de confiance.
 
    ```sh
    cd server
-   npx wrangler login
-   npx wrangler d1 create gg-classement
-   npx wrangler d1 execute gg-classement --remote --file=schema.sql
+   npx wrangler@4.171.1 login
+   npx wrangler@4.171.1 d1 create gg-classement
+   npx wrangler@4.171.1 d1 execute gg-classement --remote --file=schema.sql
    ```
 
-3. Déploie : `npx wrangler deploy`. L'URL affichée ressemble à
+3. Déploie : `npx wrangler@4.171.1 deploy`. L'URL affichée ressemble à
    `https://gg-classement.<compte>.workers.dev`.
 4. Compile gg avec ces deux valeurs :
 
@@ -65,5 +65,5 @@ empreintes.
 ## Modération
 
 ```sh
-npx wrangler d1 execute gg-classement --remote --command "UPDATE users SET banned = 1 WHERE login = 'pseudo'"
+npx wrangler@4.171.1 d1 execute gg-classement --remote --command "UPDATE users SET banned = 1 WHERE login = 'pseudo'"
 ```

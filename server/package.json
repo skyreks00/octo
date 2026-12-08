@@ -4,6 +4,6 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "deploy": "wrangler deploy"
+    "deploy": "npx wrangler@4.171.1 deploy"
   }
 }

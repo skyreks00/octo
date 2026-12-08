@@ -21,14 +21,15 @@ import (
 	"time"
 )
 
-// Valeurs par défaut, fixées à la compilation par les mainteneurs :
+// Classement officiel de gg. Ces valeurs sont publiques (le device flow
+// n'utilise pas de secret). Un fork peut les changer à la compilation :
 //
-//	go build -ldflags "-X github.com/swilmus/gg/internal/board.ClientID=Ov23… -X github.com/swilmus/gg/internal/board.URL=https://gg-classement.<compte>.workers.dev"
+//	go build -ldflags "-X github.com/swilmus/gg/internal/board.ClientID=Ov23… -X github.com/swilmus/gg/internal/board.URL=https://…"
 //
-// GG_GITHUB_CLIENT_ID et GG_BOARD_URL les remplacent.
+// GG_GITHUB_CLIENT_ID et GG_BOARD_URL les remplacent sans recompiler.
 var (
 	ClientID = ""
-	URL      = ""
+	URL      = "https://gg-classement.eggfarm-app.workers.dev"
 )
 
 // Config décrit où se trouve le classement.

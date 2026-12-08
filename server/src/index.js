@@ -40,7 +40,8 @@ export async function handle(req, env, deps = {}) {
   const ctx = {
     req,
     env,
-    fetch: deps.fetch ?? fetch,
+    // fetch détaché de globalThis lève « Illegal invocation » sur Workers.
+    fetch: deps.fetch ?? ((...args) => fetch(...args)),
     now: (deps.now ?? Date.now)(),
     url: new URL(req.url),
   };
