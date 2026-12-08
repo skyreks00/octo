@@ -70,45 +70,36 @@ func main() {
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		cmd, args = args[0], args[1:]
 	}
-	var err error
-	switch cmd {
-	case "home":
-		err = cmdHome(args)
-	case "start":
-		err = start("start", args, courseSession)
-	case "ui":
-		err = cmdUI(args)
-	case "daily":
-		err = start("daily", args, dailySession)
-	case "board":
-		err = cmdBoard(args)
-	case "login":
-		err = cmdLogin()
-	case "logout":
-		err = cmdLogout()
-	case "group", "groups":
-		err = cmdGroup(args)
-	case "creer", "create":
-		err = start("creer", args, workshopSession)
-	case "defis", "defi", "challenges":
-		err = cmdDefis(args)
-	case "doctor":
-		err = cmdDoctor()
-	case "list":
-		err = cmdList(args)
-	case "reset":
-		err = cmdReset(args)
-	case "version":
-		fmt.Println("octo", version)
-	case "help":
-		fmt.Print(usage)
-	default:
+	run, ok := commands()[cmd]
+	if !ok {
 		fmt.Fprintf(os.Stderr, "commande inconnue %q\n\n%s", cmd, usage)
 		os.Exit(2)
 	}
+	err := run(args)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "octo :", err)
 		os.Exit(1)
+	}
+}
+
+// commands associe chaque commande (et ses alias) à ce qu'elle fait.
+func commands() map[string]func(args []string) error {
+	session := func(name string, s session) func([]string) error {
+		return func(args []string) error { return start(name, args, s) }
+	}
+	noArgs := func(f func() error) func([]string) error { return func([]string) error { return f() } }
+	show := func(text string) func([]string) error {
+		return func([]string) error { fmt.Print(text); return nil }
+	}
+	return map[string]func([]string) error{
+		"home": cmdHome, "start": session("start", courseSession), "ui": cmdUI,
+		"daily": session("daily", dailySession), "board": cmdBoard,
+		"login": noArgs(cmdLogin), "logout": noArgs(cmdLogout),
+		"group": cmdGroup, "groups": cmdGroup,
+		"creer": session("creer", workshopSession), "create": session("creer", workshopSession),
+		"defis": cmdDefis, "defi": cmdDefis, "challenges": cmdDefis,
+		"doctor": noArgs(cmdDoctor), "list": cmdList, "reset": cmdReset,
+		"version": show("octo " + version + "\n"), "help": show(usage),
 	}
 }
 
@@ -285,22 +276,14 @@ func cmdHome(args []string) error {
 			return err
 		}
 		ui.HoldScreen(os.Stdout) // pas d'éclair pendant que tmux démarre
-		var l *tmuxctl.Launch
-		switch action {
-		case ui.HomeReload:
+		if action == ui.HomeReload {
 			reopen = true // on revient sur l'écran des réglages
 			continue
-		case ui.HomeCourse:
-			l, err = courseSession(e, opts, tmuxPath)
-		case ui.HomeDaily:
-			l, err = dailySession(e, opts, tmuxPath)
-		case ui.HomeCreate:
-			l, err = workshopSession(e, opts, tmuxPath)
-		case ui.HomeCommunity:
-			l, err = communitySession(e, opts, tmuxPath, picked)
-		default:
+		}
+		if action == ui.HomeQuit {
 			return nil
 		}
+		l, err := homeSession(e, opts, tmuxPath, action, picked)
 		if err == nil {
 			l.KeepScreen = true
 			err = l.Run()
@@ -311,6 +294,22 @@ func cmdHome(args []string) error {
 			notice = "✘ " + err.Error()
 		}
 	}
+}
+
+// homeSession prépare la session choisie sur l'écran d'accueil (picked :
+// code du défi de la communauté choisi).
+func homeSession(e *env, opts *common, tmuxPath string, action ui.HomeAction, picked string) (*tmuxctl.Launch, error) {
+	switch action {
+	case ui.HomeCourse:
+		return courseSession(e, opts, tmuxPath)
+	case ui.HomeDaily:
+		return dailySession(e, opts, tmuxPath)
+	case ui.HomeCreate:
+		return workshopSession(e, opts, tmuxPath)
+	case ui.HomeCommunity:
+		return communitySession(e, opts, tmuxPath, picked)
+	}
+	return nil, fmt.Errorf("choix inconnu : %d", action)
 }
 
 // courseSession prépare la leçon à reprendre.
@@ -428,6 +427,21 @@ func cmdUI(args []string) error {
 	if err != nil {
 		return err
 	}
+	cfg, err := uiConfig(e, opts)
+	if err != nil {
+		return err
+	}
+	if opts.workshop {
+		_, err = tea.NewProgram(ui.NewWorkshop(workshopConfig(e, cfg)), tea.WithAltScreen(), tea.WithReportFocus()).Run()
+		return err
+	}
+	_, err = tea.NewProgram(ui.New(cfg), tea.WithAltScreen(), tea.WithMouseCellMotion(), tea.WithReportFocus()).Run()
+	return err
+}
+
+// uiConfig décrit l'interface du panneau du haut selon ses options : une
+// leçon, le défi du jour ou un défi de la communauté.
+func uiConfig(e *env, opts *common) (ui.Config, error) {
 	st := settings.Load(e.dataDir)
 	cfg := ui.Config{
 		Course:    e.course,
@@ -441,26 +455,21 @@ func cmdUI(args []string) error {
 	if opts.tmux != "" {
 		cfg.Tmux = &tmuxctl.Client{Tmux: opts.tmux}
 	}
-	if opts.workshop {
-		return runWorkshop(e, cfg)
-	}
 	if opts.community != "" {
 		c, err := community.Load(opts.community)
 		if err != nil {
-			return err
+			return cfg, err
 		}
 		cfg.Community = &ui.Community{Challenge: c, Solved: solvedChallenge(e, c)}
 	}
 	if opts.daily > 0 {
 		c, err := daily.Load(lessons.FS, e.course.Lang, opts.daily, uint32(opts.seed))
 		if err != nil {
-			return err
+			return cfg, err
 		}
 		cfg.Daily = &ui.Daily{Challenge: c, Publish: publisher(e, c), Note: opts.note}
 	}
-	p := tea.NewProgram(ui.New(cfg), tea.WithAltScreen(), tea.WithMouseCellMotion(), tea.WithReportFocus())
-	_, err = p.Run()
-	return err
+	return cfg, nil
 }
 
 func cmdDoctor() error {

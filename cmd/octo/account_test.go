@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -14,8 +15,12 @@ import (
 
 	"github.com/swilmus/octo/internal/board"
 	"github.com/swilmus/octo/internal/community"
+	"github.com/swilmus/octo/internal/daily"
 	"github.com/swilmus/octo/internal/engine"
+	"github.com/swilmus/octo/internal/progress"
 	"github.com/swilmus/octo/internal/tmuxctl"
+	"github.com/swilmus/octo/internal/ui"
+	"github.com/swilmus/octo/lessons"
 )
 
 // fakeServer imite le serveur d'Octo : progression, défis de la communauté.
@@ -24,6 +29,7 @@ type fakeServer struct {
 	progress   json.RawMessage
 	challenges map[string]json.RawMessage
 	solved     int
+	finished   int
 }
 
 func newFakeServer(t *testing.T) *fakeServer {
@@ -49,6 +55,11 @@ func newFakeServer(t *testing.T) *fakeServer {
 			send(map[string]string{"access_token": "tok"})
 		case r.URL.Path == "/v1/me":
 			send(map[string]string{"login": "alice"})
+		case r.URL.Path == "/v1/start":
+			send(map[string]any{"n": 1, "puzzle": "p", "seed": 42, "started": 1000, "now": 61000})
+		case r.URL.Path == "/v1/finish":
+			f.finished++
+			send(map[string]any{"n": 1, "secs": 95, "stars": 3, "rank": 2, "total": 7})
 		case r.URL.Path == "/v1/board":
 			send(map[string]any{"n": 1, "puzzle": "p", "total": 1, "entries": []map[string]any{{"login": "bob", "secs": 75, "stars": 3}}})
 		case r.URL.Path == "/v1/groups" && r.Method == http.MethodPost:
@@ -376,5 +387,131 @@ func TestLoginCommand(t *testing.T) {
 	}
 	if e := loadAt(t, dir); !e.progress.Done("m1-l1-modele-mental") || e.auth == nil {
 		t.Fatal("progression du compte absente au lancement suivant")
+	}
+}
+
+// Partie classée : graine et départ donnés par le serveur, résultat publié
+// à la réussite, ou plus tard s'il n'a pas pu partir.
+func TestRankedDaily(t *testing.T) {
+	f := newFakeServer(t)
+	dir := t.TempDir()
+	e := loadAt(t, dir)
+	n := daily.Number(time.Now())
+	if seed, _, note := rankedSeed(e, n); seed != 0 || note != "" {
+		t.Fatalf("hors connexion : partie non classée, sans message (%d, %q)", seed, note)
+	}
+	board.SaveAuth(dir, &board.Auth{User: "alice", Token: "tok"})
+	e = loadAt(t, dir)
+	seed, started, _ := rankedSeed(e, n)
+	if seed != 42 || time.Since(started) < 59*time.Second {
+		t.Fatalf("graine %d, départ recalé sur le serveur : %v", seed, time.Since(started))
+	}
+	c, err := daily.Load(lessons.FS, "fr", n, seed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub := publisher(e, c)
+	if pub == nil {
+		t.Fatal("partie classée sans publication")
+	}
+	if text, err := pub(&progress.Daily{Proofs: []string{"x"}}); err != nil || !strings.Contains(text, "2e sur 7") {
+		t.Fatalf("publication : %q, %v", text, err)
+	}
+	c.Seed = 0
+	if publisher(e, c) != nil {
+		t.Fatal("partie hors classement publiée")
+	}
+
+	// Un résultat qui n'a pas pu partir est renvoyé à la connexion suivante.
+	d := e.progress.StartDaily(n, c.Puzzle, 42, time.Now().Add(-time.Minute))
+	e.progress.SolveDaily(n, 30, time.Now())
+	d.Proofs = []string{"x"}
+	capture(t, func() error { publishPending(e, e.auth, boardConfig()); return nil })
+	if !d.Published || f.finished != 2 {
+		t.Fatalf("résultat en attente non renvoyé (%v, %d envois)", d.Published, f.finished)
+	}
+	if seed, _, _ := rankedSeed(e, n); seed != 42 {
+		t.Fatal("défi réussi : on rejoue la même partie")
+	}
+}
+
+// Les choix de l'accueil et les options de « octo ui » mènent à la bonne
+// session et à la bonne interface.
+func TestHomeAndUIConfig(t *testing.T) {
+	newFakeServer(t)
+	dir := t.TempDir()
+	e := loadAt(t, dir)
+	opts, _ := parseFlags("home", nil, false)
+	for action, flag := range map[ui.HomeAction]string{ui.HomeCourse: "--lesson", ui.HomeDaily: "--daily", ui.HomeCreate: "--workshop"} {
+		l, err := homeSession(e, opts, "tmux", action, "")
+		if err != nil || !strings.Contains(strings.Join(l.UI, " "), flag) {
+			t.Errorf("choix %d : %v, %v", action, l, err)
+		}
+	}
+	if _, err := homeSession(e, opts, "tmux", ui.HomeQuit, ""); err == nil {
+		t.Error("quitter ne lance pas de session")
+	}
+	if _, err := homeSession(e, opts, "tmux", ui.HomeCommunity, "inconnu-zzzz"); err == nil {
+		t.Error("défi introuvable accepté")
+	}
+
+	cfg, err := uiConfig(e, &common{lesson: "m1-l2-git-status", tmux: "tmux"})
+	if err != nil || cfg.Start != "m1-l2-git-status" || cfg.Tmux == nil || cfg.Daily != nil || cfg.Community != nil {
+		t.Fatalf("leçon : %+v, %v", cfg, err)
+	}
+	if cfg, err := uiConfig(e, &common{daily: 1, note: "hors classement"}); err != nil || cfg.Daily == nil || cfg.Daily.Note != "hors classement" || cfg.Daily.Publish != nil {
+		t.Fatalf("défi du jour hors classement : %+v, %v", cfg.Daily, err)
+	}
+	if _, err := uiConfig(e, &common{community: filepath.Join(dir, "absent.json")}); err == nil {
+		t.Fatal("défi de la communauté absent accepté")
+	}
+	if workshopConfig(e, cfg).Publish != nil {
+		t.Fatal("atelier : publication sans connexion")
+	}
+	board.SaveAuth(dir, &board.Auth{User: "alice", Token: "tok"})
+	if wc := workshopConfig(loadAt(t, dir), cfg); wc.Publish == nil || wc.Sandbox == nil {
+		t.Fatal("atelier : publication possible une fois connecté")
+	}
+}
+
+// prepare refuse de lancer Octo dans Octo, et prépare sinon la session.
+func TestPrepare(t *testing.T) {
+	newFakeServer(t)
+	dir := t.TempDir()
+	t.Setenv("OCTO_DATA_DIR", dir)
+	opts, e, tmuxPath, err := prepare("start", []string{"--isolated"})
+	if err != nil || !opts.isolated || e == nil || tmuxPath == "" {
+		t.Fatalf("prepare : %+v, %v", opts, err)
+	}
+	t.Setenv("OCTO_SANDBOX", dir)
+	if _, _, _, err := prepare("start", nil); err == nil || !strings.Contains(err.Error(), "déjà dans Octo") {
+		t.Fatalf("Octo dans Octo : %v", err)
+	}
+}
+
+// Chaque commande citée dans l'aide existe, et réciproquement.
+func TestCommandsMatchUsage(t *testing.T) {
+	cmds := commands()
+	cited := map[string]bool{}
+	for _, m := range regexp.MustCompile(`(?m)^  octo (\w+)`).FindAllStringSubmatch(usage, -1) {
+		cited[m[1]] = true
+		if cmds[m[1]] == nil {
+			t.Errorf("octo %s est dans l'aide mais n'existe pas", m[1])
+		}
+	}
+	for _, name := range []string{"start", "daily", "board", "group", "creer", "defis", "login", "logout", "doctor", "list", "reset", "version"} {
+		if !cited[name] {
+			t.Errorf("octo %s existe mais manque dans l'aide", name)
+		}
+	}
+	if out := capture(t, func() error { return cmds["version"](nil) }); out != "octo "+version+"\n" {
+		t.Fatalf("version : %q", out)
+	}
+	if out := capture(t, func() error { return cmds["help"](nil) }); !strings.Contains(out, "octo defis") {
+		t.Fatalf("aide :\n%s", out)
+	}
+	t.Setenv("OCTO_DATA_DIR", t.TempDir())
+	if out := capture(t, func() error { return cmds["list"](nil) }); !strings.Contains(out, "Module 1") {
+		t.Fatalf("list :\n%s", out)
 	}
 }

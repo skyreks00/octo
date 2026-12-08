@@ -8,8 +8,6 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"github.com/swilmus/octo/internal/board"
 	"github.com/swilmus/octo/internal/community"
 	"github.com/swilmus/octo/internal/tmuxctl"
@@ -103,12 +101,10 @@ func publish(e *env, c *community.Challenge) (string, error) {
 	return info.Code, nil
 }
 
-// runWorkshop lance l'interface de l'atelier (dans le panneau du haut).
-func runWorkshop(e *env, cfg ui.Config) error {
-	sb, err := e.ws.Sandbox("atelier")
-	if err != nil {
-		return err
-	}
+// workshopConfig décrit l'atelier : publication possible seulement une fois
+// connecté.
+func workshopConfig(e *env, cfg ui.Config) ui.WorkshopConfig {
+	sb, _ := e.ws.Sandbox("atelier")
 	wc := ui.WorkshopConfig{
 		Lang: e.course.Lang, WS: e.ws, Sandbox: sb, Tmux: cfg.Tmux, Shell: cfg.Shell,
 		Dir: community.Dir(e.dataDir),
@@ -116,8 +112,7 @@ func runWorkshop(e *env, cfg ui.Config) error {
 	if _, _, err := login(e); err == nil {
 		wc.Publish = func(c *community.Challenge) (string, error) { return publish(e, c) }
 	}
-	_, err = tea.NewProgram(ui.NewWorkshop(wc), tea.WithAltScreen(), tea.WithReportFocus()).Run()
-	return err
+	return wc
 }
 
 func cmdDefis(args []string) error {
