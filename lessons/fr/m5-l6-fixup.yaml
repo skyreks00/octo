@@ -1,0 +1,68 @@
+id: m5-l6-fixup
+module: 5
+title: "Corriger un vieux commit (fixup + autosquash)"
+xp: 30
+explanation: |
+  Une faute dans un commit d'il y a trois commits ? Pas besoin d'éditer la liste du rebase à la main :
+
+  ```
+  git commit --fixup <commit>   correction marquée
+  git rebase -i --autosquash <base>
+  ```
+
+  `--fixup` crée un commit « fixup! … ». `--autosquash` le range tout seul sous sa cible dans la liste : il suffit d'enregistrer et fermer. La correction fond dans le commit d'origine, le message ne change pas.
+
+  **À toi :** `contact.html` contient « Contcat ». Corrige la faute **dans le commit qui a créé la page**, sans nouveau commit visible dans l'historique.
+setup:
+  - |
+    set -e
+    git init -q -b main
+    printf '<h1>Accueil</h1>\n' > index.html
+    git add . && git commit -qm "Crée le site"
+    printf '<h1>Contcat</h1>\n' > contact.html
+    git add . && git commit -qm "Ajoute la page contact"
+    printf '<footer>2026</footer>\n' > footer.html
+    git add . && git commit -qm "Ajoute le pied de page"
+    printf '<nav>menu</nav>\n' > nav.html
+    git add . && git commit -qm "Ajoute le menu"
+objectives:
+  - id: fixed
+    text: "Le commit « Ajoute la page contact » contient « Contact »"
+    check:
+      type: command_output
+      args: ["log", "--format=%s", "-G", "Contact", "--", "contact.html"]
+      equals: "Ajoute la page contact"
+  - id: history
+    text: "L'historique garde ses 4 commits, sans « fixup! »"
+    check:
+      type: all
+      checks:
+        - type: graph_equals
+          ref: main
+          format: "%s"
+          graph: |
+            * Ajoute le menu
+            * Ajoute le pied de page
+            * Ajoute la page contact
+            * Crée le site
+        - { type: file_content_matches, path: contact.html, pattern: "Contact" }
+  - id: clean
+    text: "`git status` est propre"
+    check:
+      type: all
+      checks:
+        - { type: worktree_clean }
+        - { type: file_content_matches, path: contact.html, pattern: "Contact" }
+hints:
+  - "Corrige le fichier, `git add contact.html`, puis `git commit --fixup` suivi du hash de « Ajoute la page contact » (`git log --oneline`)."
+  - "`git rebase -i --autosquash HEAD~3` : la ligne `fixup` est déjà à sa place, enregistre et ferme."
+solution:
+  - |-
+    printf '<h1>Contact</h1>\n' > contact.html
+    git add contact.html
+    git commit -q --fixup "$(git log --format=%h --grep='page contact' -1)"
+  - GIT_SEQUENCE_EDITOR=true git rebase -q -i --autosquash HEAD~4
+recap: |
+  - `git commit --fixup <commit>` : une correction destinée à un ancien commit.
+  - `git rebase -i --autosquash <base>` : les fixups fondent dans leurs cibles.
+  - `git config --global rebase.autoSquash true` pour ne plus taper l'option.

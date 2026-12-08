@@ -1,0 +1,58 @@
+id: m1-l8-mv-rm
+module: 1
+title: "Renommer et supprimer (git mv, git rm)"
+xp: 15
+explanation: |
+  Renommer ou supprimer un fichier suivi, c'est aussi une modification à commiter. git a deux raccourcis qui font le travail **et** l'indexent :
+
+  ```
+  git mv ancien nouveau   renomme
+  git rm fichier          supprime
+  git rm --cached f       ne plus suivre, sans effacer
+  ```
+
+  `git status` affiche alors `renamed:` et `deleted:` dans l'index.
+
+  **À toi :** renomme `notes.txt` en `NOTES.md`, supprime `brouillon.txt`, puis commite les deux en un seul commit.
+setup:
+  - |
+    set -e
+    git init -q
+    printf '# Notes\n' > notes.txt
+    printf 'à jeter\n' > brouillon.txt
+    printf 'print("ok")\n' > app.py
+    git add . && git commit -qm "Premier jet"
+objectives:
+  - id: renamed
+    text: "`notes.txt` s'appelle `NOTES.md` dans le dernier commit"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: NOTES.md, ref: HEAD }
+        - { type: file_tracked, path: notes.txt, ref: HEAD, negate: true }
+  - id: removed
+    text: "`brouillon.txt` n'est plus dans le dernier commit"
+    check:
+      type: all
+      checks:
+        - { type: file_tracked, path: brouillon.txt, ref: HEAD, negate: true }
+        - { type: commit_count, n: 2 }
+  - id: clean
+    text: "Un seul commit pour les deux, `git status` propre"
+    check:
+      type: all
+      checks:
+        - { type: commit_count, n: 2 }
+        - { type: file_tracked, path: NOTES.md, ref: HEAD }
+        - { type: worktree_clean }
+hints:
+  - "`git mv notes.txt NOTES.md` et `git rm brouillon.txt` indexent déjà les changements."
+  - "Puis `git commit -m \"Renomme les notes et supprime le brouillon\"`."
+solution:
+  - git mv notes.txt NOTES.md
+  - git rm -q brouillon.txt
+  - git commit -qm "Renomme les notes et supprime le brouillon"
+recap: |
+  - `git mv` et `git rm` : renommer ou supprimer **et** indexer en une commande.
+  - Avec `mv`/`rm` classiques, il faut ensuite `git add -A`.
+  - `git rm --cached` : ne plus suivre un fichier sans l'effacer.

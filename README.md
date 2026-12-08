@@ -204,20 +204,20 @@ objectifs sont de vraies actions git : jamais de fichier de réponse à remplir.
 Toutes les leçons sont accessibles via F3 : si tu connais les bases, saute
 directement où tu veux.
 
-Le parcours (55 leçons) suit la progression commune aux meilleurs cours (Pro
+Le parcours (59 leçons) suit la progression commune aux meilleurs cours (Pro
 Git, Learn Git Branching, Git Immersion, Boot.dev) : bases, annuler,
 branches, conflits, réécrire, équipe, enquêter, outils.
 
 | Module | Contenu |
 |---|---|
-| **1 · Les bases** | `init`, `status`/`add`, premier commit, `log` et tags, `diff`, commits atomiques, `.gitignore` |
+| **1 · Les bases** | `init`, `status`/`add`, premier commit, `log` et tags, `diff`, commits atomiques, `.gitignore`, `git mv`/`git rm` |
 | **2 · Annuler sans paniquer** | `restore` à chaque étage, `commit --amend`, `reset` (soft, mixed, hard), `revert` (y compris une fusion), `reflog`, `stash` |
-| **3 · Branches** | `switch -c`, ce que sont vraiment branches et HEAD (des fichiers dans `.git`), `HEAD~2` et `^2`, HEAD détaché, `merge`, premier conflit, `rebase` |
+| **3 · Branches** | `switch -c`, ce que sont vraiment branches et HEAD (des fichiers dans `.git`), `HEAD~2` et `^2`, HEAD détaché, `merge`, premier conflit, `rebase`, fusion octopus |
 | **4 · Conflits** | combiner, `--ours`/`--theirs`, modifié contre supprimé, conflit en rebase (où `ours` et `theirs` s'inversent), `merge --abort`, conflit au `stash pop` |
-| **5 · Réécrire l'historique** | squash, `rebase -i` (`reword`, `drop`, réordonner), `cherry-pick`, `rebase --onto`, `merge --squash` |
+| **5 · Réécrire l'historique** | squash, `rebase -i` (`reword`, `drop`, réordonner), `cherry-pick`, `rebase --onto`, `merge --squash`, `commit --fixup` et `--autosquash` |
 | **6 · Travailler en équipe** | `clone`, `push -u`, `fetch`/`pull`, push refusé et `pull --rebase`, conflit au pull, branches distantes et `--prune`, `push --force-with-lease`, fork et `upstream`, tags et versions |
 | **7 · Enquêter dans l'historique** | filtres de `git log`, `blame`, `log -S`, `bisect` |
-| **8 · Boîte à outils** | `add -p`, `git clean`, ranger ses branches (`--merged`, `-d`, `-m`) |
+| **8 · Boîte à outils** | `add -p`, `git clean`, ranger ses branches (`--merged`, `-d`, `-m`), `git worktree` |
 
 Le travail en équipe se fait sur un serveur simulé sur ta machine
 (`serveur:projet.git`), sans réseau. Une collègue, Camille, y pousse de son

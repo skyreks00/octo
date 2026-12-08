@@ -1,0 +1,66 @@
+id: m3-l8-octopus
+module: 3
+title: "La fusion octopus : plusieurs branches d'un coup"
+xp: 20
+explanation: |
+  `git merge` accepte **plusieurs** branches : un seul commit de fusion, avec un parent par branche. C'est la fusion *octopus* (pieuvre), comme moi.
+
+  ```
+  git merge doc tests ci
+          ┌─ doc ──┐
+  main ───┼─ tests ┼─ M (4 parents)
+          └─ ci ───┘
+  ```
+
+  Elle refuse de s'arrêter sur un conflit : réservée aux branches indépendantes.
+
+  **À toi :** depuis `main`, fusionne `doc`, `tests` et `ci` en **un seul** commit de fusion.
+setup:
+  - |
+    set -e
+    git init -q -b main
+    printf 'def total(p):\n    return sum(p)\n' > panier.py
+    git add panier.py && git commit -qm "Crée le panier"
+    git switch -qc doc
+    printf '# Panier\n' > README.md
+    git add README.md && git commit -qm "Ajoute la documentation"
+    git switch -q main && git switch -qc tests
+    printf 'assert total([1, 2]) == 3\n' > test_panier.py
+    git add test_panier.py && git commit -qm "Ajoute les tests"
+    git switch -q main && git switch -qc ci
+    printf 'run: pytest\n' > ci.yml
+    git add ci.yml && git commit -qm "Ajoute l'intégration continue"
+    git switch -q main
+    printf 'def total(p):\n    return round(sum(p), 2)\n' > panier.py
+    git commit -qam "Arrondit le total"
+objectives:
+  - id: octopus
+    text: "`main` se termine par un commit de fusion à 4 parents"
+    check:
+      type: command_output
+      args: ["rev-list", "--min-parents=4", "--count", "main"]
+      equals: "1"
+  - id: all
+    text: "`doc`, `tests` et `ci` sont fusionnées dans `main`"
+    check:
+      type: all
+      checks:
+        - { type: branch_merged_into, branch: doc, into: main }
+        - { type: branch_merged_into, branch: tests, into: main }
+        - { type: branch_merged_into, branch: ci, into: main }
+  - id: one
+    text: "Un seul commit de fusion"
+    check:
+      type: all
+      checks:
+        - { type: command_output, args: ["rev-list", "--merges", "--count", "main"], equals: "1" }
+        - { type: branch_merged_into, branch: ci, into: main }
+hints:
+  - "Une seule commande `git merge`, avec les trois branches à la suite."
+  - "`git merge doc tests ci` depuis `main`."
+solution:
+  - git merge -q --no-edit doc tests ci
+recap: |
+  - `git merge a b c` : une fusion octopus, un commit avec un parent par branche.
+  - Seulement pour des branches sans conflit entre elles.
+  - `git log --graph` la montre comme une pieuvre.

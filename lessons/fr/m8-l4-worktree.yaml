@@ -1,0 +1,60 @@
+id: m8-l4-worktree
+module: 8
+title: "Deux branches à la fois (git worktree)"
+xp: 25
+explanation: |
+  Une urgence sur `main` en plein travail pas prêt ? `git worktree` sort une **autre branche dans un autre dossier**, sans stash ni switch. Même dépôt : un commit fait là-bas est aussitôt sur `main`.
+
+  ```
+  git worktree add urgence main   main dans ./urgence
+  git worktree remove urgence     on range
+  ```
+
+  **À toi :** `prix.js` sur `main` calcule la TVA à 2 % au lieu de 20 %. Corrige-le sur `main` sans toucher à ton travail en cours sur `feature`, puis range le dossier.
+setup:
+  - |
+    set -e
+    git init -q -b main
+    printf 'const ttc = (ht) => ht * 1.02;\n' > prix.js
+    printf 'console.log("panier");\n' > app.js
+    git add . && git commit -qm "Crée la boutique"
+    git switch -qc feature
+    printf 'console.log("panier");\n// WIP : nouveau panier\n' > app.js
+objectives:
+  - id: fixed
+    text: "Sur `main`, `prix.js` applique 20 % de TVA (`1.2`)"
+    check:
+      type: command_output
+      args: ["show", "main:prix.js"]
+      pattern: 'ht \* 1\.2;'
+  - id: wip
+    text: "Ton travail en cours sur `feature` est intact (non commité)"
+    check:
+      type: all
+      checks:
+        - { type: current_branch, branch: feature }
+        - { type: file_content_matches, path: app.js, pattern: "WIP" }
+        - { type: commit_count, branch: feature, n: 1 }
+        - { type: command_output, args: ["show", "main:prix.js"], pattern: 'ht \* 1\.2;' }
+  - id: removed
+    text: "Le dossier `urgence` est rangé (`git worktree remove`)"
+    check:
+      type: all
+      checks:
+        - { type: file_exists, path: urgence, negate: true }
+        - { type: file_exists, path: .git/worktrees/urgence, negate: true }
+        - { type: command_output, args: ["show", "main:prix.js"], pattern: 'ht \* 1\.2;' }
+hints:
+  - "`git worktree add urgence main`, puis `cd urgence` : tu y es sur `main`."
+  - "Corrige `prix.js`, `git commit -am \"Corrige la TVA\"`, `cd ..` et `git worktree remove urgence`."
+solution:
+  - git worktree add -q urgence main
+  - |-
+    cd urgence
+    printf 'const ttc = (ht) => ht * 1.2;\n' > prix.js
+    git commit -qam "Corrige la TVA"
+  - git worktree remove urgence
+recap: |
+  - `git worktree add <dossier> <branche>` : une deuxième copie de travail, même dépôt.
+  - Une branche ne peut être sortie que dans un seul dossier à la fois.
+  - `git worktree remove` pour ranger, `git worktree list` pour voir.
