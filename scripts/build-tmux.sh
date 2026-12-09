@@ -6,7 +6,7 @@
 #
 #   scripts/build-tmux.sh <fichier de sortie>
 #
-# Variables : CC, CFLAGS, HOST (compilation croisée, ex. x86_64-apple-darwin),
+# Variables : CC, CFLAGS, HOST (compilation croisée, ex. aarch64-apple-darwin),
 # STATIC=1 pour lier tout statiquement (Linux/musl).
 set -eu
 
@@ -79,4 +79,5 @@ cd "$here"
 cp "$work/tmux-3.5a/tmux" "$out"
 strip "$out" 2>/dev/null || true
 rm -rf "$work"
-"$out" -V
+# Compilé pour une autre architecture (HOST) : il ne tourne pas ici.
+[ -n "${HOST:-}" ] || "$out" -V

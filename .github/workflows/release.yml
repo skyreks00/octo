@@ -59,22 +59,30 @@ jobs:
           name: tmux-linux-${{ matrix.arch }}
           path: tmux-linux-${{ matrix.arch }}
 
+  # Les deux sur un Mac Intel : les runners macOS ARM de GitHub manquent
+  # souvent de place. Le tmux ARM y est compilé en croisé.
   tmux-macos:
     strategy:
       matrix:
         include:
-          - { runner: macos-15, arch: arm64 }
-          - { runner: macos-15-intel, arch: amd64 }
-    runs-on: ${{ matrix.runner }}
+          - { arch: amd64, cc: "clang", host: "" }
+          - { arch: arm64, cc: "clang -arch arm64", host: "aarch64-apple-darwin" }
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - name: compilation
+        env:
+          CC: ${{ matrix.cc }}
+          HOST: ${{ matrix.host }}
         run: sh scripts/build-tmux.sh tmux-darwin-${{ matrix.arch }}
       - name: essai
         run: |
           otool -L tmux-darwin-${{ matrix.arch }}
-          TERM=xterm-256color ./tmux-darwin-${{ matrix.arch }} -L essai new-session -d -x 80 -y 20 'sleep 5'
-          ./tmux-darwin-${{ matrix.arch }} -L essai list-sessions
+          lipo -archs tmux-darwin-${{ matrix.arch }} | grep -qx "${{ matrix.arch == 'amd64' && 'x86_64' || 'arm64' }}"
+          if [ "${{ matrix.arch }}" = amd64 ]; then
+            TERM=xterm-256color ./tmux-darwin-amd64 -L essai new-session -d -x 80 -y 20 'sleep 5'
+            ./tmux-darwin-amd64 -L essai list-sessions
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: tmux-darwin-${{ matrix.arch }}
