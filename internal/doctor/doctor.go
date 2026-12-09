@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -58,9 +59,9 @@ type Check struct {
 // renvoie son chemin.
 func Tool(name string, min Version, versionArgs ...string) (Check, string) {
 	c := Check{Name: name}
-	path, err := exec.LookPath(name)
+	path, err := lookPath(name)
 	if err != nil {
-		c.Detail = "introuvable dans le PATH"
+		c.Detail = "introuvable"
 		c.Fix = installHint(name)
 		return c, ""
 	}
@@ -80,7 +81,28 @@ func Tool(name string, min Version, versionArgs ...string) (Check, string) {
 	return c, path
 }
 
+// lookPath cherche un outil dans le PATH, puis à côté du binaire d'Octo :
+// install.sh y dépose tmux quand il manque, même hors du PATH.
+func lookPath(name string) (string, error) {
+	path, err := exec.LookPath(name)
+	if err == nil {
+		return path, nil
+	}
+	if exe, e := os.Executable(); e == nil {
+		if p, e := exec.LookPath(filepath.Join(filepath.Dir(exe), name)); e == nil {
+			return p, nil
+		}
+	}
+	return "", err
+}
+
+// InstallScript installe Octo, et tmux s'il manque, sans droits d'administration.
+const InstallScript = "curl -fsSL https://raw.githubusercontent.com/skyreks00/octo/main/install.sh | sh"
+
 func installHint(name string) string {
+	if name == "tmux" {
+		return "installe-le sans sudo avec Octo : " + InstallScript
+	}
 	return fmt.Sprintf("installe ou mets à jour %s : sudo apt install %s · sudo pacman -S %s · sudo dnf install %s · brew install %s",
 		name, name, name, name, name)
 }

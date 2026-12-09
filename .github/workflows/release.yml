@@ -1,16 +1,19 @@
 name: Release
 
-# Pousser un tag v* (git tag v0.1.0 && git push origin v0.1.0) publie les
-# binaires d'Octo : install.sh les télécharge, sans Go ni clé à fournir.
+# Pousser un tag v* (git tag v0.1.2 && git push origin v0.1.2) publie les
+# binaires d'Octo et un tmux autonome : install.sh les télécharge, sans Go,
+# sans sudo ni clé à fournir. Lancé à la main (workflow_dispatch), il ne fait
+# que compiler et tester, sans rien publier.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  release:
+  octo:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,14 +25,90 @@ jobs:
       - name: binaires
         run: |
           mkdir dist
+          version=${GITHUB_REF_NAME#v}
           for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
             os=${target%/*} arch=${target#*/}
             CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath \
-              -ldflags "-s -w -X main.version=${GITHUB_REF_NAME#v}" \
+              -ldflags "-s -w -X main.version=$version" \
               -o "dist/octo-$os-$arch" ./cmd/octo
           done
-          (cd dist && sha256sum octo-* > sha256sums.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: octo
+          path: dist/
+
+  # tmux tout statique (musl), dans Alpine.
+  tmux-linux:
+    strategy:
+      matrix:
+        include:
+          - { runner: ubuntu-latest, arch: amd64 }
+          - { runner: ubuntu-24.04-arm, arch: arm64 }
+    runs-on: ${{ matrix.runner }}
+    container: alpine:3.20
+    steps:
+      - uses: actions/checkout@v4
+      - name: compilation
+        run: |
+          apk add --no-cache build-base curl bison linux-headers pkgconf
+          STATIC=1 scripts/build-tmux.sh tmux-linux-${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tmux-linux-${{ matrix.arch }}
+          path: tmux-linux-${{ matrix.arch }}
+
+  tmux-macos:
+    strategy:
+      matrix:
+        include:
+          - { runner: macos-latest, arch: arm64 }
+          - { runner: macos-15-intel, arch: amd64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: compilation
+        run: scripts/build-tmux.sh tmux-darwin-${{ matrix.arch }}
+      - name: essai
+        run: |
+          otool -L tmux-darwin-${{ matrix.arch }}
+          TERM=xterm-256color ./tmux-darwin-${{ matrix.arch }} -L essai new-session -d -x 80 -y 20 'sleep 5'
+          ./tmux-darwin-${{ matrix.arch }} -L essai list-sessions
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tmux-darwin-${{ matrix.arch }}
+          path: tmux-darwin-${{ matrix.arch }}
+
+  # Le tmux Linux sur une Ubuntu ordinaire, sans tmux installé : c'est le
+  # cas d'un poste sans droits d'administration.
+  tmux-linux-essai:
+    needs: tmux-linux
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tmux-linux-amd64
+      - run: |
+          chmod +x tmux-linux-amd64
+          file tmux-linux-amd64
+          for term in xterm-256color screen-256color tmux-256color; do
+            TERM=$term ./tmux-linux-amd64 -L essai-$term new-session -d -x 80 -y 20 'sleep 5'
+            ./tmux-linux-amd64 -L essai-$term list-sessions
+          done
+
+  publication:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [octo, tmux-linux, tmux-macos, tmux-linux-essai]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
       - name: publication
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "Octo $GITHUB_REF_NAME" --generate-notes
+        run: |
+          cd dist
+          chmod +x octo-* tmux-*
+          sha256sum octo-* tmux-* > sha256sums.txt
+          gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" * --title "Octo $GITHUB_REF_NAME" --generate-notes

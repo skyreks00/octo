@@ -1,6 +1,10 @@
 package doctor
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 func TestParseVersion(t *testing.T) {
 	cases := map[string]Version{
@@ -27,5 +31,26 @@ func TestGitPresent(t *testing.T) {
 	c, path := Git()
 	if !c.OK || path == "" {
 		t.Fatalf("git devrait être détecté : %+v", c)
+	}
+}
+
+// tmux installé à côté du binaire (par install.sh) est trouvé même hors du PATH.
+func TestLookPathNextToExecutable(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := "octo-outil-essai"
+	path := filepath.Join(filepath.Dir(exe), name)
+	if err := os.WriteFile(path, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Skip("dossier du binaire de test non inscriptible")
+	}
+	defer os.Remove(path)
+	t.Setenv("PATH", t.TempDir())
+	if got, err := lookPath(name); err != nil || got != path {
+		t.Fatalf("lookPath : %q, %v", got, err)
+	}
+	if _, err := lookPath("introuvable-zz"); err == nil {
+		t.Fatal("outil inexistant trouvé")
 	}
 }
