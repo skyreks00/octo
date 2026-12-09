@@ -10,16 +10,29 @@
 # STATIC=1 pour lier tout statiquement (Linux/musl).
 set -eu
 
-out="$1"
+here="$(pwd)"
+case "$1" in /*) out="$1" ;; *) out="$here/$1" ;; esac
 work="$(mktemp -d)"
 prefix="$work/prefix"
 mkdir -p "$prefix"
 host=${HOST:+--host=$HOST}
 
+# quiet lance une étape sans bruit ; en cas d'échec, montre la fin de son
+# journal (et de config.log) pour comprendre.
+quiet() {
+  if ! "$@" >"$work/etape.log" 2>&1; then
+    echo "échec : $*" >&2
+    tail -40 "$work/etape.log" >&2
+    [ -f config.log ] && tail -40 config.log >&2
+    exit 1
+  fi
+}
+
 fetch() { # url sha256
   name="$work/$(basename "$1")"
   curl -fsSL "$1" -o "$name"
-  echo "$2  $name" | (sha256sum -c - 2>/dev/null || shasum -a 256 -c -) >/dev/null
+  sum=$( (sha256sum "$name" 2>/dev/null || shasum -a 256 "$name") | cut -d' ' -f1)
+  [ "$sum" = "$2" ] || { echo "empreinte inattendue pour $1 : $sum" >&2; exit 1; }
   tar -xzf "$name" -C "$work"
 }
 
@@ -32,29 +45,37 @@ fetch https://github.com/tmux/tmux/releases/download/3.5a/tmux-3.5a.tar.gz \
 
 # Les descriptions de terminal sont lues sur le poste : on cherche partout
 # où les distributions les rangent.
-(cd "$work/ncurses-6.5" && ./configure $host --prefix="$prefix" --without-shared --with-normal \
+cd "$work/ncurses-6.5"
+quiet ./configure $host --prefix="$prefix" --without-shared --with-normal \
   --without-debug --without-ada --without-cxx --without-cxx-binding --without-manpages --without-progs \
   --without-tests --enable-widec --disable-db-install \
   --with-default-terminfo-dir=/usr/share/terminfo \
-  --with-terminfo-dirs="/etc/terminfo:/lib/terminfo:/usr/share/terminfo:/usr/lib/terminfo:/usr/share/lib/terminfo" \
-  >/dev/null && make -j4 >/dev/null && make install >/dev/null)
+  --with-terminfo-dirs="/etc/terminfo:/lib/terminfo:/usr/share/terminfo:/usr/lib/terminfo:/usr/share/lib/terminfo"
+quiet make -j4
+quiet make install
 
-(cd "$work/libevent-2.1.12-stable" && ./configure $host --prefix="$prefix" --disable-shared --enable-static \
-  --disable-openssl --disable-samples --disable-libevent-regress >/dev/null && make -j4 >/dev/null && make install >/dev/null)
+cd "$work/libevent-2.1.12-stable"
+quiet ./configure $host --prefix="$prefix" --disable-shared --enable-static \
+  --disable-openssl --disable-samples --disable-libevent-regress
+quiet make -j4
+quiet make install
 
 ldflags="-L$prefix/lib"
 [ "${STATIC:-}" = 1 ] && ldflags="$ldflags -static"
 # Toutes les façons dont configure cherche libevent et ncurses mènent à nos
 # bibliothèques statiques : rien n'est pris sur le poste de compilation.
 curses="-I$prefix/include/ncursesw"
-(cd "$work/tmux-3.5a" && PKG_CONFIG_PATH="$prefix/lib/pkgconfig" \
+cd "$work/tmux-3.5a"
+quiet env PKG_CONFIG_PATH="$prefix/lib/pkgconfig" \
   CPPFLAGS="-I$prefix/include $curses" LDFLAGS="$ldflags" \
   LIBTINFO_CFLAGS="$curses" LIBTINFO_LIBS="$prefix/lib/libncursesw.a" \
   LIBNCURSES_CFLAGS="$curses" LIBNCURSES_LIBS="$prefix/lib/libncursesw.a" \
   LIBEVENT_CORE_CFLAGS="-I$prefix/include" LIBEVENT_CORE_LIBS="$prefix/lib/libevent_core.a" \
   LIBEVENT_CFLAGS="-I$prefix/include" LIBEVENT_LIBS="$prefix/lib/libevent.a" \
-  ./configure $host --disable-utf8proc >/dev/null && make -j4 >/dev/null)
+  ./configure $host --disable-utf8proc
+quiet make -j4
 
+cd "$here"
 cp "$work/tmux-3.5a/tmux" "$out"
 strip "$out" 2>/dev/null || true
 rm -rf "$work"

@@ -45,13 +45,15 @@ jobs:
           - { runner: ubuntu-latest, arch: amd64 }
           - { runner: ubuntu-24.04-arm, arch: arm64 }
     runs-on: ${{ matrix.runner }}
-    container: alpine:3.20
     steps:
       - uses: actions/checkout@v4
+      # Alpine lancé à la main : les actions GitHub ne tournent pas dans un
+      # conteneur Alpine sur les runners ARM.
       - name: compilation
-        run: |
-          apk add --no-cache build-base curl bison linux-headers pkgconf
-          STATIC=1 scripts/build-tmux.sh tmux-linux-${{ matrix.arch }}
+        run: >-
+          docker run --rm -v "$PWD:/w" -w /w alpine:3.20 sh -c
+          "apk add --no-cache build-base curl bison linux-headers pkgconf >/dev/null
+          && STATIC=1 scripts/build-tmux.sh tmux-linux-${{ matrix.arch }}"
       - uses: actions/upload-artifact@v4
         with:
           name: tmux-linux-${{ matrix.arch }}

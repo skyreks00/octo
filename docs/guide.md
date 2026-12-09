@@ -1,0 +1,278 @@
+# Guide d'Octo
+
+Tout le détail pour suivre le cours. L'essentiel est dans le [README](../README.md).
+
+## Lancement
+
+```sh
+octo          # écran d'accueil : cours, défi du jour, défis de la communauté, profil…
+octo doctor   # vérifie git, tmux, ton shell et la config git du bac à sable
+```
+
+L'écran d'accueil montre ta progression, ton niveau, ta série 🔥 et l'état
+du défi du jour, avec **Octo**, la mascotte : une petite pieuvre en
+pixel art (git sait même faire des fusions « octopus »). Elle te parle dans
+une bulle, comme sur Duolingo : le défi du jour, ta série, un « Bravo ! »
+quand une leçon est réussie, « Presque ! » quand un objectif est tout proche.
+Elle cligne des yeux, sourit, et s'anime quand on clique dessus. Pendant les
+cours, elle se tient en bas à droite, sous les objectifs, si le terminal est
+assez large.
+
+**Réglages** (touche `r`) : langue, hauteur du panneau du cours, inclusion de
+ta config git, mascotte affichée ou masquée. Ils sont
+enregistrés dans `settings.json`. Les options en ligne de commande et les
+variables d'environnement restent prioritaires. Quitter une session (F10) y ramène. Raccourcis : `c` reprend
+le cours, `d` lance le défi du jour. `octo start` et `octo daily` y vont
+directement, sans passer par l'accueil.
+
+Le cours reprend à la dernière leçon non terminée. Options :
+`--lang en`, `--height 18` (hauteur du panneau du haut, 14 par défaut),
+`--isolated` (sans ta config git personnelle). Octo a ses propres couleurs,
+exactes, et son propre fond : le thème de ton terminal ne les change pas. Le
+shell du bas, lui, garde ton thème.
+
+Les touches fonctionnent depuis ton shell, sans préfixe :
+
+| Touche  | Action |
+|---------|--------|
+| F1      | indice suivant (du plus vague au plus précis) |
+| F2      | leçon suivante, une fois la leçon réussie |
+| F3      | menu des leçons (↑↓, Entrée, Échap) |
+| F4      | recommencer la leçon (bac à sable remis à zéro) |
+| Maj+↑/↓ | faire défiler le cours (la molette marche aussi) |
+| F10     | quitter |
+
+Sur macOS, les touches F peuvent demander `fn` selon les réglages du clavier.
+
+Autres commandes : `octo list` (leçons et progression), `octo reset` (efface la
+progression, celle du compte comprise, et les bacs à sable), `octo version`.
+
+### Pendant une leçon
+
+- **Pas de graphe tout fait** : pour voir l'historique, on apprend à lire
+  `git log --oneline --graph --all` et `git status`, comme on le fera
+  ensuite sans Octo.
+- **Octo commente tes commandes** : « Nouveau commit a1b2c3d sur main. »,
+  « HEAD détachée… », « Branche idee créée. Tu es toujours sur main. »,
+  « Conflit dans 2 fichiers ! », « Faute de frappe ? C'est g, i, t. »… Le
+  commentaire vient de la comparaison de l'état du dépôt avant et après la
+  commande. Pour connaître la commande tapée, Octo ajoute un petit crochet à
+  ton shell (zsh, bash ou fish) : il charge ta configuration habituelle, puis
+  note chaque commande et son code de sortie dans
+  `sandboxes/<leçon>.cmdlog`. Rien d'autre n'est exécuté ni envoyé.
+- **Ta solution comparée à celle de référence**, à la fin de la leçon : tes
+  commandes git à côté de la solution, avec le nombre d'actions (les
+  commandes qui ne font que regarder, comme `git status`, ne comptent pas).
+
+## Le cours
+
+On apprend en faisant. Chaque leçon tient en quelques lignes (l'idée, un
+exemple, « À toi »), puis tu agis directement sur un vrai dépôt. Les
+objectifs sont de vraies actions git : jamais de fichier de réponse à remplir.
+Toutes les leçons sont accessibles via F3 : si tu connais les bases, saute
+directement où tu veux.
+
+Le parcours (59 leçons) suit la progression commune aux meilleurs cours (Pro
+Git, Learn Git Branching, Git Immersion, Boot.dev) : bases, annuler,
+branches, conflits, réécrire, équipe, enquêter, outils.
+
+| Module | Contenu |
+|---|---|
+| **1 · Les bases** | `init`, `status`/`add`, premier commit, `log` et tags, `diff`, commits atomiques, `.gitignore`, `git mv`/`git rm` |
+| **2 · Annuler sans paniquer** | `restore` à chaque étage, `commit --amend`, `reset` (soft, mixed, hard), `revert` (y compris une fusion), `reflog`, `stash` |
+| **3 · Branches** | `switch -c`, ce que sont vraiment branches et HEAD (des fichiers dans `.git`), `HEAD~2` et `^2`, HEAD détaché, `merge`, premier conflit, `rebase`, fusion octopus |
+| **4 · Conflits** | combiner, `--ours`/`--theirs`, modifié contre supprimé, conflit en rebase (où `ours` et `theirs` s'inversent), `merge --abort`, conflit au `stash pop` |
+| **5 · Réécrire l'historique** | squash, `rebase -i` (`reword`, `drop`, réordonner), `cherry-pick`, `rebase --onto`, `merge --squash`, `commit --fixup` et `--autosquash` |
+| **6 · Travailler en équipe** | `clone`, `push -u`, `fetch`/`pull`, push refusé et `pull --rebase`, conflit au pull, branches distantes et `--prune`, `push --force-with-lease`, fork et `upstream`, tags et versions |
+| **7 · Enquêter dans l'historique** | filtres de `git log`, `blame`, `log -S`, `bisect` |
+| **8 · Boîte à outils** | `add -p`, `git clean`, ranger ses branches (`--merged`, `-d`, `-m`), `git worktree` |
+
+Le travail en équipe se fait sur un serveur simulé sur ta machine
+(`serveur:projet.git`), sans réseau. Une collègue, Camille, y pousse de son
+côté.
+
+Chaque module se termine par un **défi sans indice** qui reprend tout le
+module. Chaque défi du jour renvoie à la leçon qui l'enseigne.
+
+### Progression
+
+- **Étoiles** : ★★★ sans indice, ★★☆ avec un indice, ★☆☆ au-delà. L'XP suit
+  les étoiles. Rejoue une leçon (F4) pour améliorer ton score : seule
+  l'amélioration rapporte de l'XP.
+- **Série** 🔥 : nombre de jours consécutifs avec au moins une leçon réussie.
+- **Niveaux** : chaque niveau demande 100 XP de plus que le précédent.
+
+### Profil, succès et Octo
+
+L'écran **Profil** (touche `p` de l'accueil) montre :
+
+- un **calendrier** des derniers mois façon GitHub : chaque jour où tu as
+  réussi une leçon ou un défi, plus vert selon les étoiles ;
+- les **22 succès** et ton avancement : premier pas, chaque module terminé,
+  diplômé·e, sans filet (10 leçons ★★★), perfection, séries de 3, 7 et 30
+  jours, défis du jour, « Éclair » (un défi en moins de 2 minutes), niveaux 5
+  et 10, oiseau de nuit, et « Octopus » (la leçon sur la fusion octopus).
+
+**Octo évolue avec toi** : un accessoire à chaque niveau, du 2 au 10 (nœud,
+lunettes de soleil, casquette, bonnet, casque audio, chapeau de fête,
+couronne, chapeau de magicien, toque de diplômé·e), à choisir ou masquer
+dans les réglages. Elle fait la fête quand tu passes un niveau ou
+débloques un succès. Son humeur suit ta journée : contente quand le défi du
+jour est réussi, triste quand ta série s'est arrêtée, endormie entre 23 h et
+6 h (un clic la réveille).
+
+## Défi du jour
+
+```sh
+octo daily              # le défi du jour, chronométré (aussi depuis l'accueil : d)
+octo board              # classement du jour ; -n 3 : défi n° 3 ; -g <code> : un groupe
+octo group              # tes groupes ; create <nom>, join <code>, leave <code>
+octo login / octo logout  # connexion GitHub, pour être classé
+```
+
+Un défi par jour, **le même pour tout le monde**, comme un mot du jour. Il y a
+**40 situations** de la vraie vie, et la rotation complète passe avant qu'une
+situation revienne :
+
+- conflits au merge, au rebase, au pull ou au cherry-pick ;
+- push refusé, fork à mettre à jour, branches fantômes, branche à renommer ;
+- secret ou `node_modules` commités, `git clean`, `add -p` ;
+- commit, branche ou rebase perdus, `amend` de trop, HEAD détaché ;
+- `revert` (y compris d'une fusion), `blame`, `bisect`, `log -S`, `rebase --onto`, `merge --squash`…
+
+Le chrono part à la première ouverture. Les indices (F1) coûtent des étoiles.
+Seule la première réussite compte. À la fin, Octo affiche un résultat à
+partager : `Octo #12 · ⏱ 2:31 · ★★★ · 🔥4`.
+
+### Classement et groupes
+
+Connecté (`octo login`, ou depuis l'accueil), ton défi du jour est **classé**.
+Le serveur du classement (un Worker Cloudflare gratuit, voir
+[`server/`](../server/README.md)) garantit l'essentiel :
+
+- **le chrono** : départ et arrivée sont datés par le serveur ;
+- **la graine** : chaque partie a ses propres noms de branches et de fichiers,
+  ce qui empêche de copier la solution d'un autre ;
+- **la preuve** : Octo envoie l'empreinte des fichiers que le défi exige, et le
+  serveur la recalcule. On ne publie pas un score sans avoir obtenu le bon dépôt ;
+- **un seul essai** par compte GitHub et par jour, un temps minimal, et un
+  âge minimal du compte.
+
+Octo est open source : un script qui résout le défi tout seul reste possible.
+C'est pour ça qu'il y a les **groupes**. Crée celui de ta promo (`octo group
+create "42 Paris"`), partage son code, et classez-vous entre vous
+(`octo board -g <code>`, ou Tab dans l'écran Classement).
+
+Sans connexion ni réseau, le défi se joue normalement, **hors classement**.
+La connexion passe par le *device flow* de GitHub : Octo ouvre la page dans
+ton navigateur (`OCTO_NO_BROWSER=1` pour l'en empêcher), tu y saisis un code,
+et Octo ne voit jamais ton mot de passe. Le jeton est rangé dans
+`auth.json` (droits 0600). Le serveur ne garde que ton pseudo, tes
+résultats et ta progression.
+
+### Progression liée au compte
+
+Une fois connecté·e, ta progression (leçons, étoiles, XP, séries, succès,
+calendrier) suit ton compte : Octo la fusionne avec celle du serveur à
+chaque lancement et à chaque retour à l'accueil, sans rien perdre (le
+meilleur score de chaque leçon, la première réussite de chaque défi). À la
+première connexion, ce que tu as fait en invité est rattaché à ton compte.
+Chaque compte a sa progression ; en te déconnectant, tu retrouves celle
+d'invité. Sans réseau, Octo continue avec la copie locale.
+
+Mettre en place le serveur : voir [`server/README.md`](../server/README.md).
+
+## Défis de la communauté
+
+Joue les défis créés par les autres (accueil → « Défis de la communauté », ou
+`octo defis`) et crée les tiens **en jouant**, sans écrire une ligne de code
+(`octo creer`, ou `n` sur l'écran des défis) :
+
+1. **Le départ** : dans le shell, construis le dépôt que le joueur trouvera
+   (`git init`, commits, branches…). F2.
+2. **L'arrivée** : résous ton défi, comme le joueur devrait le faire. F2.
+   Octo compare les deux états et en déduit les objectifs : contenu et
+   nombre de commits (et de fusions) de chaque branche modifiée, branches et
+   tags supprimés, branche courante, copie de travail. Deux solutions
+   différentes qui mènent au même résultat sont acceptées.
+3. **Le texte** : un titre, un énoncé, un indice si tu veux. Le défi est
+   enregistré dans `communaute/` ; connecté·e, `P` le publie et te donne un
+   code à partager (`octo defis jouer <code>`).
+
+Un défi ne contient **que des données** : l'état de départ (un *bundle* git et
+les fichiers modifiés) et des vérifications d'une liste restreinte, en
+lecture seule. Pas de setup en shell : jouer le défi d'un inconnu ne peut
+rien exécuter sur ta machine. Octo le valide avant de le jouer (chemins,
+tailles, commandes autorisées, caractères de contrôle retirés).
+
+```sh
+octo defis                       # les plus récents (octo defis liste populaires)
+octo defis jouer <code|fichier>  # jouer
+octo defis publier <fichier>     # publier un défi enregistré
+octo defis supprimer <code>      # retirer un de tes défis
+```
+
+## Isolation : ce que Octo touche et ne touche pas
+
+- **Ton shell reste le tien** : Octo lance ton `$SHELL -i` sans toucher à
+  `HOME`. Tes alias (par exemple ceux du plugin `git` d'oh-my-zsh), ton
+  prompt et tes plugins sont là.
+- **Ta configuration git est lue, jamais modifiée.** Le shell du bas reçoit
+  `GIT_CONFIG_GLOBAL=~/.local/share/octo/git/shell.config`. Ce fichier inclut
+  ta config (`~/.gitconfig`, `~/.config/git/config`) en lecture seule : tes
+  alias git, ton pager et ton éditeur fonctionnent. Dans les bacs à sable
+  seulement (`includeIf gitdir:`), Octo impose par-dessus quelques réglages,
+  pour que les leçons se déroulent toujours pareil :
+  - l'identité bidon `Apprenant Octo <apprenant@octo.invalid>` ;
+  - la branche `main` ;
+  - pas de signature GPG ;
+  - pas de hooks ;
+  - pas de gitignore global.
+
+  Si tu fais `cd` vers un de tes vrais projets depuis le shell d'Octo, git y
+  retrouve ta configuration : ton identité, tes hooks, ta signature. Octo te
+  prévient que tu es sorti du dossier de la leçon (rien n'y est vérifié), et
+  ces commandes ne comptent pas dans « ta solution ».
+
+  Un `git config --global` tapé dans Octo écrit dans `shell.config`, jamais
+  dans ton `~/.gitconfig`. Des tests automatiques le vérifient.
+  `octo start --isolated` (ou `OCTO_ISOLATED=1`) n'inclut pas ta config du tout.
+- **Éditeur** : git ouvre celui que tu as configuré (`core.editor`,
+  `$GIT_EDITOR`, `$VISUAL` ou `$EDITOR`). Si tu n'en as configuré aucun, Octo
+  propose `nano`, qui affiche ses raccourcis à l'écran, plutôt que le `vi`
+  par défaut de git. Les leçons ne supposent jamais un éditeur particulier.
+- **La validation ne dépend pas de ta config.** Le moteur utilise
+  uniquement `git/config` (les réglages d'Octo), pour que les objectifs se
+  cochent de façon fiable quelle que soit ta configuration.
+- **Tes réglages tmux et tes sessions ne sont pas touchés.** Octo lance son
+  propre serveur (`tmux -L octo`) avec une configuration générée. Lancé depuis
+  tmux, il ne s'imbrique pas dans ta session.
+- **Rien ne s'exécute hors des bacs à sable.** Le setup et les vérifications
+  tournent dans `~/.local/share/octo/sandboxes/<leçon>`. Le dossier d'une
+  leçon réussie est supprimé quand tu la quittes (y revenir repart de zéro) ;
+  `octo reset` efface tout.
+  `GIT_CEILING_DIRECTORIES` empêche git de remonter vers un dépôt parent
+  (tes dotfiles, par exemple).
+
+Données (`$XDG_DATA_HOME/octo`, par défaut `~/.local/share/octo`, ou
+`$OCTO_DATA_DIR`) :
+
+```
+progress.json        progression d'invité (leçons, défis du jour, XP, séries, succès)
+accounts/<pseudo>/progress.json  progression d'un compte (copie locale)
+auth.json            connexion GitHub du classement (après octo login, 0600)
+settings.json        réglages (langue, hauteur, config git, mascotte)
+sandboxes/<leçon>/   un dépôt jetable par leçon
+sandboxes/defi-du-jour/  le dépôt du défi du jour
+sandboxes/<leçon>.remotes/  le serveur simulé de la leçon (serveur:…)
+git/config           réglages imposés par Octo (utilisés par le moteur)
+git/shell.config     config git du shell (inclut la tienne, puis git/config)
+git/user.inc         inclusion de ta config, régénérée à chaque lancement
+tmux.conf            config du serveur tmux dédié
+```
+
+Limites connues : si ton `.zshrc` ou ton `.bashrc` fait un `cd` au
+démarrage, le shell du bas ne sera pas dans le bac à sable. `git config
+--global --list` n'affiche que les lignes d'inclusion : c'est normal, git ne
+suit pas les inclusions quand on lui désigne un fichier précis. `git config
+--list` montre la configuration effective.
