@@ -368,27 +368,29 @@ func evalRepoInitialized(s *Sandbox, _ *CheckSpec) (bool, error) {
 }
 
 func evalBranchExists(s *Sandbox, c *CheckSpec) (bool, error) {
-	res, err := s.git("show-ref", "--verify", "--quiet", "refs/heads/"+c.Branch)
-	if err != nil || res.code == 0 {
-		return err == nil, err
-	}
-	return false, caseNearMiss(s, "refs/heads/", c.Branch)
+	return findRef(s, "refs/heads/", c.Branch)
 }
 
-// caseNearMiss cherche une référence qui ne diffère de want que par la
-// casse : git distingue V0 et v0, le joueur pas toujours.
-func caseNearMiss(s *Sandbox, prefix, want string) error {
+// findRef cherche la référence prefix+want avec exactement cette casse, en
+// comparant les noms listés : sur macOS, git trouve aussi refs/tags/V0
+// quand on lui demande v0. Un nom qui ne diffère que par la casse donne un
+// « presque » (git distingue V0 et v0, le joueur pas toujours).
+func findRef(s *Sandbox, prefix, want string) (bool, error) {
 	out, err := s.Git("for-each-ref", "--format=%(refname)", prefix)
 	if err != nil {
-		return nil
+		return false, err
 	}
+	var near error
 	for _, ref := range strings.Split(strings.TrimSpace(out), "\n") {
 		name := strings.TrimPrefix(ref, prefix)
-		if name != want && strings.EqualFold(name, want) {
-			return &NearMiss{Code: NearCase, Args: []string{name, want}}
+		switch {
+		case name == want:
+			return true, nil
+		case strings.EqualFold(name, want):
+			near = &NearMiss{Code: NearCase, Args: []string{name, want}}
 		}
 	}
-	return nil
+	return false, near
 }
 
 func evalCurrentBranch(s *Sandbox, c *CheckSpec) (bool, error) {
@@ -526,15 +528,12 @@ func evalBranchMerged(s *Sandbox, c *CheckSpec) (bool, error) {
 }
 
 func evalTagExists(s *Sandbox, c *CheckSpec) (bool, error) {
+	if ok, err := findRef(s, "refs/tags/", c.Tag); !ok || c.Message == "" {
+		return ok, err
+	}
 	res, err := s.git("rev-parse", "-q", "--verify", "refs/tags/"+c.Tag+"^{commit}")
 	if err != nil {
 		return false, err
-	}
-	if res.code != 0 {
-		return false, caseNearMiss(s, "refs/tags/", c.Tag)
-	}
-	if c.Message == "" {
-		return true, nil
 	}
 	ok, subject, err := s.messageMatches(strings.TrimSpace(res.stdout), c.Message)
 	if err != nil || ok {

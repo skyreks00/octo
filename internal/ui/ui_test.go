@@ -341,7 +341,9 @@ func TestDailyWithoutLogin(t *testing.T) {
 	}
 	m.Update(m.poll()())
 	if !m.solved || !strings.Contains(m.content, "octo login") {
-		t.Fatalf("invitation à se connecter attendue :\n%s", m.content)
+		graph, _ := m.sb.Git("log", "--all", "--graph", "--oneline", "--decorate")
+		t.Fatalf("défi %s non réussi après sa solution : objectifs %+v\n%s\ninvitation à se connecter attendue :\n%s",
+			m.cfg.Daily.Challenge.Puzzle, m.results, graph, m.content)
 	}
 }
 

@@ -55,7 +55,7 @@ objectives:
         - { type: file_tracked, path: test_api.py, ref: main }
 solution:
   - git reset -q --hard "$(git log -g --format=%H --grep='Ajoute les tests' -1)"
-  - GIT_SEQUENCE_EDITOR="sed -e '2,3s/^pick/fixup/' -i.bak" git rebase -q -i HEAD~4
+  - GIT_SEQUENCE_EDITOR="sed -i.bak -e '2,3s/^pick/fixup/'" git rebase -q -i HEAD~4
   - git cherry-pick "$(git log experimental --grep='Corrige le code' --format=%H -1)"
 recap: |
   Module 5 terminé : `rebase -i`, `cherry-pick`, `rebase --onto`, `merge --squash`. Tu sais remodeler un historique avant de le partager.

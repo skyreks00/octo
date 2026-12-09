@@ -152,7 +152,7 @@ func TestDailyAlternatives(t *testing.T) {
 		{"push-refuse", "fetch + rebase", []string{"git fetch -q", "git rebase -q origin/main", "git push -q"}, ""},
 		{"mauvaise-branche", "checkout -b puis reset", []string{"git checkout -qb {{.Branch}}", "git checkout -q main", "git reset -q --hard HEAD~2"}, ""},
 		{"mauvaise-branche", "branche vide", []string{"git branch {{.Branch}} HEAD~2", "git reset -q --hard HEAD~2"}, "branch"},
-		{"squash", "rebase -i fixup", []string{"GIT_SEQUENCE_EDITOR=\"sed '2,4s/^pick/fixup/' -i.bak\" git rebase -q -i HEAD~4"}, ""},
+		{"squash", "rebase -i fixup", []string{"GIT_SEQUENCE_EDITOR=\"sed -i.bak -e '2,4s/^pick/fixup/'\" git rebase -q -i HEAD~4"}, ""},
 		{"squash", "nouveau message", []string{"git reset -q --soft HEAD~4", "git commit -qm 'Ajoute tout'"}, "squashed"},
 		{"secret-commite", "nouveau commit au lieu d'amend", []string{"git rm -q --cached {{.Secret}}", "echo '{{.Secret}}' > .gitignore", "git add .gitignore", "git commit -qm 'Retire le secret'"}, "history"},
 		{"secret-commite", "secret effacé du disque", []string{"git rm -q {{.Secret}}", "echo '{{.Secret}}' > .gitignore", "git add .gitignore", "git commit -q --amend --no-edit"}, "local"},

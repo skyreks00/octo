@@ -248,7 +248,7 @@ func TestEnsureKeepsWorkUntilSetupChanges(t *testing.T) {
 }
 
 func TestNearMiss(t *testing.T) {
-	sb := newSandbox(t, append(baseRepo[:len(baseRepo):len(baseRepo)], "git tag V0 HEAD~1", "git tag v1", "git branch Feature/Menu")...)
+	sb := newSandbox(t, append(baseRepo[:len(baseRepo):len(baseRepo)], "git tag V0 HEAD~1", "git tag v1", "git branch Menu")...)
 	cases := []struct {
 		spec CheckSpec
 		code string
@@ -256,7 +256,7 @@ func TestNearMiss(t *testing.T) {
 	}{
 		{CheckSpec{Type: "tag_exists", Tag: "v0"}, NearCase, []string{"V0", "v0"}},
 		{CheckSpec{Type: "tag_exists", Tag: "v1", Message: "^Premier"}, NearTarget, []string{"v1", "Ajoute b"}},
-		{CheckSpec{Type: "branch_exists", Branch: "feature/menu"}, NearCase, []string{"Feature/Menu", "feature/menu"}},
+		{CheckSpec{Type: "branch_exists", Branch: "menu"}, NearCase, []string{"Menu", "menu"}},
 		{CheckSpec{Type: "all", Checks: []CheckSpec{{Type: "repo_initialized"}, {Type: "tag_exists", Tag: "v0"}}}, NearCase, []string{"V0", "v0"}},
 	}
 	for _, tc := range cases {
