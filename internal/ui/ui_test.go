@@ -359,27 +359,38 @@ func TestDailyWithoutLogin(t *testing.T) {
 	}
 }
 
-// runBatch exécute une commande Bubble Tea et ses sous-commandes, sans les
-// minuteurs (tick, flash), et renvoie les messages produits.
+// runBatch exécute une commande Bubble Tea et ses sous-commandes en
+// parallèle, et renvoie les messages produits dans la seconde : les
+// minuteurs (clignement, message temporaire) sont plus longs et ignorés.
 func runBatch(cmd tea.Cmd) []tea.Msg {
-	if cmd == nil {
-		return nil
+	results := make(chan tea.Msg, 64)
+	pending := 0
+	var start func(c tea.Cmd)
+	start = func(c tea.Cmd) {
+		if c != nil {
+			pending++
+			go func() { results <- c() }()
+		}
 	}
-	done := make(chan tea.Msg, 1)
-	go func() { done <- cmd() }()
-	select {
-	case msg := <-done:
-		if b, ok := msg.(tea.BatchMsg); ok {
-			var out []tea.Msg
-			for _, c := range b {
-				out = append(out, runBatch(c)...)
+	start(cmd)
+	var out []tea.Msg
+	deadline := time.After(time.Second)
+	for pending > 0 {
+		select {
+		case msg := <-results:
+			pending--
+			if b, ok := msg.(tea.BatchMsg); ok {
+				for _, c := range b {
+					start(c)
+				}
+			} else if msg != nil {
+				out = append(out, msg)
 			}
+		case <-deadline:
 			return out
 		}
-		return []tea.Msg{msg}
-	case <-time.After(300 * time.Millisecond):
-		return nil // un minuteur
 	}
+	return out
 }
 
 func TestMascotInCourse(t *testing.T) {
@@ -434,13 +445,10 @@ func TestMascotReacts(t *testing.T) {
 	}
 }
 
-// initModel prépare le bac à sable comme au lancement (sans les minuteurs).
+// initModel prépare le bac à sable comme au lancement, jusqu'au bout (une
+// préparation lente ne doit pas courir pendant la suite du test).
 func initModel(m *Model) {
-	for _, msg := range runBatch(m.Init()) {
-		if r, ok := msg.(readyMsg); ok {
-			m.Update(r)
-		}
-	}
+	m.Update(m.open(m.idx, false)())
 }
 
 // Les panneaux d'Octo ont leur propre fond, rétabli après chaque style.
