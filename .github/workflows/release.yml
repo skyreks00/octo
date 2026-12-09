@@ -53,7 +53,7 @@ jobs:
         run: >-
           docker run --rm -v "$PWD:/w" -w /w alpine:3.20 sh -c
           "apk add --no-cache build-base curl bison linux-headers pkgconf >/dev/null
-          && STATIC=1 scripts/build-tmux.sh tmux-linux-${{ matrix.arch }}"
+          && STATIC=1 sh scripts/build-tmux.sh tmux-linux-${{ matrix.arch }}"
       - uses: actions/upload-artifact@v4
         with:
           name: tmux-linux-${{ matrix.arch }}
@@ -69,7 +69,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: compilation
-        run: scripts/build-tmux.sh tmux-darwin-${{ matrix.arch }}
+        run: sh scripts/build-tmux.sh tmux-darwin-${{ matrix.arch }}
       - name: essai
         run: |
           otool -L tmux-darwin-${{ matrix.arch }}
