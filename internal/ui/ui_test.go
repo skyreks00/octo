@@ -251,6 +251,10 @@ func TestNearTextsComplete(t *testing.T) {
 }
 
 func newDailyModel(t *testing.T, seed uint32, publish func(*progress.Daily) (string, error)) (*Model, *progress.State) {
+	return newDailyModelFor(t, daily.Number(time.Now()), seed, publish)
+}
+
+func newDailyModelFor(t *testing.T, n int, seed uint32, publish func(*progress.Daily) (string, error)) (*Model, *progress.State) {
 	t.Helper()
 	dir := t.TempDir()
 	ws, err := engine.OpenWorkspace(dir)
@@ -259,7 +263,7 @@ func newDailyModel(t *testing.T, seed uint32, publish func(*progress.Daily) (str
 	}
 	course, _ := lesson.Load(lessons.FS, "fr")
 	prog, _ := progress.Load(dir)
-	c, err := daily.Load(lessons.FS, "fr", daily.Number(time.Now()), seed)
+	c, err := daily.Load(lessons.FS, "fr", n, seed)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -334,16 +338,24 @@ func TestDailyMode(t *testing.T) {
 	}
 }
 
+// Chaque défi de la rotation se réussit dans l'interface, hors classement,
+// avec l'invitation à se connecter.
 func TestDailyWithoutLogin(t *testing.T) {
-	m, _ := newDailyModel(t, 0, nil)
-	for _, cmd := range m.cfg.Daily.Challenge.Lesson.Solution {
-		m.sb.Run(cmd)
+	ids, err := daily.Puzzles(lessons.FS)
+	if err != nil {
+		t.Fatal(err)
 	}
-	m.Update(m.poll()())
-	if !m.solved || !strings.Contains(m.content, "octo login") {
-		graph, _ := m.sb.Git("log", "--all", "--graph", "--oneline", "--decorate")
-		t.Fatalf("défi %s non réussi après sa solution : objectifs %+v\n%s\ninvitation à se connecter attendue :\n%s",
-			m.cfg.Daily.Challenge.Puzzle, m.results, graph, m.content)
+	for n := 1; n <= len(ids); n++ {
+		m, _ := newDailyModelFor(t, n, 0, nil)
+		for _, cmd := range m.cfg.Daily.Challenge.Lesson.Solution {
+			m.sb.Run(cmd)
+		}
+		m.Update(m.poll()())
+		if !m.solved || !strings.Contains(m.content, "octo login") {
+			graph, _ := m.sb.Git("log", "--all", "--graph", "--oneline", "--decorate")
+			t.Errorf("défi #%d (%s) non réussi après sa solution : objectifs %+v\n%s",
+				n, m.cfg.Daily.Challenge.Puzzle, m.results, graph)
+		}
 	}
 }
 
